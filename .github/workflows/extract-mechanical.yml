@@ -25,6 +25,12 @@ jobs:
           for d in cars/ford_au_falcon_forte/engine garage/gearbox/rwd garage/differential/rwd garage/brakes_suspension; do
             (cd "$d" && node test.cjs)
           done
+      - name: Extract new sprites
+        run: |
+          unzip -t garage/au_missing_sprites.zip
+          unzip -o garage/au_missing_sprites.zip -d /tmp/au-sprites
+          cp /tmp/au-sprites/differential/*.png garage/differential/rwd/
+          cp /tmp/au-sprites/suspension/*.png garage/brakes_suspension/
       - name: Commit extracted files
         run: |
           git config user.name "github-actions[bot]"
