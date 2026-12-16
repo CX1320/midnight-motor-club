@@ -10,7 +10,7 @@ function week(){const p=Object.fromEntries(new Intl.DateTimeFormat('en-GB',{time
 function init(){if(s.ads&&Array.isArray(s.ads.cars)&&s.ads.cars.length===0){s.ads.cars.push({name:au.name,price:500,color:colors[Math.floor(Math.random()*colors.length)],index:ai});save()}if(!Array.isArray(s.extraCars))s.extraCars=[];if(!Array.isArray(s.engineInventory))s.engineInventory=[];if(s.week!==week()){s.week=week();s.ads={cars:[{name:au.name,price:500,color:colors[Math.floor(Math.random()*colors.length)],index:ai}],parts:engines.map(([name,base])=>{let damage=15+Math.floor(Math.random()*61);return {name,damage,price:Math.round(base*(damage<=25?.75:damage<=40?.6:damage<=55?.45:.25))}}).sort(()=>Math.random()-.5)};save()} }
 const oldRender=render,oldGo=go;
 go=function(p){selected=null;oldGo(p)};
-function listing(a){return a.name+' — '+(a.damage===undefined?'4.0L Auto':a.damage+'% damaged')+' — '+money(a.price)}
+function listing(a){return a.name+' — '+(a.damage===undefined?'4.0L Auto':(a.damage>=50?'Damage: 50% or above':'Damage: below 50%'))+' — '+money(a.price)}
 function switchPaper(k){category=k;selected=null;render()}
 window.switchPaper=switchPaper;
 window.inspectAd=i=>{selected=i;render()};
