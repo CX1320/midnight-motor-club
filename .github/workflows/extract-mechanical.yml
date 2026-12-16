@@ -19,6 +19,7 @@ jobs:
           unzip -o garage/gearbox_overlays_rwd.zip -d /tmp/mmc-gearbox
           mkdir -p garage/gearbox/rwd
           cp -a /tmp/mmc-gearbox/gearbox_rwd/. garage/gearbox/rwd/
+          mkdir -p garage/differential/rwd garage/brakes_suspension
           unzip -o garage/differential_rwd.zip -d garage/differential/rwd
           unzip -o garage/brakes_suspension.zip -d garage/brakes_suspension
           for d in cars/ford_au_falcon_forte/engine garage/gearbox/rwd garage/differential/rwd garage/brakes_suspension; do
