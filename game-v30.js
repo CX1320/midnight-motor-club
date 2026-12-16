@@ -43,6 +43,7 @@ function openTiming(p,display,bar){display.replaceChildren();const original=[...
 function openChangelog(){
  if(document.querySelector('#changelog'))return;
  const updates=[
+ [57,'Extended nitrous bottle life to around ten typical races at 50 hp.'],
  [56,'Aligned race timeslip text and moved prize below Continue.'],
  [55,'Nitrous purge control and independent bottle pressure affecting power.'],
  [54,'Nitrous button/WOT modes, adjustable turbo 2-step and live boost/nitrous gauges.'],
