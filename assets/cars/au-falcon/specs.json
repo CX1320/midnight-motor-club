@@ -8,5 +8,14 @@
   "weightKG": 1515,
   "gearbox": "4-speed auto",
   "drive": "RWD",
-  "source": "https://www.redbook.com.au/cars/details/1998-ford-falcon-forte-au-auto/SPOT-ITM-223427"
+  "source": "https://www.redbook.com.au/cars/details/1998-ford-falcon-forte-au-auto/SPOT-ITM-223427",
+  "gearRatios": [
+    2.39,
+    1.45,
+    1,
+    0.68
+  ],
+  "finalDrive": 3.08,
+  "peakTorqueRPM": 3000,
+  "peakPowerRPM": 4900
 }
