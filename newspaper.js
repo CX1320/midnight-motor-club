@@ -26,13 +26,13 @@ const old=$('screen').querySelector('.news'), inspection=old.querySelector('.new
 const c=category==='cars',list=s.ads[category],other=s.ads[c?'parts':'cars'];
 const stage=document.createElement('div');stage.className='paperStage';stage.style.backgroundImage='url("'+(c?'used_cars.png':'used_parts.png')+'")';
 function overlay(x,y,w,h,html,action,cls){const el=document.createElement(action?'button':'div');el.className='paperOverlay '+cls;Object.assign(el.style,{left:x+'%',top:y+'%',width:w+'%',height:h+'%'});el.innerHTML=html;if(action)el.onclick=action;stage.append(el)}
-const side=(arr,offset)=>arr.map((a,i)=>'<button class="sideAd" onclick="openSideAd('+(i+offset)+')">'+a.name+'<br>'+money(a.price)+'</button>').join('');
+const side=(arr,offset)=>arr.map((a,i)=>'<button class="sideAd" onclick="openSideAd('+(i+offset)+')">'+a.name+'</button>').join('');
 window.openSideAd=i=>{category=c?'parts':'cars';selected=i;render()};
 overlay(3.2,c?6.1:15.4,16.4,c?81:65,side(other.slice(0,3),0),null,'sideCover');
 overlay(c?80:80.5,c?6.1:15.4,17,c?62:45,side(other.slice(3,6),3),null,'sideCover');
 overlay(21,c?7:15.4,58,c?12:8,'',()=>switchPaper(c?'parts':'cars'),'paperExit');
 const edges=c?[20.4,30.7,40.9,51.2,61.3,71.6,84.6]:[24.2,33.5,42.9,52.2,61.6,70.9,80.2];
-for(let i=0;i<6;i++){let a=list[i];if(a)overlay(21.3,edges[i]+.5,57,edges[i+1]-edges[i]-1,listing(a),()=>inspectAd(i),'paperListing')}
+for(let i=0;i<6;i++){let a=list[i];if(a)overlay(21.3,edges[i]+.5,57,edges[i+1]-edges[i]-1,a.name,()=>inspectAd(i),'paperListing')}
 overlay(3.1,c?88:80.7,34,4.3,'Bankroll: '+money(s.cash),null,'paperCash');
 overlay(38,c?88:80.7,59,4.3,'',()=>go('Garage'),'paperExit');
 overlay(81,c?69:61,16,19,'',()=>go('Garage'),'paperExit');
