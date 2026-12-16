@@ -19,8 +19,8 @@ cooling:[['fan','fan_twin.png',32,48,36,32],['radiator','radiator_full_stock.png
 function auxState(kind){const st=s.auMechanical??={};const x=st[kind]??={fitted:{},inventory:[],initialized:false};if(!x.initialized){for(const [id,file] of auxCatalog[kind])x.fitted[id]={id,file,condition:100};x.initialized=true}return x}
 function openAux(kind){
 if(!active())return showFeatureUnavailable('Vehicle not supported');
-if(kind==='cooling')return showFeatureUnavailable('Intech front sprite is missing; cooling work area cannot display a complete vehicle');
-const x=auxState(kind),catalog=auxCatalog[kind],root='garage/exhaust/';
+if(kind==='cooling')return showFeatureUnavailable('Intech front sprite and sensors are not yet available');
+const x=auxState(kind),catalog=auxCatalog[kind],root=kind==='cooling'?'garage/cooling_electrics/':'garage/exhaust/';
 document.querySelector('.mechLayer')?.remove();
 const layer=document.createElement('div');layer.className='mechLayer';const panel=document.createElement('div');panel.style.cssText='position:relative;width:min(96vw,188vh);aspect-ratio:2/1;overflow:hidden';layer.append(panel);document.body.append(layer);layer.onclick=e=>{if(e.target===layer)layer.remove()};
 function image(file,l,t,w,h){const i=document.createElement('img');i.src=root+file;i.style.cssText='position:absolute;pointer-events:none;object-fit:contain;left:'+l+'%;top:'+t+'%;width:'+w+'%;height:'+h+'%';i.onerror=()=>{layer.remove();showFeatureUnavailable('Missing exhaust asset: '+file)};panel.append(i)}
@@ -31,5 +31,5 @@ const next=catalog.find(([id])=>x.fitted[id]);const missing=[...catalog].reverse
 if(target){const [id,file,l,t,w,h]=target;const done=x.done??=[];for(let i=0;i<2;i++)if(!done.includes(i))hit('Bolt '+(i+1),l+(i? w*.72:w*.15),t+h*.5,2.5,5,()=>{done.push(i);if(done.length===2){if(pending){x.fitted[id]=pending;x.inventory.splice(x.inventory.indexOf(pending),1);delete x.pending}else{x.inventory.push(x.fitted[id]);delete x.fitted[id]}x.done=[]}save();openAux(kind)},true)}
 hit('EXIT',85,0,15,12,()=>layer.remove());hit('PARTS',0,86,17,14,()=>{const list=document.createElement('div');list.style.cssText='position:absolute;inset:12%;background:#e8d6a9;color:#222;padding:12px;overflow:auto';panel.append(list);const heading=document.createElement('h3');heading.textContent='Compatible exhaust parts';list.append(heading);const available=x.inventory.filter(p=>p.id===missing?.[0]);if(!available.length)list.append('No compatible parts available.');for(const part of available){const q=document.createElement('button');q.textContent=part.id.replaceAll('_',' ')+' — '+part.condition+'%';q.onclick=()=>{x.pending=part;x.done=[];save();openAux(kind)};list.append(q)}const close=document.createElement('button');close.textContent='BACK';close.onclick=()=>list.remove();list.append(close)});
 }
-const startOld=start;start=function(i){if(active()){const m=getModels();if(!m||Object.values(m).some(x=>!x.runnable)){showFeatureUnavailable('Vehicle incomplete — refit all mechanical components before racing');return}}return startOld(i)};
+const startOld=start;start=function(i){if(active()){const m=getModels();const aux=s.auMechanical?.cooling;const ex=s.auMechanical?.exhaust;if(!m||Object.values(m).some(x=>!x.runnable)||(aux&&['fan','radiator','hose','battery','alternator','water_pump'].some(k=>!aux.fitted[k]))||(ex&&!ex.fitted.manifold)){showFeatureUnavailable('Vehicle incomplete — refit all mechanical components before racing');return}}return startOld(i)};
 })();
