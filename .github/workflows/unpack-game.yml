@@ -1,10 +1,10 @@
-name: Unpack game
+name: Unpack book UI and archive old scripts
 on:
   workflow_dispatch:
   push:
     paths:
       - '.github/workflows/unpack-game.yml'
-      - 'street-rod-fresh.zip'
+      - 'assets/ui/book-ui-assets.zip'
 permissions:
   contents: write
 jobs:
@@ -12,16 +12,17 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
-      - name: Extract game
-        run: |
-          tmp=$(mktemp -d)
-          unzip -q street-rod-fresh.zip -d "$tmp"
-          entry=$(find "$tmp" -name index.html -type f | head -n 1)
-          test -n "$entry"
-          cp -a "$(dirname "$entry")/." .
-          touch .nojekyll
+      - run: |
+          for name in car-book car-specs confirmation; do
+            unzip -jo assets/ui/book-ui-assets.zip "*/$name.png" "$name.png" -d assets/ui || test -f "assets/ui/$name.png"
+            test -s "assets/ui/$name.png"
+          done
+          mkdir -p trash
+          for f in game.js game-v7.js game-v8.js game-v9.js game-v10.js game-v11.js; do
+            if test -f "$f"; then git mv "$f" trash/; fi
+          done
           git config user.name 'github-actions[bot]'
           git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
           git add .
-          git diff --cached --quiet || git commit -m 'Extract game package'
+          git diff --cached --quiet || git commit -m 'Extract approved UI and archive superseded scripts'
           git push
