@@ -3,6 +3,7 @@ on:
   push:
     paths:
       - '.github/workflows/extract-mechanical.yml'
+      - 'garage/au_mechanical_additions.zip'
   workflow_dispatch:
 permissions:
   contents: write
@@ -37,6 +38,7 @@ jobs:
             unzip -t "garage/$z.zip"
             unzip -o "garage/$z.zip" -d garage
           done
+          if [ -f garage/au_mechanical_additions.zip ]; then unzip -t garage/au_mechanical_additions.zip; unzip -o garage/au_mechanical_additions.zip -d garage; fi
           node --check garage/mechanical.js
       - name: Commit extracted files
         run: |
