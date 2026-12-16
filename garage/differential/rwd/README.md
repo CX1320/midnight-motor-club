@@ -1,0 +1,3 @@
+# Universal RWD differential — integration draft
+Destination: garage/differential/rwd/
+Factory rear layout: car.factoryRearLayout = irs or live_axle. Saved state.layout overrides after paid Pro Parts conversion. The fabrication caller must validate payment and deduct funds; paid is an authorization flag, not a payment implementation. Complete differential replacement logic only; internal centre removal, bolt coordinates, transparent layers, empty background, clipboard, capacity enforcement and live integration are not yet implemented. PNGs are cropped concept references, not final overlay sprites. Ratios and centre types are data; no home layout toggle. Generic artwork does not imply mechanical compatibility.
