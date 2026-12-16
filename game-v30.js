@@ -43,6 +43,7 @@ function openTiming(p,display,bar){display.replaceChildren();const original=[...
 function openChangelog(){
  if(document.querySelector('#changelog'))return;
  const updates=[
+ [65,'Reduced 2-step staging boost and engine wear; prolonged staging still causes damage.'],
  [64,'Engine internals determine safe redline; limiter and car book reflect the fitted combination.'],
  [63,'Used wideband A/F gauge available in newspaper; live AFR displayed during racing.'],
  [62,'Adjustable RPM limiter, load-dependent ignition and lambda tuning; duplicate over-rev damage removed.'],
