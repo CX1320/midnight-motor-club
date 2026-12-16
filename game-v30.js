@@ -43,6 +43,7 @@ function openTiming(p,display,bar){display.replaceChildren();const original=[...
 function openChangelog(){
  if(document.querySelector('#changelog'))return;
  const updates=[
+ [61,'Nitrous activates only after launch while moving; purge remains available during staging.'],
  [60,'Rebalanced nitrous duration: 1800 hp shot targets 1.5 passes including staging allowance.'],
  [59,'Speed shops have fixed close controls and tap-outside dismissal.'],
  [58,'Branded tiered turbo, nitrous and internal parts; hidden performance tradeoffs and paid engine rebuilds.'],
