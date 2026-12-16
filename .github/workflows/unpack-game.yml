@@ -1,0 +1,27 @@
+name: Unpack game
+on:
+  workflow_dispatch:
+  push:
+    paths:
+      - '.github/workflows/unpack-game.yml'
+      - 'street-rod-fresh.zip'
+permissions:
+  contents: write
+jobs:
+  unpack:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Extract game
+        run: |
+          tmp=$(mktemp -d)
+          unzip -q street-rod-fresh.zip -d "$tmp"
+          entry=$(find "$tmp" -name index.html -type f | head -n 1)
+          test -n "$entry"
+          cp -a "$(dirname "$entry")/." .
+          touch .nojekyll
+          git config user.name 'github-actions[bot]'
+          git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
+          git add .
+          git diff --cached --quiet || git commit -m 'Extract game package'
+          git push
