@@ -1,0 +1,24 @@
+{
+  "year": 1974,
+  "trim": "12A coupe",
+  "engine": "12A rotary",
+  "powerKW": 97,
+  "torqueNM": 157,
+  "weightKG": 950,
+  "gearbox": "4-speed manual",
+  "drive": "RWD",
+  "gearRatios": [
+    3.683,
+    2.263,
+    1.397,
+    1
+  ],
+  "finalDrive": 4.11,
+  "peakTorqueRPM": 4000,
+  "peakPowerRPM": 7000,
+  "fuelCapacityL": 60,
+  "referenceFuelFraction": 1,
+  "fuelDensityKgL": 0.74,
+  "launchGripN": 4200,
+  "notes": "Provisional game specification; exact market-specific gearing and mass pending verification."
+}
