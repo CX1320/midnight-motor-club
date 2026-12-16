@@ -17,5 +17,8 @@
   ],
   "finalDrive": 3.08,
   "peakTorqueRPM": 3200,
-  "peakPowerRPM": 4800
+  "peakPowerRPM": 4800,
+  "fuelCapacityL": 63,
+  "fuelDensityKgL": 0.74,
+  "referenceFuelFraction": 1
 }
