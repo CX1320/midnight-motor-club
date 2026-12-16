@@ -21,14 +21,15 @@ render=function(){init();if(s.car!==null&&s.carColor)cars[s.car].color=s.carColo
 
 const baseRender=render;
 render=function(){
-baseRender();if(page!=='Classifieds')return;
+baseRender();document.body.classList.toggle('newspaperView',page==='Classifieds');if(page!=='Classifieds')return;
 const old=$('screen').querySelector('.news'), inspection=old.querySelector('.newsInspect'), status=old.querySelector('#offerStatus');
 const c=category==='cars',list=s.ads[category],other=s.ads[c?'parts':'cars'];
 const stage=document.createElement('div');stage.className='paperStage';stage.style.backgroundImage='url("'+(c?'used_cars.png':'used_parts.png')+'")';
 function overlay(x,y,w,h,html,action,cls){const el=document.createElement(action?'button':'div');el.className='paperOverlay '+cls;Object.assign(el.style,{left:x+'%',top:y+'%',width:w+'%',height:h+'%'});el.innerHTML=html;if(action)el.onclick=action;stage.append(el)}
-const side=arr=>arr.map(a=>'<div class="sideAd">'+a.name+'<br>'+money(a.price)+'</div>').join('');
-overlay(3.2,c?6.1:15.4,16.4,c?81:65,side(other.slice(0,3)),()=>switchPaper(c?'parts':'cars'),'sideCover');
-overlay(c?80:80.5,c?6.1:15.4,17,c?62:45,side(other.slice(3,6)),()=>switchPaper(c?'parts':'cars'),'sideCover');
+const side=(arr,offset)=>arr.map((a,i)=>'<button class="sideAd" onclick="openSideAd('+(i+offset)+')">'+a.name+'<br>'+money(a.price)+'</button>').join('');
+window.openSideAd=i=>{category=c?'parts':'cars';selected=i;render()};
+overlay(3.2,c?6.1:15.4,16.4,c?81:65,side(other.slice(0,3),0),null,'sideCover');
+overlay(c?80:80.5,c?6.1:15.4,17,c?62:45,side(other.slice(3,6),3),null,'sideCover');
 overlay(21,c?7:15.4,58,c?12:8,'',()=>switchPaper(c?'parts':'cars'),'paperExit');
 const edges=c?[20.4,30.7,40.9,51.2,61.3,71.6,84.6]:[24.2,33.5,42.9,52.2,61.6,70.9,80.2];
 for(let i=0;i<6;i++){let a=list[i];if(a)overlay(21.3,edges[i]+.5,57,edges[i+1]-edges[i]-1,listing(a),()=>inspectAd(i),'paperListing')}
@@ -36,8 +37,8 @@ overlay(3.1,c?88:80.7,34,4.3,'Bankroll: '+money(s.cash),null,'paperCash');
 overlay(38,c?88:80.7,59,4.3,'',()=>go('Garage'),'paperExit');
 overlay(81,c?69:61,16,19,'',()=>go('Garage'),'paperExit');
 const tabs=document.createElement('div');tabs.className='paperSwitch';tabs.innerHTML='<button>Used cars</button><button>Used parts</button>';tabs.children[0].onclick=()=>switchPaper('cars');tabs.children[1].onclick=()=>switchPaper('parts');
-$('screen').replaceChildren(tabs,stage);if(inspection)$('screen').append(inspection);$('screen').append(status);
+$('screen').replaceChildren(stage);if(inspection)$('screen').append(inspection);$('screen').append(status);
 };
-const style=document.createElement('style');style.textContent='.paperStage{position:relative;aspect-ratio:3/2;background-size:100% 100%;container-type:inline-size}.paperStage .paperOverlay{position:absolute;margin:0;padding:0;border:0;border-radius:0;background:transparent;color:#111;font:bold clamp(8px,2.1cqw,18px) monospace;overflow:hidden;display:flex;align-items:center;justify-content:center;text-align:center}.paperStage .sideCover{background:#fff;display:block;font-size:clamp(7px,1.8cqw,16px)}.sideAd{padding:8% 2%;border-bottom:2px solid #111}.paperStage .paperListing{justify-content:flex-start;text-align:left;padding:0 1%;font-size:clamp(9px,2.3cqw,20px)}.paperStage .paperCash{background:#444;color:#ff6666;justify-content:flex-start;font-size:clamp(9px,2.5cqw,22px)}.paperSwitch{display:flex;justify-content:center}.paperSwitch button{font-size:12px;padding:4px 10px}.newsInspect{background:white;color:black}.paperStage button:focus-visible{outline:2px solid red}';document.head.append(style);
+const style=document.createElement('style');style.textContent='.paperStage{position:relative;aspect-ratio:3/2;background-size:100% 100%;container-type:inline-size}.paperStage .paperOverlay{position:absolute;margin:0;padding:0;border:0;border-radius:0;background:transparent;color:#111;font:bold clamp(8px,2.1cqw,18px) monospace;overflow:hidden;display:flex;align-items:center;justify-content:center;text-align:center}.paperStage .sideCover{background:#fff;display:block;font-size:clamp(7px,1.8cqw,16px)}.sideAd{padding:8% 2%;border-bottom:2px solid #111}.paperStage .paperListing{justify-content:flex-start;text-align:left;padding:0 1%;font-size:clamp(9px,2.3cqw,20px)}.paperStage .paperCash{background:#444;color:#ff6666;justify-content:flex-start;font-size:clamp(9px,2.5cqw,22px)}.paperSwitch{display:flex;justify-content:center}.paperSwitch button{font-size:12px;padding:4px 10px}.newsInspect{background:white;color:black}.paperStage button:focus-visible{outline:2px solid red}';document.head.append(style);const clean=document.createElement('style');clean.textContent='body.newspaperView{background:#000}body.newspaperView main{max-width:none;padding:0;min-height:100dvh;display:flex;align-items:center;justify-content:center}body.newspaperView nav,body.newspaperView #msg{display:none}body.newspaperView #screen{border:0;padding:0;margin:0;background:transparent;width:min(100vw,150dvh)}.paperStage .sideAd{display:block;width:100%;border:0;border-bottom:1px solid #111;background:white;color:black;font:inherit;margin:0;padding:8% 2%;text-align:left}.newspaperView #offerStatus:empty{display:none}.newspaperView #offerStatus:not(:empty){background:white;color:black;padding:6px}';document.head.append(clean);
 render();
 })();
