@@ -1,0 +1,35 @@
+name: Extract mechanical packages
+on:
+  push:
+    paths:
+      - '.github/workflows/extract-mechanical.yml'
+  workflow_dispatch:
+permissions:
+  contents: write
+jobs:
+  extract:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Extract packages
+        run: |
+          set -eu
+          unzip -o cars/ford_au_falcon_forte/ford_au_engine.zip -d cars/ford_au_falcon_forte/engine
+          mkdir -p garage/gearbox
+          unzip -o garage/gearbox_overlays_rwd.zip -d /tmp/mmc-gearbox
+          mkdir -p garage/gearbox/rwd
+          cp -a /tmp/mmc-gearbox/gearbox_rwd/. garage/gearbox/rwd/
+          unzip -o garage/differential_rwd.zip -d garage/differential/rwd
+          unzip -o garage/brakes_suspension.zip -d garage/brakes_suspension
+          for d in cars/ford_au_falcon_forte/engine garage/gearbox/rwd garage/differential/rwd garage/brakes_suspension; do
+            (cd "$d" && node test.cjs)
+          done
+      - name: Commit extracted files
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add cars/ford_au_falcon_forte/engine garage/gearbox/rwd garage/differential/rwd garage/brakes_suspension
+          if ! git diff --cached --quiet; then
+            git commit -m "Extract and test mechanical asset packages"
+            git push
+          fi
