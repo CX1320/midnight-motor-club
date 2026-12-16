@@ -1,0 +1,46 @@
+{
+  "status": "draft",
+  "engine": "ford_intech_4l_sohc",
+  "factory": {
+    "radiator": "radiator_full_stock",
+    "fan": "fan_twin",
+    "tank": "tank_stock",
+    "battery": "battery_stock"
+  },
+  "sprites": [
+    "alternator.png",
+    "battery_performance.png",
+    "battery_stock.png",
+    "fan_single.png",
+    "fan_twin.png",
+    "fan_twin_performance.png",
+    "fuse_box_closed.png",
+    "fuse_box_open.png",
+    "hose_black_elbow.png",
+    "hose_clamp.png",
+    "hose_curved.png",
+    "hose_elbow.png",
+    "hose_joiner.png",
+    "hose_long.png",
+    "hose_straight.png",
+    "radiator_cap.png",
+    "radiator_full_performance.png",
+    "radiator_full_stock.png",
+    "radiator_half_performance.png",
+    "radiator_half_stock.png",
+    "relay.png",
+    "relay_round.png",
+    "tank_alloy.png",
+    "tank_round.png",
+    "tank_stock.png",
+    "water_pump.png"
+  ],
+  "excluded_pending_visual_correction": [
+    "fan_switch",
+    "temperature_sensor",
+    "thermostat",
+    "thermostat_housing",
+    "thermostat_housing_angled",
+    "intech_front"
+  ]
+}
