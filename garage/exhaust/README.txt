@@ -1,1 +1,0 @@
-Extracted draft sprites. Header port counts, crop boundaries and exterior mounting overlays are NOT verified. Not a production release. No background included. Catalogue IDs are provisional; engine family and chassis fitment still require validation.
