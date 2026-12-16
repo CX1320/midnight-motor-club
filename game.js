@@ -6,11 +6,12 @@ function show(name){if(name==='usedcars'){show('newspaper');return;}if(name==='u
 document.querySelector('#ok').onclick=close;document.addEventListener('keydown',e=>{if(e.key==='Escape'){if(!modal.hidden)close();else show('garage');}});show('garage');
 
 function renderCars(){
- const cars=[['Ford AU Falcon','assets/cars/au-falcon/side.png',false],['Holden VN Commodore','assets/cars/vn-commodore/spritesheet.png',true]];
- cars.forEach(([name,src,sheet],i)=>{
+ const cars=[['Ford AU Falcon','Blue sedan. Used.'],['Holden VN Commodore','Red sedan. Used.']];
+ cars.forEach(([name,description],i)=>{
  const b=document.createElement('button');b.setAttribute('aria-label',name);
- Object.assign(b.style,{left:'7%',top:(37.5+i*12)+'%',width:'41%',height:'9.5%',display:'flex',alignItems:'center',gap:'3%',color:'#351b0b',font:'bold clamp(9px,1.8vw,20px) monospace',textAlign:'left'});
- const thumb=document.createElement('span');Object.assign(thumb.style,{width:'43%',height:'90%',flexShrink:'0',backgroundImage:'url("'+src+'")',backgroundRepeat:'no-repeat',backgroundSize:sheet?'200% 200%':'contain',backgroundPosition:sheet?'left top':'center',imageRendering:'pixelated'});
- const label=document.createElement('span');label.textContent=name;b.append(thumb,label);b.onclick=()=>show('unavailable');hits.append(b);
+ Object.assign(b.style,{left:'8%',top:(37.5+i*12)+'%',width:'39%',height:'9.5%',display:'flex',flexDirection:'column',justifyContent:'center',alignItems:'flex-start',color:'#351b0b',font:'bold clamp(8px,2.1cqw,24px) monospace',textAlign:'left',lineHeight:'1.15'});
+ const title=document.createElement('span');title.textContent=name;
+ const detail=document.createElement('span');detail.textContent=description+' Price TBA.';detail.style.fontWeight='normal';
+ b.append(title,detail);b.onclick=()=>show('unavailable');hits.append(b);
  });
 }
