@@ -5,6 +5,7 @@ on:
     paths:
       - '.github/workflows/unpack-game.yml'
       - 'assets/ui/book-ui-assets.zip'
+      - 'assets/cars/rx3/mmc-town-and-rx3.zip'
 permissions:
   contents: write
 jobs:
@@ -16,6 +17,13 @@ jobs:
           for name in car-book car-specs confirmation; do
             unzip -jo assets/ui/book-ui-assets.zip "*/$name.png" "$name.png" -d assets/ui || test -f "assets/ui/$name.png"
             test -s "assets/ui/$name.png"
+          done
+          archive=assets/cars/rx3/mmc-town-and-rx3.zip
+          unzip -tq "$archive"
+          for file in assets/ui/town-map.png assets/cars/rx3/side.png assets/cars/rx3/rear.png assets/cars/rx3/interior.png assets/cars/rx3/rear-quarter.png; do
+            unzip -o "$archive" "$file"
+            test -s "$file"
+            file "$file" | grep -q 'PNG image data'
           done
           mkdir -p trash
           for f in game.js game-v7.js game-v8.js game-v9.js game-v10.js game-v11.js; do
