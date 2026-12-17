@@ -1,0 +1,29 @@
+{
+  "year": 1989,
+  "trim": "Nissan R32 Skyline GT-R",
+  "engine": "RB26DETT",
+  "cc": 2568,
+  "powerKW": 206,
+  "torqueNM": 353,
+  "weightKG": 1430,
+  "gearbox": "5-speed manual",
+  "drive": "AWD",
+  "gearRatios": [
+    3.214,
+    1.925,
+    1.302,
+    1,
+    0.752
+  ],
+  "finalDrive": 4.111,
+  "peakTorqueRPM": 4400,
+  "peakPowerRPM": 6800,
+  "fuelCapacityL": 72,
+  "fuelDensityKgL": 0.74,
+  "referenceFuelFraction": 1,
+  "wheelbase": 2.615,
+  "frontShare": 0.59,
+  "redlineRPM": 8000,
+  "launchGripN": 6435,
+  "notes": "Provisional game balance values; verify market-specific factory specs before release."
+}
