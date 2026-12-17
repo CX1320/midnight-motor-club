@@ -46,6 +46,7 @@ function openTiming(p,display,bar){display.replaceChildren();const original=[...
 function openChangelog(){
  if(document.querySelector('#changelog'))return;
  const updates=[
+ [109,'Tier 3 dyno now optimizes estimated peak power across fitted boost, nitrous, timing and mixture combinations at full component capacity, with before/after power and limiting component report.'],
  [108,'Three weight reduction stages available at T1, T2 and T3 speed shops, model-specific mass savings reflected in car specs and racing physics.'],
  [107,'Fixed corrupted servo menu JavaScript causing black screen at startup; verified both game scripts compile.'],
  [106,'E85 requires Tier 2 or higher fuel system; methanol requires Tier 3. Servo, racing and dyno tuning enforce fuel compatibility.'],
@@ -302,27 +303,28 @@ function dynoTune(){
  const w=damageRead();if(Object.values(w).some(v=>v>=1)){alert('Repair failed components before dyno tuning.');return false;}
  const cost=20000;if(state.cash<cost){alert('Not enough money for the $20,000 dyno tune.');return false;}
  const oldBoost=boostPSI(),oldShot=nitrousHP(),oldTiming=timingOffset(),oldLambda=mixtureLambda(),oldRPM=rpmLimiter();
- const capacity=Math.min(...['engine','pistons','rods','crank','headgasket','fuel'].map(damageCapacity))*.92;
+ const limits=['engine','pistons','rods','crank','headgasket','fuel'].map(id=>({id,cap:damageCapacity(id)})).sort((a,b)=>a.cap-b.cap);
+ const capacity=limits[0].cap;
  const pressure=nitrousHeater()?1300:Math.max(0,tuneValue('bottlePressure',900));
- const nosFactor=kitPower('nitrous')*pressure/900;
- // Optimize available power under the fitted components' simulated load budget.
- let best={boost:0,shot:0,score:-Infinity};
- for(let b=0;b<=(hasKit('turbo')?kitLimit('turbo'):0);b++){
- if(hasKit('turbo')&&b<3)continue;
- const maxShot=hasKit('nitrous')?kitLimit('nitrous'):0;
- for(let n=0;n<=maxShot;n+=25){
- if(hasKit('nitrous')&&n<25)continue;
- const effective=n*nosFactor;
- if(b*2.8+effective*.62>capacity)continue;
- const score=activeEngine().kw*b*.055*kitPower('turbo')+effective*.7457;
- if(score>best.score)best={boost:b,shot:n,score};
- }}
- if(best.score===-Infinity){alert('This combination cannot be safely tuned with its current fitted parts. Upgrade the weak components or remove a power adder. No charge.');return false;}
- const effective=best.shot*nosFactor,timing=Math.max(-40,Math.min(40,Math.round(ignitionOptimum(best.boost,effective)-1))),mixture=Math.max(-10,Math.min(3,Math.round((targetLambda(best.boost,effective)-.88-fuelGrade().leanOffset)/.025)*.5)),rpm=safeRedline();
- if(!confirm('Redline Extreme dyno tune for $20,000? The shop will adjust boost, nitrous shot, ignition, mixture and maximum RPM for the fitted parts.'))return false;
+ const nosFactor=kitPower('nitrous')*pressure/900,fg=fuelGrade();
+ const baseKW=(activeEngine().kw*(installedPart('port')?.mult||1)+(state.mods||[]).reduce((a,m)=>a+(Number(m.powerKW)||0),0))*fg.power;
+ function evaluate(b,n,t,m){const effective=n*nosFactor,lambda=Math.max(.5,Math.min(1.4,.88+m*.05+fg.leanOffset)),error=lambda-targetLambda(b,effective),ignError=t-ignitionOptimum(b,effective);return (baseKW*(1+b*.055*kitPower('turbo'))+effective*.7457)*Math.max(.08,1/(1+.0015*ignError**2+.004*Math.max(0,ignError-3)**2))*Math.max(.55,1-5*error**2-2*Math.max(0,error-.045)**2);}
+ let best=null;
+ for(let b=hasKit('turbo')?3:0;b<=(hasKit('turbo')?kitLimit('turbo'):0);b++){
+ for(let n=hasKit('nitrous')?25:0;n<=(hasKit('nitrous')?kitLimit('nitrous'):0);n+=25){
+ const effective=n*nosFactor;if(b*2.8+effective*.62>capacity+1e-9)continue;
+ const optimum=ignitionOptimum(b,effective),mix=(targetLambda(b,effective)-.88-fg.leanOffset)/.05;
+ for(const t of [...new Set([Math.floor(optimum),Math.ceil(optimum)].map(v=>Math.max(-40,Math.min(40,v))))]){
+ for(const m of [...new Set([Math.floor(mix*2)/2,Math.ceil(mix*2)/2].map(v=>Math.max(-10,Math.min(3,v))))]){
+ const score=evaluate(b,n,t,m);if(!best||score>best.score)best={boost:b,shot:n,timing:t,mixture:m,score};
+ }}}
+ }
+ if(!best){alert('No combination fits the current component capacity. Upgrade the limiting component: '+damageName(limits[0].id)+'. No charge.');return false;}
+ const rpm=safeRedline(),before=evaluate(oldBoost,oldShot,oldTiming,tuneValue('mixture',0));
+ if(!confirm('Redline Extreme MAX POWER dyno tune for $20,000? The shop will optimize the fitted combination to its simulated component limits.'))return false;
  state.cash-=cost;if(hasKit('turbo')){setTune('boost',best.boost);setTune('launchBoostPSI',Math.min(launchBoostSetting(),best.boost));}if(hasKit('nitrous'))setTune('shot',best.shot);
- state.timingByCar={...state.timingByCar,[state.owned]:timing};setTune('mixture',mixture);setTune('rpmLimit',rpm);resetTuneDrift();save();
- alert(['REDLINE EXTREME — DYNO REPORT','Paid: '+money(cost),'Boost: '+oldBoost+' → '+best.boost+' PSI','Nitrous: '+oldShot+' → '+best.shot+' HP','Ignition: '+oldTiming+'° → '+timing+'°','Lambda: '+oldLambda.toFixed(2)+' → '+mixtureLambda().toFixed(2),'Limiter: '+oldRPM+' → '+rpm+' RPM','Tuned for the current combination. Changes to parts or settings may require another tune.'].join('\n'));return true;
+ state.timingByCar={...state.timingByCar,[state.owned]:best.timing};setTune('mixture',best.mixture);setTune('rpmLimit',rpm);resetTuneDrift();save();
+ alert(['REDLINE EXTREME — MAX POWER DYNO REPORT','Paid: '+money(cost),'Estimated peak power: '+Math.round(before)+' → '+Math.round(best.score)+' kW ('+Math.round(best.score/.7457)+' HP)','Fuel: '+fg.name,'Boost: '+oldBoost+' → '+best.boost+' PSI','Nitrous: '+oldShot+' → '+best.shot+' HP','Ignition: '+oldTiming+'° → '+best.timing+'°','Lambda: '+oldLambda.toFixed(2)+' → '+mixtureLambda().toFixed(2),'Limiter: '+oldRPM+' → '+rpm+' RPM','Lowest engine load capacity: '+damageName(limits[0].id),'Maximum usable simulated power with current equipment. Wear and tune drift still apply.'].join('\n'));return true;
 }
 
 function fuelGrades(){return [{id:0,name:'98 RON',price:2.10,power:1,flow:1,advance:0,leanOffset:0,baseLambda:.88,minLambda:.72,afr:14.7},{id:1,name:'E85',price:2.50,power:1.08,flow:1.35,advance:4,leanOffset:.14,baseLambda:.85,minLambda:.70,afr:9.8},{id:2,name:'Methanol',price:4.50,power:1.16,flow:2.1,advance:6,leanOffset:.28,baseLambda:.80,minLambda:.65,afr:6.45}];}
