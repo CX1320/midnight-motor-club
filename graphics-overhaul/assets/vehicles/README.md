@@ -1,0 +1,1 @@
+Front three-quarter and rear three-quarter artwork per vehicle. Preserve 16 paint colours, separate rotating wheels and alignment metadata, tyre specifications and safety equipment overlays. Sprite sheets are the source; extract clean transparent PNGs.
