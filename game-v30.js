@@ -140,7 +140,7 @@ function renderPartsListings(){
 
 }
 
-function tyreGrades(){return [{id:'stock',name:'Stock',price:0,grip:1},{id:'street',name:'Street',price:400,grip:1.4},{id:'drag',name:'Drag',price:900,grip:3},{id:'big',name:'Big tyre drag',price:1600,grip:5.8}];}
+function tyreGrades(){return [{id:'stock',name:'Stock',price:0,grip:1},{id:'street',name:'Street',price:400,grip:1.4},{id:'drag',name:'Drag',price:900,grip:3},{id:'big',name:'Big tyre drag',price:1600,grip:8}];}
 function tyreGrade(){return tyreGrades().find(t=>t.id===(state.mods||[]).find(m=>m.id==='tyres')?.grade)||tyreGrades()[0];}
 function tyrePressureTarget(){return ({stock:32,street:26,drag:16,big:10})[tyreGrade().id]||32;}
 function tyrePressure(){return Math.max(5,Math.min(50,tuneValue('tyrePressure',tyrePressureTarget())));}
