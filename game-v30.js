@@ -588,35 +588,43 @@ function openKeyboardSetup(){
  }
 
  // Rotate the existing wheel pixels, keeping the tyre silhouette and original artwork.
- function animateDinerWheels(car,source,c,moving){
- const W=source.width,H=source.height,sw=c.id==='vn'?Math.floor(W/2):W,sh=c.id==='vn'?Math.floor(H/2):H;
- const src=source.getContext('2d').getImageData(0,0,sw,sh).data;
- let x0=sw,y0=sh,x1=0,y1=0;
- for(let y=0;y<sh;y++)for(let x=0;x<sw;x++){const i=(y*sw+x)*4;if(src[i+3]<128)continue;x0=Math.min(x0,x);x1=Math.max(x1,x);y0=Math.min(y0,y);y1=Math.max(y1,y);}
- const ww=x1-x0,hh=y1-y0;if(ww<20||hh<20)return;
- const dark=(x,y)=>{if(x<0||y<0||x>=sw||y>=sh)return false;const i=(Math.floor(y)*sw+Math.floor(x))*4;return src[i+3]>=128&&Math.max(src[i],src[i+1],src[i+2])<115;};
+ function dinerWheelCenters(src,W,H){
+ let x0=W,y0=H,x1=0,y1=0;const dark=(x,y)=>{if(x<0||y<0||x>=W||y>=H)return false;const i=(y*W+x)*4;return src[i+3]>=128&&Math.max(src[i],src[i+1],src[i+2])<115;};
+ for(let y=0;y<H;y++)for(let x=0;x<W;x++)if(src[(y*W+x)*4+3]>=128){x0=Math.min(x0,x);x1=Math.max(x1,x);y0=Math.min(y0,y);y1=Math.max(y1,y);}
+ const ww=x1-x0,hh=y1-y0;if(ww<20||hh<20)return [];
  const wheels=[];
- for(const [lo,hi] of [[.10,.38],[.62,.91]]){
+ for(const [lo,hi] of [[.09,.40],[.60,.94]]){
+ const left=Math.floor(x0+ww*lo),right=Math.ceil(x0+ww*hi),bottoms=[];
+ for(let x=left;x<=right;x++){let y=y1;while(y>y0+hh*.60&&!dark(x,y))y--;bottoms.push(y>y0+hh*.60?y:-1);}
+ const bottom=Math.max(...bottoms);if(bottom<0)continue;
  let best=null;
- for(let x=Math.floor(x0+ww*lo);x<=x0+ww*hi;x+=Math.max(1,Math.floor(ww/180))){
- let bottom=-1;for(let y=y1;y>y0+hh*.62;y--)if(dark(x,y)){bottom=y;break;}
- if(bottom<0)continue;
- for(let rad=Math.max(5,Math.floor(hh*.12));rad<=hh*.25;rad+=Math.max(1,Math.floor(hh/100))){
- const cy=bottom-rad;let score=0;
- for(let k=0;k<32;k++){const a=k*Math.PI/16;if(dark(Math.round(x+rad*.82*Math.cos(a)),Math.round(cy+rad*.82*Math.sin(a))))score++;}
- if(score>=22&&(!best||score>best.score||score===best.score&&rad>best.rad))best={x,cy,rad,score};
+ for(let rad=Math.max(5,Math.round(hh*.13));rad<=hh*.31;rad++){
+ const cy=bottom-rad;
+ for(let x=left+rad;x<=right-rad;x++){
+ let score=0,n=0;
+ // Compare the lower tyre silhouette with a circle, independent of rim colour.
+ for(let k=-8;k<=8;k++){const dx=rad*k/10,xx=Math.round(x+dx),expected=cy+Math.sqrt(rad*rad-dx*dx),actual=bottoms[xx-left];if(actual>=0){score+=Math.min(1,Math.abs(actual-expected)/Math.max(2,rad*.16));n++;}else score+=1;}
+ if(n<15)continue;
+ const err=score/17;
+ let ring=0;for(let k=0;k<24;k++){const a=k*Math.PI/12;if(dark(Math.round(x+rad*.88*Math.cos(a)),Math.round(cy+rad*.88*Math.sin(a))))ring++;}
+ if(ring<15||err>.48)continue;const cost=err+(24-ring)*.018;if(!best||cost<best.cost)best={x,cy,rad,cost};
  }}
  if(best)wheels.push(best);
  }
- if(!wheels.length)return;
- const cvs=document.createElement('canvas');cvs.width=W;cvs.height=H;const ctx=cvs.getContext('2d');ctx.imageSmoothingEnabled=false;
- const layer=document.createElement('canvas');layer.width=sw;layer.height=sh;const lc=layer.getContext('2d');lc.imageSmoothingEnabled=false;lc.drawImage(source,0,0);
+ return wheels;
+}
+function animateDinerWheels(car,source,c,moving){
+ const sw=c.id==='vn'?Math.floor(source.width/2):source.width,sh=c.id==='vn'?Math.floor(source.height/2):source.height;
+ const layer=document.createElement('canvas');layer.width=sw;layer.height=sh;const lc=layer.getContext('2d');lc.drawImage(source,0,0);
+ const wheels=dinerWheelCenters(lc.getImageData(0,0,sw,sh).data,sw,sh);
+ // Prefer the original still sprite to a misaligned or incomplete wheel pair.
+ if(wheels.length!==2)return;
  const display=document.createElement('canvas');display.width=sw;display.height=sh;display.style.cssText='position:absolute;inset:0;width:100%;height:100%;object-fit:contain;image-rendering:pixelated;pointer-events:none';car.append(display);car.style.backgroundImage='none';const dc=display.getContext('2d');dc.imageSmoothingEnabled=false;
- let angle=0,last=performance.now(),prev=car.getBoundingClientRect().left;
- function frame(t){if(!car.isConnected)return;const pos=car.getBoundingClientRect().left,dx=pos-prev;prev=pos;const dt=Math.min(.05,(t-last)/1000);last=t;
- if(moving())angle+=Math.abs(dx)>.01?dx/Math.max(1,wheels[0].rad*car.clientWidth/sw):dt*0;
- dc.clearRect(0,0,sw,sh);dc.drawImage(layer,0,0);
- for(const {x,cy,rad} of wheels){const rr=rad*.80;dc.save();dc.beginPath();dc.arc(x,cy,rr,0,Math.PI*2);dc.clip();dc.translate(x,cy);dc.rotate(angle);dc.drawImage(layer,-x,-cy);dc.restore();}
+ let angle=0,prev=car.getBoundingClientRect().left,dirty=true;
+ function frame(){if(!car.isConnected)return;const pos=car.getBoundingClientRect().left,dx=pos-prev;prev=pos;const scale=Math.min(car.clientWidth/sw,car.clientHeight/sh);
+ if(moving()&&Math.abs(dx)>.01&&scale>0){angle+=dx/scale;dirty=true;}
+ if(dirty){dc.clearRect(0,0,sw,sh);dc.drawImage(layer,0,0);
+ for(const {x,cy,rad} of wheels){const rr=rad*.53;dc.save();dc.beginPath();dc.arc(x,cy,rr,0,Math.PI*2);dc.clip();dc.translate(x,cy);dc.rotate(angle/rad);dc.drawImage(layer,-x,-cy);dc.restore();}dirty=false;}
  requestAnimationFrame(frame);}
  requestAnimationFrame(frame);
- }
+}
