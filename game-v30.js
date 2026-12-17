@@ -46,6 +46,7 @@ function openTiming(p,display,bar){display.replaceChildren();const original=[...
 function openChangelog(){
  if(document.querySelector('#changelog'))return;
  const updates=[
+ [111,'Landscape phone timeslip fix: fixed Continue button, scrollable drag strip results and responsive slip sizing.'],
  [110,'Redline Extreme $100,000 consultation recommends one next upgrade based on fitted equipment and simulated power bottlenecks; normal dyno report no longer reveals the next component.'],
  [109,'Tier 3 dyno now optimizes estimated peak power across fitted boost, nitrous, timing and mixture combinations at full component capacity, with before/after power and limiting component report.'],
  [108,'Three weight reduction stages available at T1, T2 and T3 speed shops, model-specific mass savings reflected in car specs and racing physics.'],
