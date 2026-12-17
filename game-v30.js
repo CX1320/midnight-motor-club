@@ -43,6 +43,7 @@ function openTiming(p,display,bar){display.replaceChildren();const original=[...
 function openChangelog(){
  if(document.querySelector('#changelog'))return;
  const updates=[
+ [90,'Remove The King pre-race car preview; reveal only during racing.'],
  [89,'Hide The King’s car identity in the street race selection menu.'],
  [88,'RPM-driven engine sounds, distinct rotary and piston engine tones, load and shift response.'],
  [87,'Cars coast beyond the finish line until both racers finish; timing remains locked at the line.'],
