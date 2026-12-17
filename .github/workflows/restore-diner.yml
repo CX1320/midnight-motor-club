@@ -1,0 +1,45 @@
+name: Restore existing diner artwork
+on:
+  workflow_dispatch:
+  push:
+    paths:
+      - '.github/workflows/restore-diner.yml'
+permissions:
+  contents: write
+jobs:
+  restore:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Locate original diner asset in uploaded archives
+        run: |
+          python3 - <<'PY'
+          from pathlib import Path
+          from zipfile import ZipFile
+          import re
+          target=Path('assets/ui/bobs-drive-in.png')
+          candidates=[]
+          for p in Path('.').rglob('*.zip'):
+              with ZipFile(p) as z:
+                  for n in z.namelist():
+                      stem=Path(n).stem.lower()
+                      if n.lower().endswith('.png') and re.search(r'diner|bob.?s|drive.?in',stem):
+                          data=z.read(n)
+                          if data.startswith(b'\x89PNG\r\n\x1a\n'):
+                              candidates.append((str(p),n,data))
+                              print('Candidate:',p,n)
+          exact=[c for c in candidates if Path(c[1]).stem.lower()=='bobs-drive-in']
+          chosen=exact or candidates
+          if not chosen: raise SystemExit('No existing diner artwork found in uploaded archives')
+          if len({c[2] for c in chosen}) != 1: raise SystemExit('Multiple distinct diner images found; select approved artwork before publishing')
+          target.write_bytes(chosen[0][2])
+          print('Restored',chosen[0][:2])
+          PY
+      - run: |
+          git config user.name 'github-actions[bot]'
+          git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
+          git add assets/ui/bobs-drive-in.png
+          if ! git diff --cached --quiet; then
+            git commit -m 'Restore original diner artwork'
+            git push
+          fi
