@@ -1,0 +1,28 @@
+{
+  "year": 1972,
+  "trim": "Holden LJ Torana",
+  "engine": "GTR XU-1 inspired 202",
+  "cc": 3310,
+  "powerKW": 142,
+  "torqueNM": 270,
+  "weightKG": 1040,
+  "gearbox": "4-speed manual",
+  "drive": "RWD",
+  "gearRatios": [
+    3.05,
+    2.19,
+    1.51,
+    1
+  ],
+  "finalDrive": 3.36,
+  "peakTorqueRPM": 4000,
+  "peakPowerRPM": 5600,
+  "fuelCapacityL": 55,
+  "fuelDensityKgL": 0.74,
+  "referenceFuelFraction": 1,
+  "wheelbase": 2.54,
+  "frontShare": 0.54,
+  "redlineRPM": 6200,
+  "launchGripN": 4680,
+  "notes": "Provisional game balance values; verify market-specific factory specs before release."
+}
