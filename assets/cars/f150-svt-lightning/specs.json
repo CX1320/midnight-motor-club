@@ -1,0 +1,28 @@
+{
+  "year": 2003,
+  "trim": "Ford F-150 SVT Lightning (2003)",
+  "engine": "5.4L supercharged V8",
+  "cc": 5408,
+  "powerKW": 283,
+  "torqueNM": 610,
+  "weightKG": 2120,
+  "gearbox": "4-speed auto",
+  "drive": "RWD",
+  "gearRatios": [
+    2.71,
+    1.538,
+    1,
+    0.712
+  ],
+  "finalDrive": 3.73,
+  "peakTorqueRPM": 3250,
+  "peakPowerRPM": 4750,
+  "fuelCapacityL": 95,
+  "fuelDensityKgL": 0.74,
+  "referenceFuelFraction": 1,
+  "wheelbase": 3.05,
+  "frontShare": 0.57,
+  "redlineRPM": 5500,
+  "launchGripN": 9540,
+  "notes": "Provisional game balance values; verify factory specifications and calibrate before release."
+}
