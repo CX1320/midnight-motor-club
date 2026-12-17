@@ -59,7 +59,7 @@ function recolorCarImage(im,c,index){
  const paint=Number.isInteger(index)&&index>=0&&index<16,colors=['#ffffff','#b9bec5','#666970','#171717','#d52222','#781e32','#ef791d','#f4d629','#92d52b','#24783e','#169b96','#65b9ed','#244dc5','#7839a6','#e77dac','#e7d5ad'],cv=document.createElement('canvas');
  cv.width=im.naturalWidth;cv.height=im.naturalHeight;const ctx=cv.getContext('2d');ctx.drawImage(im,0,0);const d=ctx.getImageData(0,0,cv.width,cv.height),p=d.data,W=cv.width,H=cv.height,target=colors[paint?index:0].slice(1).match(/../g).map(x=>parseInt(x,16));
  // Find the opaque vehicle bounds; exclude chroma-key background before identifying paint.
- let x0=W,y0=H,x1=0,y1=0;for(let i=0;i<p.length;i+=4){if(p[i+3]<128)continue;const r=p[i],g=p[i+1],b=p[i+2];if(r<100&&b<100&&g>110&&g>r*1.65&&g>b*1.65){p[i+3]=0;continue;}const x=(i/4)%W,y=Math.floor(i/4/W);x0=Math.min(x0,x);x1=Math.max(x1,x);y0=Math.min(y0,y);y1=Math.max(y1,y);}
+ let x0=W,y0=H,x1=0,y1=0;for(let i=0;i<p.length;i+=4){if(p[i+3]<128)continue;const r=p[i],g=p[i+1],b=p[i+2];if(r<100&&b<100&&g>110&&g>r*1.65&&g>b*1.65){p[i]=24;p[i+1]=29;p[i+2]=35;continue;}const x=(i/4)%W,y=Math.floor(i/4/W);x0=Math.min(x0,x);x1=Math.max(x1,x);y0=Math.min(y0,y);y1=Math.max(y1,y);}
  if(!paint){if(/\/side\.png(?:\?|$)/.test(im.src)||/\/pro-mod-side\.png(?:\?|$)/.test(im.src))shadeWheelWells(p,W,H,x0,y0,x1,y1);ctx.putImageData(d,0,0);return cv.toDataURL();}
  const ww=Math.max(1,x1-x0),hh=Math.max(1,y1-y0);
  // Learn the dominant panel colour from the central upper door area rather than lights or wheels.
@@ -67,8 +67,8 @@ function recolorCarImage(im,c,index){
  const dominant=[...bins.values()].sort((a,b)=>b.n-a.n)[0];const base=dominant?[dominant.r/dominant.n,dominant.g/dominant.n,dominant.b/dominant.n]:null;
  for(let i=0;i<p.length;i+=4){if(p[i+3]<128)continue;const r=p[i],g=p[i+1],b=p[i+2],mx=Math.max(r,g,b),mn=Math.min(r,g,b);if(mx<65)continue;const x=((i/4)%W-x0)/ww,y=(Math.floor(i/4/W)-y0)/hh;
  // Protect lamp clusters, glass, tyres, chrome bumpers and lower trim.
- if(x<.075||x>.925||y>.76||y<.07)continue;
- const neutral=mx-mn<mx*.13;const body=c.id==='au'?b>r*1.2&&b>g*1.05:c.id==='vn'?r>g*1.35&&r>b*1.25:base&&Math.hypot(r/mx-base[0],g/mx-base[1],b/mx-base[2])<.22;
+ const vf=c.id==='vf';if(vf){if(y>.85||((x<.12||x>.88)&&y>.22&&y<.48))continue;}else if(x<.075||x>.925||y>.76||y<.07)continue;
+ const neutral=mx-mn<mx*.13;const body=vf?(r>g*1.12&&r>b*1.10&&r-Math.min(g,b)>18):c.id==='au'?b>r*1.2&&b>g*1.05:c.id==='vn'?r>g*1.35&&r>b*1.25:base&&Math.hypot(r/mx-base[0],g/mx-base[1],b/mx-base[2])<.22;
  if(!body||neutral&&mx<125)continue;
  const shade=mx/255;for(let j=0;j<3;j++)p[i+j]=Math.min(255,Math.round(target[j]*shade+(1-shade)*Math.min(12,target[j])));
  }if(/\/side\.png(?:\?|$)/.test(im.src)||/\/pro-mod-side\.png(?:\?|$)/.test(im.src))shadeWheelWells(p,W,H,x0,y0,x1,y1);ctx.putImageData(d,0,0);return cv.toDataURL();
