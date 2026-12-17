@@ -1,6 +1,9 @@
-# Fresh drag racing prototype
-Upload the contents of this folder to a new GitHub repository root. Enable GitHub Pages from the main branch, root folder. Open index.html locally or via Pages.
+# Midnight Motor Club
 
-Approved artwork is preserved. Garage starts empty. Newspaper, clipboard and settings open their supplied artwork; unfinished actions open the supplied popup. Clipboard has a temporary BACK text control because the supplied image has no close button. Escape also returns to garage. Hitboxes are percentage-based and require visual playtesting. The $750 visible in the garage is baked into the approved artwork, not a working balance.
+Retro pixel-art drag racing game. Play on [GitHub Pages](https://cx1320.github.io/midnight-motor-club/). The current entry point is `index.html`; it loads `race-v29.js` and `game-v30.js`. The build number in the HTML is authoritative.
 
-Retro pixel art is mandatory: no alternate style, no smoothing, no unapproved assets. Browser rendering uses pixelated image scaling. Car assets are stored but not loaded. VN is retained as its original sheet. Wheel chroma masks, independent rim/tyre layers, vehicle specs, purchases, town map, calendar, racing and multiplayer are not implemented. No old project files are included.
+## Current game
+15-car roster, garage, town map, used cars and parts, dealerships, speed shops, fuel, street and drag racing, tuning, wear, and local save/import/export. Multiplayer is not implemented. Save compatibility is controlled by SAVE_EPOCH; routine maintenance must not change it.
+
+## Development
+See DEVELOPMENT.md. Keep approved pixel art and actual driver-seat viewpoints. Do not replace artwork or run extraction workflows during ordinary maintenance. ZIP packs are retained as source archives for extraction workflows; old scripts in trash are historical, not runtime dependencies. Validate scripts and run browser smoke tests before claiming a release is verified.
