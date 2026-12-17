@@ -1,0 +1,29 @@
+{
+  "year": 1998,
+  "trim": "Hyundai Excel X3",
+  "engine": "1.5L DOHC",
+  "cc": 1495,
+  "powerKW": 74,
+  "torqueNM": 134,
+  "weightKG": 975,
+  "gearbox": "5-speed manual",
+  "drive": "FWD",
+  "gearRatios": [
+    3.46,
+    2.05,
+    1.37,
+    1.03,
+    0.84
+  ],
+  "finalDrive": 4.06,
+  "peakTorqueRPM": 3000,
+  "peakPowerRPM": 6000,
+  "fuelCapacityL": 45,
+  "fuelDensityKgL": 0.74,
+  "referenceFuelFraction": 1,
+  "wheelbase": 2.4,
+  "frontShare": 0.62,
+  "redlineRPM": 6500,
+  "launchGripN": 4388,
+  "notes": "Provisional game balance values; verify market-specific factory specs before release."
+}
