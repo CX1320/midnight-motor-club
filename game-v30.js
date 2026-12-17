@@ -43,6 +43,7 @@ function openTiming(p,display,bar){display.replaceChildren();const original=[...
 function openChangelog(){
  if(document.querySelector('#changelog'))return;
  const updates=[
+ [87,'Cars coast beyond the finish line until both racers finish; timing remains locked at the line.'],
  [86,'Audible tyre chirp on clean launches and well-timed shifts.'],
  [85,'Career reputation, race class unlocks, win/loss records and The King milestone.'],
  [84,'The King: permanent max-build RX-3 street boss with unique side decal.'],
