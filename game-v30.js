@@ -675,6 +675,89 @@ function gameDecision(message,inputMode,value,options={}){
  });
 }
 
+let profileResetBusy=false;
+async function resetProfile(close){
+ if(profileResetBusy)return;
+ profileResetBusy=true;
+ try{
+ const steps=[
+ ['RESET PROFILE — 1 OF 3','Are you sure you want to start a new profile? All cars, cash, parts, upgrades, skills and career progress will be lost.','CONTINUE RESET'],
+ ['RESET PROFILE — 2 OF 3','Are you sure? This also removes your local recovery backup and all developer unlocks. Your keyboard and wheel settings will be kept.','I UNDERSTAND'],
+ ['FINAL WARNING — 3 OF 3','Are you absolutely sure? This cannot be undone in the game. You will start with $5,000, no cars and zero EXP.','DELETE PROFILE']
+ ];
+ for(const [title,message,okText] of steps)if(!await gameDecision(message,false,'',{title,okText,explicitClick:true}))return;
+ const fresh={cash:5000,owned:null,saveEpoch:SAVE_EPOCH,progressionEpoch:1,skillEpoch:1,exp:{driver:0,mechanical:0,fabrication:0},career:{wins:0,losses:0},kingDefeated:false};
+ // Preserve the prior save if the fresh profile cannot be written.
+ const prior=localStorage.getItem('mmc-save-v1'),backup=localStorage.getItem('mmc-recovery-v1');
+ try{localStorage.setItem('mmc-save-v1',JSON.stringify(fresh));localStorage.removeItem('mmc-recovery-v1');}
+ catch(e){try{if(prior===null)localStorage.removeItem('mmc-save-v1');else localStorage.setItem('mmc-save-v1',prior);if(backup!==null)localStorage.setItem('mmc-recovery-v1',backup);}catch{}gameNotice('Profile reset could not be saved. Please check device storage.');return;}
+ state=fresh;close();location.reload();
+ }finally{profileResetBusy=false;}
+}
+
+ // Pixel-art equipment layers, drawn separately from paint and the original car sprite.
+ function drawGarageSafety(el,im,c){
+ el.querySelector('.safety-sprite')?.remove();
+ const chute=installedPart('parachute')?.stage||0,cage=installedPart('rollcage')?.stage||0;
+ if(!chute&&!cage)return;
+ const sw=im.naturalWidth/(c.id==='vn'&&!im.src.includes('pro-mod-side')?2:1),sh=im.naturalHeight/(c.id==='vn'&&!im.src.includes('pro-mod-side')?2:1);
+ if(!sw||!sh)return;
+ const cv=document.createElement('canvas');cv.className='safety-sprite';const margin=chute?Math.ceil(el.clientWidth*.085):0;cv.width=el.clientWidth+margin;cv.height=el.clientHeight;if(!cv.width||!cv.height)return;
+ cv.style.cssText='position:absolute;inset:0;width:100%;height:100%;image-rendering:pixelated;pointer-events:none';
+ if(margin){cv.style.left=-margin+'px';cv.style.width=cv.width+'px';}const ctx=cv.getContext('2d');ctx.imageSmoothingEnabled=false;
+ const sheet=c.id==='vn'&&!im.src.includes('pro-mod-side'),scale=sheet?1:Math.min((cv.width-margin)/sw,cv.height/sh),w=sheet?cv.width-margin:sw*scale,h=sheet?cv.height:sh*scale,ox=margin+(cv.width-margin-w)/2,oy=(cv.height-h)/2;
+ const points={lightning:[.47,.62,.12,.32,.025,.64],vf:[.28,.59,.11,.32,.025,.59],fg:[.27,.59,.10,.32,.025,.60],excel:[.26,.59,.12,.32,.025,.61],rx3:[.36,.62,.11,.34,.035,.61],lj:[.35,.59,.10,.34,.025,.62],xd:[.30,.61,.10,.34,.025,.63],tx:[.32,.61,.10,.34,.025,.62],hq:[.38,.62,.11,.34,.025,.62],e49:[.36,.60,.10,.31,.025,.60],r32:[.34,.60,.10,.31,.025,.60],supra:[.34,.56,.10,.30,.025,.58],vl:[.27,.57,.10,.33,.025,.62],au:[.28,.58,.12,.34,.035,.62],vn:[.28,.58,.12,.34,.035,.62]}[c.id]||[.30,.60,.12,.34,.03,.62];
+ const [left,right,top,bottom,rear,tail]=points;
+ const line=(x1,y1,x2,y2)=>{ctx.lineCap='square';ctx.strokeStyle='#18191b';ctx.lineWidth=4;ctx.beginPath();ctx.moveTo(ox+x1*w,oy+y1*h);ctx.lineTo(ox+x2*w,oy+y2*h);ctx.stroke();ctx.strokeStyle='#92979c';ctx.lineWidth=2;ctx.stroke();};
+ if(cage===1||cage>=3){
+ // Stage 1: clear driver glass. Stage 3: net in driver glass. Both retain rear cage bars.
+ const windows={lightning:[.487,.554,.632,.073,.30],tx:[.46,.57,.655,.075,.33],hq:[.41,.55,.625,.10,.34],e49:[.40,.56,.64,.10,.29],r32:[.39,.54,.625,.075,.30],supra:[.36,.52,.62,.075,.31],vl:[.41,.54,.62,.075,.34],rx3:[.44,.58,.67,.10,.35],au:[.46,.59,.67,.10,.35],vn:[.44,.58,.66,.10,.34],excel:[.43,.56,.65,.10,.34],fg:[.44,.58,.67,.10,.34],vf:[.44,.57,.66,.10,.34],xd:[.44,.57,.65,.10,.35],lj:[.43,.56,.64,.10,.34]};
+ const [nl,nt,nr,ny,nb]=windows[c.id]||[.44,.57,.65,.10,.34];
+ function netPath(){ctx.beginPath();ctx.moveTo(ox+nl*w,oy+ny*h);ctx.lineTo(ox+nt*w,oy+ny*h);ctx.lineTo(ox+nr*w,oy+nb*h);ctx.lineTo(ox+nl*w,oy+nb*h);ctx.closePath();}
+ if(c.id!=='lightning'){ctx.save();ctx.beginPath();ctx.rect(ox+left*w,oy+top*h,Math.max(0,(nl-left-.012)*w),(bottom-top)*h);ctx.clip();line(left,bottom,left+.025,top);line(left+.025,top,nl-.015,top);line(left,bottom,nl-.015,top);if(cage>=3)line(left+.025,top,nl-.015,bottom);ctx.restore();}
+ if(cage>=3){ctx.save();netPath();ctx.clip();ctx.fillStyle='#22262b';ctx.fillRect(ox+nl*w,oy+ny*h,(nr-nl)*w,(nb-ny)*h);
+ const pitch=Math.max(4,Math.round(w*.013)),strap=Math.max(1,Math.round(pitch*.28));ctx.fillStyle='#777b80';
+ for(let x=Math.round(ox+nl*w);x<ox+nr*w;x+=pitch)ctx.fillRect(x,oy+ny*h,strap,(nb-ny)*h);
+ for(let y=Math.round(oy+ny*h);y<oy+nb*h;y+=pitch)ctx.fillRect(ox+nl*w,y,(nr-nl)*w,strap);
+ netPath();ctx.strokeStyle='#17191b';ctx.lineWidth=3;ctx.stroke();ctx.restore();}
+ }else if(cage&&c.id==='lightning'){
+ ctx.save();ctx.beginPath();for(const [i,[x,y]] of [[.487,.073],[.554,.073],[.632,.30],[.487,.30]].entries()){if(i)ctx.lineTo(ox+x*w,oy+y*h);else ctx.moveTo(ox+x*w,oy+y*h);}ctx.closePath();ctx.clip();
+ line(.493,.30,.493,.082);line(.493,.082,.55,.082);line(.493,.30,.55,.082);if(cage>=2)line(.493,.082,.618,.30);if(cage>=3)line(.493,.30,.618,.30);ctx.restore();
+ }else if(cage){line(left,bottom,left+.025,top);line(left+.025,top,right-.025,top);line(right-.025,top,right,bottom);line(left,bottom,right-.025,top);if(cage>=2)line(left+.025,top,right,bottom);if(cage>=3)line(left,bottom,right,bottom);}
+ if(chute)drawPackedChutes(ctx,ox,oy,w,h,c.id,rear,tail,chute);
+
+ el.append(cv);
+ }
+
+ // Two separate cloth packs on a transverse mount, seen in side perspective.
+ function drawPackedChutes(ctx,ox,oy,w,h,id,rear,tail,stage){
+ const u=Math.max(1,Math.round(w/290)),pw=12*u,ph=13*u,dual=stage>=2;
+ const mountX=Math.round(ox+w*(id==='lightning'?.018:rear)),mountY=Math.round(oy+h*(id==='lightning'?.76:tail));
+ const x=mountX-pw-4*u,y=mountY-ph+3*u;
+ const rect=(x,y,w,h,c)=>{ctx.fillStyle=c;ctx.fillRect(Math.round(x),Math.round(y),w,h);};
+ // Draw a metal chassis extension and separate attachment points behind the bumper.
+ rect(x-2*u,mountY, mountX-x+6*u,3*u,'#17191c');
+ rect(x-2*u,mountY,mountX-x+6*u,u,'#85898c');
+ rect(mountX-u,mountY-4*u,3*u,7*u,'#383b40');
+ function pack(px,py){
+ // Stepped silhouette, folded fabric panels and contrasting retention webbing.
+ rect(px+2*u,py,pw-4*u,ph,'#101216');
+ rect(px,py+2*u,pw,ph-4*u,'#101216');
+ rect(px+u,py+2*u,pw-2*u,ph-4*u,'#353943');
+ rect(px+2*u,py+u,pw-4*u,3*u,'#666b73');
+ rect(px+u,py+5*u,pw-2*u,3*u,'#474c55');
+ rect(px+2*u,py+ph-4*u,pw-4*u,3*u,'#24272d');
+ for(const sx of [3,8]){rect(px+sx*u,py+u,u,ph-2*u,'#17191d');rect(px+(sx+1)*u,py+2*u,u,ph-4*u,'#8a8b87');}
+ rect(px+5*u,py+5*u,3*u,2*u,'#b6b0a2');
+ rect(px+6*u,py+8*u,2*u,2*u,'#9b3329');
+ // Individual release lead.
+ ctx.strokeStyle='#ac5144';ctx.lineWidth=u;ctx.beginPath();ctx.moveTo(px+7*u,py+9*u);ctx.lineTo(px+pw+u,py+ph-u);ctx.lineTo(mountX,mountY);ctx.stroke();
+ }
+ if(dual){const farX=x+5*u,farY=y-10*u;rect(farX+pw-2*u,farY+ph-2*u,3*u,mountY-farY-ph+4*u,'#555961');pack(farX,farY);pack(x-5*u,y+2*u);}
+ else pack(x,y);
+ }
+
+
 function openWorkshopToolbox(){
  if(!state.upgradedGarage)return;
  document.querySelector('#workshop-toolbox')?.remove();
