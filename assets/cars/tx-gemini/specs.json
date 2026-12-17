@@ -1,0 +1,28 @@
+{
+  "year": 1975,
+  "trim": "Holden TX Gemini",
+  "engine": "G161Z 1.6L",
+  "cc": 1584,
+  "powerKW": 61,
+  "torqueNM": 127,
+  "weightKG": 920,
+  "gearbox": "4-speed manual",
+  "drive": "RWD",
+  "gearRatios": [
+    3.67,
+    2.17,
+    1.41,
+    1
+  ],
+  "finalDrive": 3.9,
+  "peakTorqueRPM": 3200,
+  "peakPowerRPM": 5400,
+  "fuelCapacityL": 52,
+  "fuelDensityKgL": 0.74,
+  "referenceFuelFraction": 1,
+  "wheelbase": 2.4,
+  "frontShare": 0.53,
+  "redlineRPM": 6500,
+  "launchGripN": 4140,
+  "notes": "Provisional game balance values; verify market-specific factory specs before release."
+}
