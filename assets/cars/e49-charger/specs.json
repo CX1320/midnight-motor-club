@@ -1,0 +1,28 @@
+{
+  "year": 1972,
+  "trim": "Valiant Charger E49",
+  "engine": "265 Hemi six",
+  "cc": 4342,
+  "powerKW": 225,
+  "torqueNM": 434,
+  "weightKG": 1370,
+  "gearbox": "4-speed manual",
+  "drive": "RWD",
+  "gearRatios": [
+    2.46,
+    1.78,
+    1.29,
+    1
+  ],
+  "finalDrive": 3.23,
+  "peakTorqueRPM": 3600,
+  "peakPowerRPM": 5600,
+  "fuelCapacityL": 68,
+  "fuelDensityKgL": 0.74,
+  "referenceFuelFraction": 1,
+  "wheelbase": 2.67,
+  "frontShare": 0.55,
+  "redlineRPM": 6500,
+  "launchGripN": 6165,
+  "notes": "Provisional game balance values; verify market-specific factory specs before release."
+}
