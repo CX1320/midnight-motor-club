@@ -60,7 +60,7 @@ function recolorCarImage(im,c,index){
  cv.width=im.naturalWidth;cv.height=im.naturalHeight;const ctx=cv.getContext('2d');ctx.drawImage(im,0,0);const d=ctx.getImageData(0,0,cv.width,cv.height),p=d.data,W=cv.width,H=cv.height,target=colors[paint?index:0].slice(1).match(/../g).map(x=>parseInt(x,16));
  // Find the opaque vehicle bounds; exclude chroma-key background before identifying paint.
  let x0=W,y0=H,x1=0,y1=0;for(let i=0;i<p.length;i+=4){if(p[i+3]<128)continue;const r=p[i],g=p[i+1],b=p[i+2];if(r<100&&b<100&&g>110&&g>r*1.65&&g>b*1.65){p[i+3]=0;continue;}const x=(i/4)%W,y=Math.floor(i/4/W);x0=Math.min(x0,x);x1=Math.max(x1,x);y0=Math.min(y0,y);y1=Math.max(y1,y);}
- if(!paint){ctx.putImageData(d,0,0);return cv.toDataURL();}
+ if(!paint){if(/\/side\.png(?:\?|$)/.test(im.src)||/\/pro-mod-side\.png(?:\?|$)/.test(im.src))shadeWheelWells(p,W,H,x0,y0,x1,y1);ctx.putImageData(d,0,0);return cv.toDataURL();}
  const ww=Math.max(1,x1-x0),hh=Math.max(1,y1-y0);
  // Learn the dominant panel colour from the central upper door area rather than lights or wheels.
  const bins=new Map();for(let y=Math.floor(y0+hh*.42);y<=y0+hh*.64;y+=2)for(let x=Math.floor(x0+ww*.30);x<=x0+ww*.70;x+=2){const i=(y*W+x)*4;if(p[i+3]<128)continue;const r=p[i],g=p[i+1],b=p[i+2],mx=Math.max(r,g,b);if(mx<65)continue;const k=[r,g,b].map(v=>Math.round(v/mx*8)).join(',');const z=bins.get(k)||{n:0,r:0,g:0,b:0};z.n++;z.r+=r/mx;z.g+=g/mx;z.b+=b/mx;bins.set(k,z);}
@@ -71,7 +71,7 @@ function recolorCarImage(im,c,index){
  const neutral=mx-mn<mx*.13;const body=c.id==='au'?b>r*1.2&&b>g*1.05:c.id==='vn'?r>g*1.35&&r>b*1.25:base&&Math.hypot(r/mx-base[0],g/mx-base[1],b/mx-base[2])<.22;
  if(!body||neutral&&mx<125)continue;
  const shade=mx/255;for(let j=0;j<3;j++)p[i+j]=Math.min(255,Math.round(target[j]*shade+(1-shade)*Math.min(12,target[j])));
- }ctx.putImageData(d,0,0);return cv.toDataURL();
+ }if(/\/side\.png(?:\?|$)/.test(im.src)||/\/pro-mod-side\.png(?:\?|$)/.test(im.src))shadeWheelWells(p,W,H,x0,y0,x1,y1);ctx.putImageData(d,0,0);return cv.toDataURL();
 }
 function paintSprite(el,c,index,modified=false){const token=String((Number(el.dataset.paintRequest)||0)+1);el.dataset.paintRequest=token;const im=new Image();const valid=()=>el.isConnected&&el.dataset.paintRequest===token;im.onload=()=>{if(!valid())return;try{el.style.backgroundImage='url('+recolorCarImage(im,c,index)+')';}catch{el.style.backgroundImage='url('+im.src+')';}if(modified&&im.src.includes('pro-mod-side.png')){el.style.backgroundSize='contain';el.style.backgroundPosition='center';}};im.onerror=()=>{if(valid()&&modified&&im.src.includes('pro-mod-side.png'))im.src=c.sprite;};im.src=modified?c.sprite.replace(/[^/]+$/,'pro-mod-side.png'):c.sprite;}
 function paintRaceImage(im,c,index){im.addEventListener('load',()=>{try{const url=recolorCarImage(im,c,index);if(url)im.src=url;}catch(e){}},{once:true});}
@@ -568,3 +568,21 @@ function openKeyboardSetup(){
  function done(){window.removeEventListener('keydown',key,true);root.remove();hits.inert=false;openOptions();}
  const bottom=document.createElement('div');bottom.style.cssText='display:flex;gap:1cqw';root.append(bottom);btn(bottom,'RESET DEFAULTS',()=>{Object.assign(cfg,keyboardDefaults());pending=null;status.textContent='Defaults restored.';store();refresh();});btn(bottom,'BACK',done);window.addEventListener('keydown',key,true);refresh();
 }
+
+ // Fill only small enclosed gaps directly above a dark tyre, never the open floor below it.
+ function shadeWheelWells(p,W,H,x0,y0,x1,y1){
+ const ww=x1-x0,hh=y1-y0;if(ww<20||hh<20)return;
+ const dark=i=>p[i+3]>=128&&Math.max(p[i],p[i+1],p[i+2])<105;
+ for(let x=Math.ceil(x0+ww*.09);x<x0+ww*.92;x++){
+ const nx=(x-x0)/ww;if(nx>.34&&nx<.65)continue;
+ const lo=Math.max(1,Math.floor(y0+hh*.53)),hi=Math.min(H-2,Math.floor(y0+hh*.90));
+ let y=lo;while(y<=hi){let i=(y*W+x)*4;if(p[i+3]>=128){y++;continue;}const first=y;while(y<=hi&&p[(y*W+x)*4+3]<128)y++;const len=y-first;
+ if(y>hi||len<1||len>hh*.15||first<=lo)continue;
+ const above=((first-1)*W+x)*4,below=(y*W+x)*4;if(p[above+3]<128||!dark(below))continue;
+ // Confirm there is real tyre material below the opening, not just a single stray outline pixel.
+ let count=0;for(let k=0;k<Math.max(3,Math.round(hh*.035))&&y+k<H;k++)if(dark(((y+k)*W+x)*4))count++;
+ if(count<Math.max(2,Math.round(hh*.02)))continue;
+ for(let yy=first;yy<y;yy++){const q=(yy*W+x)*4,v=Math.round(19+12*(yy-first)/Math.max(1,len));p[q]=v;p[q+1]=v;p[q+2]=v+2;p[q+3]=255;}
+ }
+ }
+ }
