@@ -728,10 +728,10 @@ async function resetProfile(close){
  if(!chute&&!cage)return;
  const sw=im.naturalWidth/(c.id==='vn'&&!im.src.includes('pro-mod-side')?2:1),sh=im.naturalHeight/(c.id==='vn'&&!im.src.includes('pro-mod-side')?2:1);
  if(!sw||!sh)return;
- const cv=document.createElement('canvas');cv.className='safety-sprite';const margin=c.id==='lightning'?Math.ceil(el.clientWidth*.05):0;cv.width=el.clientWidth+margin;cv.height=el.clientHeight;if(!cv.width||!cv.height)return;
+ const cv=document.createElement('canvas');cv.className='safety-sprite';const margin=chute?Math.ceil(el.clientWidth*.085):0;cv.width=el.clientWidth+margin;cv.height=el.clientHeight;if(!cv.width||!cv.height)return;
  cv.style.cssText='position:absolute;inset:0;width:100%;height:100%;image-rendering:pixelated;pointer-events:none';
  if(margin){cv.style.left=-margin+'px';cv.style.width=cv.width+'px';}const ctx=cv.getContext('2d');ctx.imageSmoothingEnabled=false;
- const sheet=c.id==='vn'&&!im.src.includes('pro-mod-side'),scale=sheet?1:Math.min((cv.width-margin)/sw,cv.height/sh),w=sheet?cv.width:sw*scale,h=sheet?cv.height:sh*scale,ox=margin+(cv.width-margin-w)/2,oy=(cv.height-h)/2;
+ const sheet=c.id==='vn'&&!im.src.includes('pro-mod-side'),scale=sheet?1:Math.min((cv.width-margin)/sw,cv.height/sh),w=sheet?cv.width-margin:sw*scale,h=sheet?cv.height:sh*scale,ox=margin+(cv.width-margin-w)/2,oy=(cv.height-h)/2;
  const points={lightning:[.47,.62,.12,.32,.025,.64],vf:[.28,.59,.11,.32,.025,.59],fg:[.27,.59,.10,.32,.025,.60],excel:[.26,.59,.12,.32,.025,.61],rx3:[.36,.62,.11,.34,.035,.61],lj:[.35,.59,.10,.34,.025,.62],xd:[.30,.61,.10,.34,.025,.63],tx:[.32,.61,.10,.34,.025,.62],hq:[.38,.62,.11,.34,.025,.62],e49:[.36,.60,.10,.31,.025,.60],r32:[.34,.60,.10,.31,.025,.60],supra:[.34,.56,.10,.30,.025,.58],vl:[.27,.57,.10,.33,.025,.62],au:[.28,.58,.12,.34,.035,.62],vn:[.28,.58,.12,.34,.035,.62]}[c.id]||[.30,.60,.12,.34,.03,.62];
  const [left,right,top,bottom,rear,tail]=points;
  const line=(x1,y1,x2,y2)=>{ctx.lineCap='square';ctx.strokeStyle='#18191b';ctx.lineWidth=4;ctx.beginPath();ctx.moveTo(ox+x1*w,oy+y1*h);ctx.lineTo(ox+x2*w,oy+y2*h);ctx.stroke();ctx.strokeStyle='#92979c';ctx.lineWidth=2;ctx.stroke();};
@@ -750,6 +750,35 @@ async function resetProfile(close){
  ctx.save();ctx.beginPath();for(const [i,[x,y]] of [[.487,.073],[.554,.073],[.632,.30],[.487,.30]].entries()){if(i)ctx.lineTo(ox+x*w,oy+y*h);else ctx.moveTo(ox+x*w,oy+y*h);}ctx.closePath();ctx.clip();
  line(.493,.30,.493,.082);line(.493,.082,.55,.082);line(.493,.30,.55,.082);if(cage>=2)line(.493,.082,.618,.30);if(cage>=3)line(.493,.30,.618,.30);ctx.restore();
  }else if(cage){line(left,bottom,left+.025,top);line(left+.025,top,right-.025,top);line(right-.025,top,right,bottom);line(left,bottom,right-.025,top);if(cage>=2)line(left+.025,top,right,bottom);if(cage>=3)line(left,bottom,right,bottom);}
- if(chute){const pw=Math.max(7,Math.round(w*.034)),ph=Math.max(6,Math.round(h*.09)),x=c.id==='lightning'?Math.round(ox+w*.018-pw-3):Math.max(0,Math.round(ox+rear*w-6)),y=Math.round(oy+(c.id==='lightning'?.76:tail)*h);if(c.id==='lightning'){ctx.fillStyle='#27292b';ctx.fillRect(x+pw-1,y+ph-2,Math.max(5,Math.round(w*.025)),3);}ctx.fillStyle='#151619';ctx.fillRect(x,y,pw+3,ph+2);ctx.fillStyle='#41434a';ctx.fillRect(x+1,y+1,pw,ph);ctx.fillStyle='#a1a1a0';ctx.fillRect(x+2,y+1,pw-2,1);ctx.fillStyle='#a5372a';ctx.fillRect(x+Math.floor(pw/2),y+1,2,ph);if(chute>=2){ctx.fillStyle='#151619';ctx.fillRect(x,y-ph-1,pw+3,ph+1);ctx.fillStyle='#41434a';ctx.fillRect(x+1,y-ph,pw,ph-1);ctx.fillStyle='#a5372a';ctx.fillRect(x+Math.floor(pw/2),y-ph,2,ph-1);}}
+ if(chute)drawPackedChutes(ctx,ox,oy,w,h,c.id,rear,tail,chute);
+
  el.append(cv);
+ }
+
+ // Two separate cloth packs on a transverse mount, seen in side perspective.
+ function drawPackedChutes(ctx,ox,oy,w,h,id,rear,tail,stage){
+ const u=Math.max(1,Math.round(w/290)),pw=12*u,ph=13*u,dual=stage>=2;
+ const mountX=Math.round(ox+w*(id==='lightning'?.018:rear)),mountY=Math.round(oy+h*(id==='lightning'?.76:tail));
+ const x=mountX-pw-4*u,y=mountY-ph+3*u;
+ const rect=(x,y,w,h,c)=>{ctx.fillStyle=c;ctx.fillRect(Math.round(x),Math.round(y),w,h);};
+ // Draw a metal chassis extension and separate attachment points behind the bumper.
+ rect(x-2*u,mountY, mountX-x+6*u,3*u,'#17191c');
+ rect(x-2*u,mountY,mountX-x+6*u,u,'#85898c');
+ rect(mountX-u,mountY-4*u,3*u,7*u,'#383b40');
+ function pack(px,py){
+ // Stepped silhouette, folded fabric panels and contrasting retention webbing.
+ rect(px+2*u,py,pw-4*u,ph,'#101216');
+ rect(px,py+2*u,pw,ph-4*u,'#101216');
+ rect(px+u,py+2*u,pw-2*u,ph-4*u,'#353943');
+ rect(px+2*u,py+u,pw-4*u,3*u,'#666b73');
+ rect(px+u,py+5*u,pw-2*u,3*u,'#474c55');
+ rect(px+2*u,py+ph-4*u,pw-4*u,3*u,'#24272d');
+ for(const sx of [3,8]){rect(px+sx*u,py+u,u,ph-2*u,'#17191d');rect(px+(sx+1)*u,py+2*u,u,ph-4*u,'#8a8b87');}
+ rect(px+5*u,py+5*u,3*u,2*u,'#b6b0a2');
+ rect(px+6*u,py+8*u,2*u,2*u,'#9b3329');
+ // Individual release lead.
+ ctx.strokeStyle='#ac5144';ctx.lineWidth=u;ctx.beginPath();ctx.moveTo(px+7*u,py+9*u);ctx.lineTo(px+pw+u,py+ph-u);ctx.lineTo(mountX,mountY);ctx.stroke();
+ }
+ if(dual){const farX=x+5*u,farY=y-10*u;rect(farX+pw-2*u,farY+ph-2*u,3*u,mountY-farY-ph+4*u,'#555961');pack(farX,farY);pack(x-5*u,y+2*u);}
+ else pack(x,y);
  }
