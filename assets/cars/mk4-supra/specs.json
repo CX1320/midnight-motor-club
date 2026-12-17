@@ -1,0 +1,30 @@
+{
+  "year": 1993,
+  "trim": "Toyota Supra MK4 Turbo",
+  "engine": "2JZ-GTE",
+  "cc": 2997,
+  "powerKW": 206,
+  "torqueNM": 431,
+  "weightKG": 1510,
+  "gearbox": "6-speed manual",
+  "drive": "RWD",
+  "gearRatios": [
+    3.827,
+    2.36,
+    1.685,
+    1.312,
+    1,
+    0.793
+  ],
+  "finalDrive": 3.266,
+  "peakTorqueRPM": 3600,
+  "peakPowerRPM": 5600,
+  "fuelCapacityL": 70,
+  "fuelDensityKgL": 0.74,
+  "referenceFuelFraction": 1,
+  "wheelbase": 2.55,
+  "frontShare": 0.53,
+  "redlineRPM": 6800,
+  "launchGripN": 6795,
+  "notes": "Provisional game balance values; verify market-specific factory specs before release."
+}
