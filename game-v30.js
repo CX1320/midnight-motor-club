@@ -735,17 +735,17 @@ async function resetProfile(close){
  const points={lightning:[.47,.62,.12,.32,.025,.64],vf:[.28,.59,.11,.32,.025,.59],fg:[.27,.59,.10,.32,.025,.60],excel:[.26,.59,.12,.32,.025,.61],rx3:[.36,.62,.11,.34,.035,.61],lj:[.35,.59,.10,.34,.025,.62],xd:[.30,.61,.10,.34,.025,.63],tx:[.32,.61,.10,.34,.025,.62],hq:[.38,.62,.11,.34,.025,.62],e49:[.36,.60,.10,.31,.025,.60],r32:[.34,.60,.10,.31,.025,.60],supra:[.34,.56,.10,.30,.025,.58],vl:[.27,.57,.10,.33,.025,.62],au:[.28,.58,.12,.34,.035,.62],vn:[.28,.58,.12,.34,.035,.62]}[c.id]||[.30,.60,.12,.34,.03,.62];
  const [left,right,top,bottom,rear,tail]=points;
  const line=(x1,y1,x2,y2)=>{ctx.lineCap='square';ctx.strokeStyle='#18191b';ctx.lineWidth=4;ctx.beginPath();ctx.moveTo(ox+x1*w,oy+y1*h);ctx.lineTo(ox+x2*w,oy+y2*h);ctx.stroke();ctx.strokeStyle='#92979c';ctx.lineWidth=2;ctx.stroke();};
- if(cage>=3){
- // Draw the net only in the forward door glass; preserve rear glass cage bars.
+ if(cage===1||cage>=3){
+ // Stage 1: clear driver glass. Stage 3: net in driver glass. Both retain rear cage bars.
  const windows={lightning:[.487,.554,.632,.073,.30],tx:[.46,.57,.655,.075,.33],hq:[.41,.55,.625,.10,.34],e49:[.40,.56,.64,.10,.29],r32:[.39,.54,.625,.075,.30],supra:[.36,.52,.62,.075,.31],vl:[.41,.54,.62,.075,.34],rx3:[.44,.58,.67,.10,.35],au:[.46,.59,.67,.10,.35],vn:[.44,.58,.66,.10,.34],excel:[.43,.56,.65,.10,.34],fg:[.44,.58,.67,.10,.34],vf:[.44,.57,.66,.10,.34],xd:[.44,.57,.65,.10,.35],lj:[.43,.56,.64,.10,.34]};
  const [nl,nt,nr,ny,nb]=windows[c.id]||[.44,.57,.65,.10,.34];
  function netPath(){ctx.beginPath();ctx.moveTo(ox+nl*w,oy+ny*h);ctx.lineTo(ox+nt*w,oy+ny*h);ctx.lineTo(ox+nr*w,oy+nb*h);ctx.lineTo(ox+nl*w,oy+nb*h);ctx.closePath();}
- if(c.id!=='lightning'){ctx.save();ctx.beginPath();ctx.rect(ox+left*w,oy+top*h,Math.max(0,(nl-left-.012)*w),(bottom-top)*h);ctx.clip();line(left,bottom,left+.025,top);line(left+.025,top,nl-.015,top);line(left,bottom,nl-.015,top);line(left+.025,top,nl-.015,bottom);ctx.restore();}
- ctx.save();netPath();ctx.clip();ctx.fillStyle='#22262b';ctx.fillRect(ox+nl*w,oy+ny*h,(nr-nl)*w,(nb-ny)*h);
+ if(c.id!=='lightning'){ctx.save();ctx.beginPath();ctx.rect(ox+left*w,oy+top*h,Math.max(0,(nl-left-.012)*w),(bottom-top)*h);ctx.clip();line(left,bottom,left+.025,top);line(left+.025,top,nl-.015,top);line(left,bottom,nl-.015,top);if(cage>=3)line(left+.025,top,nl-.015,bottom);ctx.restore();}
+ if(cage>=3){ctx.save();netPath();ctx.clip();ctx.fillStyle='#22262b';ctx.fillRect(ox+nl*w,oy+ny*h,(nr-nl)*w,(nb-ny)*h);
  const pitch=Math.max(4,Math.round(w*.013)),strap=Math.max(1,Math.round(pitch*.28));ctx.fillStyle='#777b80';
  for(let x=Math.round(ox+nl*w);x<ox+nr*w;x+=pitch)ctx.fillRect(x,oy+ny*h,strap,(nb-ny)*h);
  for(let y=Math.round(oy+ny*h);y<oy+nb*h;y+=pitch)ctx.fillRect(ox+nl*w,y,(nr-nl)*w,strap);
- netPath();ctx.strokeStyle='#17191b';ctx.lineWidth=3;ctx.stroke();ctx.restore();
+ netPath();ctx.strokeStyle='#17191b';ctx.lineWidth=3;ctx.stroke();ctx.restore();}
  }else if(cage&&c.id==='lightning'){
  ctx.save();ctx.beginPath();for(const [i,[x,y]] of [[.487,.073],[.554,.073],[.632,.30],[.487,.30]].entries()){if(i)ctx.lineTo(ox+x*w,oy+y*h);else ctx.moveTo(ox+x*w,oy+y*h);}ctx.closePath();ctx.clip();
  line(.493,.30,.493,.082);line(.493,.082,.55,.082);line(.493,.30,.55,.082);if(cage>=2)line(.493,.082,.618,.30);if(cage>=3)line(.493,.30,.618,.30);ctx.restore();
