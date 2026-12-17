@@ -1,0 +1,27 @@
+{
+  "year": 1980,
+  "trim": "Ford XD Falcon 351",
+  "engine": "351 Cleveland",
+  "cc": 5766,
+  "powerKW": 149,
+  "torqueNM": 415,
+  "weightKG": 1580,
+  "gearbox": "3-speed auto",
+  "drive": "RWD",
+  "gearRatios": [
+    2.46,
+    1.46,
+    1
+  ],
+  "finalDrive": 2.92,
+  "peakTorqueRPM": 2600,
+  "peakPowerRPM": 4500,
+  "fuelCapacityL": 77,
+  "fuelDensityKgL": 0.74,
+  "referenceFuelFraction": 1,
+  "wheelbase": 2.82,
+  "frontShare": 0.55,
+  "redlineRPM": 5500,
+  "launchGripN": 7110,
+  "notes": "Provisional game balance values; verify market-specific factory specs before release."
+}
