@@ -1,0 +1,68 @@
+name: Extract expansion car artwork
+on:
+  workflow_dispatch:
+  push:
+    paths:
+      - '.github/workflows/extract-expansion.yml'
+      - '*_assets.zip'
+permissions:
+  contents: write
+concurrency:
+  group: expansion-artwork
+  cancel-in-progress: false
+jobs:
+  extract:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Validate and extract sprites
+        shell: bash
+        run: |
+          python3 - <<'PY'
+          from pathlib import Path, PurePosixPath
+          from zipfile import ZipFile
+          from shutil import copyfile
+          pairs = '''
+          holden_tx_gemini tx-gemini
+          hyundai_excel_x3 hyundai-excel
+          ford_xd_falcon_351 xd-falcon
+          holden_lj_torana lj-torana
+          holden_hq_monaro hq-monaro
+          ford_fg_falcon_xr6_turbo fg-xr6-turbo
+          holden_vf_ss_series_ii vf-ss
+          holden_vl_calais_turbo vl-calais-turbo
+          nissan_r32_skyline_gtr r32-skyline
+          toyota_mk4_supra_turbo mk4-supra
+          valiant_charger_e49 e49-charger
+          ford_f150_svt_lightning_2003 f150-svt-lightning
+          '''
+          required = {'side.png','front.png','rear.png','cockpit.png','side_small.png','side_damaged.png','sprite_sheet.png'}
+          for row in pairs.strip().splitlines():
+              archive, folder = row.split()
+              target = Path('assets/cars') / folder
+              target.mkdir(parents=True, exist_ok=True)
+              with ZipFile(archive + '_assets.zip') as z:
+                  assert z.testzip() is None, archive
+                  entries = {}
+                  for item in z.infolist():
+                      name = PurePosixPath(item.filename).name
+                      if not item.is_dir() and name in required:
+                          assert name not in entries, (archive,name)
+                          entries[name] = item
+                  assert set(entries) == required, (archive,set(entries))
+                  for name,item in entries.items():
+                      data = z.read(item)
+                      assert data.startswith(b'\x89PNG\r\n\x1a\n'), (archive,name)
+                      (target / name).write_bytes(data)
+                  copyfile(target / 'cockpit.png', target / 'interior.png')
+              print('Extracted', folder)
+          PY
+      - name: Commit extracted artwork
+        run: |
+          git config user.name 'github-actions[bot]'
+          git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
+          git add assets/cars
+          if ! git diff --cached --quiet; then
+            git commit -m 'Extract 12 expansion vehicle sprite packs'
+            git push
+          fi
