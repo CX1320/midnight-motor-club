@@ -43,6 +43,7 @@ function openTiming(p,display,bar){display.replaceChildren();const original=[...
 function openChangelog(){
  if(document.querySelector('#changelog'))return;
  const updates=[
+ [78,'Progressive suspension pitch and natural wheelstands without abrupt thresholds or text overlay.'],
  [77,'Traction-driven wheelstands and cockpit pitch on hard launches.'],
  [76,'Speed shops renamed after their exclusive brands on town map and menus.'],
  [75,'One engine parts brand per shop tier; durability and horsepower tradeoffs applied to wear.'],
