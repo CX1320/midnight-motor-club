@@ -46,6 +46,7 @@ function openTiming(p,display,bar){display.replaceChildren();const original=[...
 function openChangelog(){
  if(document.querySelector('#changelog'))return;
  const updates=[
+ [107,'Fixed corrupted servo menu JavaScript causing black screen at startup; verified both game scripts compile.'],
  [106,'E85 requires Tier 2 or higher fuel system; methanol requires Tier 3. Servo, racing and dyno tuning enforce fuel compatibility.'],
  [105,'Garage 2 becomes a servo with 98 RON, E85 and methanol; fuel-specific power, consumption, ignition, mixture, fuel-system load and dyno tuning.'],
  [104,'Gradual ignition and fuel tune drift from engine running time and load, saved per car; manual adjustments or paid dyno tune restore settings.'],
@@ -328,5 +329,24 @@ function fuelSystemTier(){const p=installedPart('fuel');if(!p)return 0;return p.
 function fuelRequirement(f=fuelGrade()){return f.id===2?3:f.id===1?2:0;}
 function fuelCompatible(f=fuelGrade()){return fuelSystemTier()>=fuelRequirement(f);}
 function fuelGrade(){return fuelGrades().find(f=>f.id===tuneValue('fuelGrade',0))||fuelGrades()[0];}
-async function openServo(){const c=cars.find(c=>c.id===state.owned);if(!c){alert('Buy a car first.');return;}try{const r=await fetch(c.sprite.replace(/[^/]+$/,'specs.json'));if(!r.ok)throw Error();const spec=await r.json();if(state.owned!==c.id)return;const current=fuelGrade(),level=fuelLevel(spec);openMenuPanel('SERVO | '+current.name+' | '+level.toFixed(1)+' L',fuelGrades().map(f=>{const litres=f.id===current.id?Math.max(0,spec.fuelCapacityL-level):spec.fuelCapacityL;const cost=Math.ceil(litres*f.price*100)/100;return {label:f.name+' — if(state.cash<cost)return alert('Not enough money.');if(!confirm((f.id!==current.id?'Drain existing fuel and fill with ':'Top up ')+f.name+' for $'+cost.toFixed(2)+'? Different fuel may require retuning.'))return;state.cash=Math.max(0,Math.round((state.cash-cost)*100)/100);state.fuelL=spec.fuelCapacityL;setTune('fuelGrade',f.id);save();close();openServo();}};}));}catch{alert('Fuel capacity unavailable.');}}
-+f.price.toFixed(2)+'/L | '+money(cost)+(f.id!==current.id?' (drain & fill)':' (top up)')+(!fuelCompatible(f)?' | LOCKED: T'+fuelRequirement(f)+' FUEL SYSTEM':''),run:close=>{if(state.owned!==c.id)return;if(!fuelCompatible(f))return alert(f.name+' requires a Tier '+fuelRequirement(f)+' fuel system or higher.');if(state.cash<cost)return alert('Not enough money.');if(!confirm((f.id!==current.id?'Drain existing fuel and fill with ':'Top up ')+f.name+' for $'+cost.toFixed(2)+'? Different fuel may require retuning.'))return;state.cash=Math.max(0,Math.round((state.cash-cost)*100)/100);state.fuelL=spec.fuelCapacityL;setTune('fuelGrade',f.id);save();close();openServo();}};}));}catch{alert('Fuel capacity unavailable.');}}
+async function openServo(){
+ const c=cars.find(c=>c.id===state.owned);
+ if(!c){alert('Buy a car first.');return;}
+ try{
+ const r=await fetch(c.sprite.replace(/[^/]+$/,'specs.json'));if(!r.ok)throw Error();const spec=await r.json();
+ if(state.owned!==c.id)return;
+ const current=fuelGrade(),level=fuelLevel(spec);
+ const items=fuelGrades().map(f=>{
+ const litres=f.id===current.id?Math.max(0,spec.fuelCapacityL-level):spec.fuelCapacityL;
+ const cost=Math.ceil(litres*f.price*100)/100;
+ return {label:f.name+' — $'+f.price.toFixed(2)+'/L | '+money(cost)+(f.id!==current.id?' (drain & fill)':' (top up)')+(!fuelCompatible(f)?' | LOCKED: T'+fuelRequirement(f)+' FUEL SYSTEM':''),run:close=>{
+ if(state.owned!==c.id)return;
+ if(!fuelCompatible(f))return alert(f.name+' requires a Tier '+fuelRequirement(f)+' fuel system or higher.');
+ if(state.cash<cost)return alert('Not enough money.');
+ if(!confirm((f.id!==current.id?'Drain existing fuel and fill with ':'Top up ')+f.name+' for $'+cost.toFixed(2)+'? Different fuel may require retuning.'))return;
+ state.cash=Math.max(0,Math.round((state.cash-cost)*100)/100);state.fuelL=spec.fuelCapacityL;setTune('fuelGrade',f.id);save();close();openServo();
+ }};
+ });
+ openMenuPanel('SERVO | '+current.name+' | '+level.toFixed(1)+' L',items);
+ }catch(e){alert('Fuel capacity unavailable.');}
+}
