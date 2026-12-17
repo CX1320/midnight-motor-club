@@ -592,7 +592,7 @@ function claimDevDocksV206(){
 function keyboardDefaults(){return {gas:'ArrowUp',brake:'ArrowDown',shift:'Space',nos:'KeyN',purge:'KeyP',exit:'Escape'};}
 function keyboardBindings(){try{const d=keyboardDefaults(),s=JSON.parse(localStorage.getItem('mmc-keybinds-v1')||'{}');for(const k of Object.keys(d))if(typeof s[k]==='string'&&s[k])d[k]=s[k];return new Set(Object.values(d)).size===Object.keys(d).length?d:keyboardDefaults();}catch{return keyboardDefaults();}}
 function keyName(code){return ({ArrowUp:'UP ARROW',ArrowDown:'DOWN ARROW',ArrowLeft:'LEFT ARROW',ArrowRight:'RIGHT ARROW',Space:'SPACE',Escape:'ESC'})[code]||code.replace(/^Key|^Digit/,'');}
-function openOptions(){openMenuPanel('OPTIONS',[{label:'KEYBINDS — KEYBOARD',run:close=>{close();openKeyboardSetup();}},{label:'WHEEL / CONTROLLER SETUP',run:close=>{close();openWheelSetup();}},{label:'HOW TO PLAY / CONTROLS',run:()=>openControlsGuide()},{label:'SAVE / ACCOUNT',run:close=>{close();openSaveAccount();}}]);}
+function openOptions(){openMenuPanel('OPTIONS',[{label:'KEYBINDS — KEYBOARD',run:close=>{close();openKeyboardSetup();}},{label:'WHEEL / CONTROLLER SETUP',run:close=>{close();openWheelSetup();}},{label:'HOW TO PLAY / CONTROLS',run:()=>openControlsGuide()},{label:'SAVE / ACCOUNT',run:close=>{close();openSaveAccount();}},{label:'RESET PROFILE — START OVER',run:close=>resetProfile(close)}]);}
 function openKeyboardSetup(){
  const cfg=keyboardBindings(),names={gas:'Accelerator',brake:'Brake',shift:'Launch / shift up',nos:'Nitrous',purge:'Purge',exit:'Exit race'};let pending=null;
  const root=document.createElement('div');root.id='keyboard-setup';root.style.cssText='position:absolute;inset:3%;z-index:12;background:#e9dfc3;color:#351b0b;border:1cqw ridge #aaa;padding:1.5cqw;display:flex;flex-direction:column;gap:1cqw;font:bold 2.4cqw monospace';hits.inert=true;document.querySelector('#game').append(root);
@@ -669,20 +669,20 @@ function animateDinerWheels(car,source,c,moving){
 
 function gameConfirm(message){return gameDecision(message,false,'');}
 function gamePrompt(message,value=''){return gameDecision(message,true,value);}
-function gameDecision(message,inputMode,value){
+function gameDecision(message,inputMode,value,options={}){
  return new Promise(resolve=>{
  const game=document.querySelector('#game');if(game.querySelector('#game-decision')){resolve(inputMode?null:false);return;}
  const previous=document.activeElement,overlay=document.createElement('div');overlay.id='game-decision';overlay.setAttribute('role','alertdialog');overlay.setAttribute('aria-modal','true');overlay.style.cssText='position:absolute;inset:0;z-index:120;display:grid;place-items:center;background:#000b;touch-action:manipulation';
  const panel=document.createElement('div');panel.style.cssText='width:78%;max-height:90%;overflow:auto;background:#222720;color:#eee5cc;border:.65cqw ridge #b5a17a;padding:2cqw;display:flex;flex-direction:column;gap:1.5cqw;font:bold 2.7cqw monospace;box-shadow:0 1cqw 2cqw #0009';
- const title=document.createElement('div');title.textContent=inputMode?'DRIVER DETAILS':/repair|inspect|fit|labour|engine|install|teardown/i.test(message)?'WORKSHOP CONFIRMATION':'MIDNIGHT MOTOR CLUB';title.style.cssText='color:#ffcc73;border-bottom:1px solid #776b53;padding-bottom:.8cqw;font:bold 3.4cqw monospace';
+ const title=document.createElement('div');title.textContent=options.title||(inputMode?'DRIVER DETAILS':/repair|inspect|fit|labour|engine|install|teardown/i.test(message)?'WORKSHOP CONFIRMATION':'MIDNIGHT MOTOR CLUB');title.style.cssText='color:#ffcc73;border-bottom:1px solid #776b53;padding-bottom:.8cqw;font:bold 3.4cqw monospace';
  const body=document.createElement('div');body.textContent=String(message);body.style.cssText='white-space:pre-line;line-height:1.35';panel.append(title,body);
  const input=document.createElement('input');if(inputMode){input.type='text';input.value=value;input.maxLength=24;input.style.cssText='background:#111;color:#eee5cc;border:.3cqw inset #777;padding:.8cqw;font:bold 3cqw monospace';panel.append(input);}
  const buttons=document.createElement('div');buttons.style.cssText='display:flex;gap:1cqw';let closed=false;
  const disabled=[];for(const el of game.children){if(el!==overlay&&!el.inert){el.inert=true;disabled.push(el);}}
  function finish(ok){if(closed)return;closed=true;window.removeEventListener('keydown',key,true);overlay.remove();for(const el of disabled)el.inert=false;if(previous?.isConnected)previous.focus();resolve(inputMode?(ok?input.value:null):ok);}
- function key(e){if(e.key==='Escape'||e.key==='Enter'){e.preventDefault();e.stopImmediatePropagation();finish(e.key==='Enter'&&(document.activeElement!==cancel));}}
+ function key(e){if(e.key==='Escape'||e.key==='Enter'){e.preventDefault();e.stopImmediatePropagation();if(e.repeat)return;if(e.key==='Escape')finish(false);else if(!options.explicitClick)finish(document.activeElement!==cancel);}}
  function button(label,ok){const b=document.createElement('button');b.textContent=label;b.style.cssText='position:relative;flex:1;min-height:7cqw;padding:1cqw;background:'+(ok?'#64513b':'#444')+';color:#fff4d5;border:.45cqw ridge #b5a17a;font:bold 2.8cqw monospace';b.onclick=()=>finish(ok);buttons.append(b);return b;}
- const cancel=button('CANCEL',false),yes=button(inputMode?'SAVE':'CONFIRM',true);panel.append(buttons);overlay.append(panel);game.append(overlay);window.addEventListener('keydown',key,true);(inputMode?input:cancel).focus();
+ const cancel=button('CANCEL',false),yes=button(options.okText||(inputMode?'SAVE':'CONFIRM'),true);panel.append(buttons);overlay.append(panel);game.append(overlay);window.addEventListener('keydown',key,true);(inputMode?input:cancel).focus();
  });
 }
 
@@ -699,4 +699,24 @@ function openDevDocksV230(){
  }},
  ...(!state.devDocksV206Claimed?[{label:'ORIGINAL DEV REWARD — CARS + $1M',run:close=>{close();claimDevDocksV206();}}]:[])
  ]);
+}
+
+let profileResetBusy=false;
+async function resetProfile(close){
+ if(profileResetBusy)return;
+ profileResetBusy=true;
+ try{
+ const steps=[
+ ['RESET PROFILE — 1 OF 3','Are you sure you want to start a new profile? All cars, cash, parts, upgrades, skills and career progress will be lost.','CONTINUE RESET'],
+ ['RESET PROFILE — 2 OF 3','Are you sure? This also removes your local recovery backup and all developer unlocks. Your keyboard and wheel settings will be kept.','I UNDERSTAND'],
+ ['FINAL WARNING — 3 OF 3','Are you absolutely sure? This cannot be undone in the game. You will start with $5,000, no cars and zero EXP.','DELETE PROFILE']
+ ];
+ for(const [title,message,okText] of steps)if(!await gameDecision(message,false,'',{title,okText,explicitClick:true}))return;
+ const fresh={cash:5000,owned:null,saveEpoch:SAVE_EPOCH,progressionEpoch:1,skillEpoch:1,exp:{driver:0,mechanical:0,fabrication:0},career:{wins:0,losses:0},kingDefeated:false};
+ // Preserve the prior save if the fresh profile cannot be written.
+ const prior=localStorage.getItem('mmc-save-v1'),backup=localStorage.getItem('mmc-recovery-v1');
+ try{localStorage.setItem('mmc-save-v1',JSON.stringify(fresh));localStorage.removeItem('mmc-recovery-v1');}
+ catch(e){try{if(prior===null)localStorage.removeItem('mmc-save-v1');else localStorage.setItem('mmc-save-v1',prior);if(backup!==null)localStorage.setItem('mmc-recovery-v1',backup);}catch{}gameNotice('Profile reset could not be saved. Please check device storage.');return;}
+ state=fresh;close();location.reload();
+ }finally{profileResetBusy=false;}
 }
