@@ -62,15 +62,24 @@ function recolorCarImage(im,c,index){
  let x0=W,y0=H,x1=0,y1=0;for(let i=0;i<p.length;i+=4){if(p[i+3]<128)continue;const r=p[i],g=p[i+1],b=p[i+2];if(r<100&&b<100&&g>110&&g>r*1.65&&g>b*1.65){p[i]=24;p[i+1]=29;p[i+2]=35;continue;}const x=(i/4)%W,y=Math.floor(i/4/W);x0=Math.min(x0,x);x1=Math.max(x1,x);y0=Math.min(y0,y);y1=Math.max(y1,y);}
  if(!paint){if(/\/side\.png(?:\?|$)/.test(im.src)||/\/pro-mod-side\.png(?:\?|$)/.test(im.src))shadeWheelWells(p,W,H,x0,y0,x1,y1);ctx.putImageData(d,0,0);return cv.toDataURL();}
  const ww=Math.max(1,x1-x0),hh=Math.max(1,y1-y0);
- // Learn the dominant panel colour from the central upper door area rather than lights or wheels.
- const bins=new Map();for(let y=Math.floor(y0+hh*.42);y<=y0+hh*.64;y+=2)for(let x=Math.floor(x0+ww*.30);x<=x0+ww*.70;x+=2){const i=(y*W+x)*4;if(p[i+3]<128)continue;const r=p[i],g=p[i+1],b=p[i+2],mx=Math.max(r,g,b);if(mx<65)continue;const k=[r,g,b].map(v=>Math.round(v/mx*8)).join(',');const z=bins.get(k)||{n:0,r:0,g:0,b:0};z.n++;z.r+=r/mx;z.g+=g/mx;z.b+=b/mx;bins.set(k,z);}
- const dominant=[...bins.values()].sort((a,b)=>b.n-a.n)[0];const base=dominant?[dominant.r/dominant.n,dominant.g/dominant.n,dominant.b/dominant.n]:null;
- for(let i=0;i<p.length;i+=4){if(p[i+3]<128)continue;const r=p[i],g=p[i+1],b=p[i+2],mx=Math.max(r,g,b),mn=Math.min(r,g,b);if(mx<65)continue;const x=((i/4)%W-x0)/ww,y=(Math.floor(i/4/W)-y0)/hh;
- // Protect lamp clusters, glass, tyres, chrome bumpers and lower trim.
- const vf=c.id==='vf';if(vf){if(y>.85||((x<.12||x>.88)&&y>.22&&y<.48))continue;}else if(x<.075||x>.925||y>.76||y<.07)continue;
- const neutral=mx-mn<mx*.13;const body=vf?(r>g*1.12&&r>b*1.10&&r-Math.min(g,b)>18):c.id==='au'?b>r*1.2&&b>g*1.05:c.id==='vn'?r>g*1.35&&r>b*1.25:base&&Math.hypot(r/mx-base[0],g/mx-base[1],b/mx-base[2])<.22;
- if(!body||neutral&&mx<125)continue;
- const shade=mx/255;for(let j=0;j<3;j++)p[i+j]=Math.min(255,Math.round(target[j]*shade+(1-shade)*Math.min(12,target[j])));
+ // Each factory body palette is separate from the lamps, rubber, glass and trim.
+ const profile={au:'blue',vn:'red',rx3:'orange',lj:'yellow',xd:'blue',tx:'orange',excel:'white',fg:'blue',vf:'red',hq:'red',e49:'orange',r32:'dark',supra:'white',vl:'silver',lightning:'red'}[c.id]||'white';
+ const side=/side\\.png(?:\\?|$)/.test(im.src)||c.id==='vn'&&/spritesheet/.test(im.src);
+ const wheelData={au:[.22,.79,.72,.145],vn:[.22,.79,.72,.145],rx3:[.25,.83,.74,.20],lj:[.23,.83,.76,.22],xd:[.22,.83,.77,.23],tx:[.24,.83,.77,.23],excel:[.19,.80,.78,.22],fg:[.22,.81,.76,.22],vf:[.21,.81,.76,.22],hq:[.24,.83,.76,.23],e49:[.22,.82,.77,.23],r32:[.22,.81,.76,.23],supra:[.22,.80,.75,.24],vl:[.22,.81,.76,.23],lightning:[.25,.82,.77,.23]}[c.id];
+ const original=new Uint8ClampedArray(p);
+ function matches(r,g,b){const mx=Math.max(r,g,b),mn=Math.min(r,g,b);if(mx<27)return false;switch(profile){case 'red':return r>g*1.10&&r>b*1.10&&r-mn>12;case 'orange':return r>g*1.10&&g>b*1.12&&r-b>20;case 'yellow':return r>b*1.35&&g>b*1.25&&g>r*.55;case 'blue':return b>r*1.16&&b>g*1.08&&b-mn>13;case 'dark':return mx>=36&&mx-mn<mx*.36&&b>=r*.92;case 'silver':case 'white':return mx>=95&&mx-mn<mx*.24;default:return false;}}
+ const mask=new Uint8Array(W*H);
+ for(let i=0;i<p.length;i+=4){if(p[i+3]<128)continue;const r=original[i],gg=original[i+1],b=original[i+2],mx=Math.max(r,gg,b);let x=((i/4)%W-x0)/ww,y=(Math.floor(i/4/W)-y0)/hh;
+ if(side&&c.id==='vn'){x=((i/4)%W)/(W/2);y=Math.floor(i/4/W)/(H/2);if(x>1||y>1)continue;}
+ if(side){if(wheelData){const [l,rr,cy,rad]=wheelData;const dx=Math.min(Math.abs(x-l),Math.abs(x-rr))*ww/hh;if(dx*dx+(y-cy)**2<rad*rad)continue;}
+ // Lamp assemblies occupy the outer ends; preserve amber, red and clear lenses.
+ if((x<.075&&y>.31&&y<.61)||(x>.88&&y>.36&&y<.60))continue;
+ if((c.id==='excel'||c.id==='vl'||c.id==='xd')&&y>.61)continue;
+ }
+ if(matches(r,gg,b))mask[i/4]=1;
+ }
+ // Retain panel shading across the complete hue range, not just one sampled door colour.
+ for(let i=0;i<p.length;i+=4){if(!mask[i/4])continue;const mx=Math.max(original[i],original[i+1],original[i+2]),shade=mx/255;for(let j=0;j<3;j++)p[i+j]=Math.min(255,Math.round(target[j]*shade+(1-shade)*Math.min(12,target[j])));
  }if(/\/side\.png(?:\?|$)/.test(im.src)||/\/pro-mod-side\.png(?:\?|$)/.test(im.src))shadeWheelWells(p,W,H,x0,y0,x1,y1);ctx.putImageData(d,0,0);return cv.toDataURL();
 }
 function paintSprite(el,c,index,modified=false){const token=String((Number(el.dataset.paintRequest)||0)+1);el.dataset.paintRequest=token;const im=new Image();const valid=()=>el.isConnected&&el.dataset.paintRequest===token;im.onload=()=>{if(!valid())return;try{el.style.backgroundImage='url('+recolorCarImage(im,c,index)+')';}catch{el.style.backgroundImage='url('+im.src+')';}if(modified&&im.src.includes('pro-mod-side.png')){el.style.backgroundSize='contain';el.style.backgroundPosition='center';}};im.onerror=()=>{if(valid()&&modified&&im.src.includes('pro-mod-side.png'))im.src=c.sprite;};im.src=modified?c.sprite.replace(/[^/]+$/,'pro-mod-side.png'):c.sprite;}
