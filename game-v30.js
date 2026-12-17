@@ -184,6 +184,7 @@ function launchBoostSetting(){if(!hasKit('turbo'))return 0;return Math.max(0,Mat
 
 function clearRemovedPartTune(id){const keys=id==='tyres'?['tyrePressure']:id==='wheeliebars'?['wheelieBarHeight']:id==='turbo'?['boost','launchBoostPSI','fullLaunchBoost']:id==='nitrous'?['shot','nosWOT','bottle','bottlePressure','nosHeater']:[];if(!keys.length)return;const tune={...state.tuneByCar?.[vehicleKey()]};for(const key of keys)delete tune[key];state.tuneByCar={...state.tuneByCar,[vehicleKey()]:tune};}
 
+const junkyardEnginePrices={intech:650,buick:550,'12a':1700,windsor:1150,ls53:1600,barraNA:1800,barra:3500,ls1:3000,ls3:5500,coyote:7000,'13b':4000,'20b':10000,'460':6500,'454':7000,holden202:3300,cleveland351:1870,g161z:1500,alpha15:1500,fgbarra:3520,vfLS3:4840,chev350:7700,hemi265:14300,rb26:9900,'2jzgte':12100,rb30et:6160};
 function engineCatalogue(){return [
 ['intech','au','4.0L Intech I6',157,357,5500,3000,0,1400,34,85,290,1,1500,650],
 ['buick','vn','3.8L Buick V6',125,292,6000,3200,0,1500,34,85,270,1,1400,550],
@@ -202,10 +203,10 @@ function engineCatalogue(){return [
 ['598','au','598 Ford race big block',650,1150,7500,5500,140,18000,450,650,2500,3,28000,0],
 ['632','vn','632 Chev race big block',750,1300,7500,5600,150,22000,500,700,2800,3,35000,0],
 ['billet20b','rx3','Billet 20B',400,600,9500,6500,75,25000,350,600,2300,3,40000,0],
-["holden202","lj","GTR XU-1 inspired 202",142,270,6200,4000,0,2700,50,150,700,1,0,0,0],
+["holden202","lj","GTR XU-1 inspired 202",142,270,6200,4000,0,2700,50,150,700,0,0,3300],
 ["cleveland351","xd","351 Cleveland",149,415,5500,2600,0,1530,50,150,700,1,1870,0],
-["g161z","tx","G161Z 1.6L",61,127,6500,3200,0,216,50,150,700,1,0,0,0],
-["alpha15","excel","1.5L DOHC",74,134,6500,3000,0,270,50,150,700,1,0,0,0],
+["g161z","tx","G161Z 1.6L",61,127,6500,3200,0,216,50,150,700,0,0,1500],
+["alpha15","excel","1.5L DOHC",74,134,6500,3000,0,270,50,150,700,0,0,1500],
 ["fgbarra","fg","4.0L Barra Turbo",270,533,6500,2000,0,2880,50,150,700,1,3520,0],
 ["vfLS3","vf","6.2L LS3",304,570,6600,4400,0,3960,50,150,700,1,4840,0],
 ["chev350","hq","350 Chevrolet V8",205,475,5800,3200,0,6300,50,150,700,1,7700,0],
@@ -213,7 +214,7 @@ function engineCatalogue(){return [
 ["rb26","r32","RB26DETT",206,353,8000,4400,0,8100,50,150,700,2,9900,0],
 ["2jzgte","supra","2JZ-GTE",206,431,6800,3600,0,9900,50,150,700,2,12100,0],
 ["rb30et","vl","RB30ET",150,296,6200,3200,0,5040,50,150,700,1,6160,0]
-].map(([id,family,name,kw,nm,rpm,peak,weight,rebuild,base,gain,block,tier,price,used])=>({id,family,name,kw,nm,rpm,peak,weight,rebuild,base,gain,block,tier,price,used}));}
+].map(([id,family,name,kw,nm,rpm,peak,weight,rebuild,base,gain,block,tier,price,used])=>({id,family,name,kw,nm,rpm,peak,weight,rebuild,base,gain,block,tier: junkyardEnginePrices[id]?0:tier,price:junkyardEnginePrices[id]||price,used:junkyardEnginePrices[id]||used}));}
 function activeEngine(){const list=engineCatalogue();return list.find(e=>e.id===installedPart('engine')?.engineId)||list.find(e=>e.id===(cars.find(c=>c.id===state.owned)?.engineId||{au:'intech',vn:'buick',rx3:'12a'}[state.owned]||'intech'));}
 function portCatalogue(){return [['street','Street port',900,1.08,250],['extend','Extend port',1600,1.14,500],['bridge','Bridgeport',2800,1.22,750],['j','J-port',4000,1.30,1000],['peripheral','Peripheral port',6500,1.42,1250]];}
 function applyEngine(spec){const e=activeEngine(),port=installedPart('port'),trans=installedPart('transmission'),diff=installedPart('diff'),originalMass=state.owned==='rx3'?35:75;return {...spec,...(diff?{finalDrive:diff.ratio,diffGrip:diff.grip,diffCapacity:diff.capacity}:{}),...(trans?{gearbox:trans.name,gearRatios:trans.ratios,transShiftMs:trans.shiftMs,transEfficiency:trans.efficiency}:{}),engine:e.name+(port?' / '+port.name:''),powerKW:Math.round(e.kw*(port?.mult||1)),torqueNM:Math.round(e.nm*(1+((port?.mult||1)-1)*.4)),peakTorqueRPM:e.peak+(port?.rpmBonus||0)/2,weightKG:spec.weightKG+engineMass(e)-(cars.find(c=>c.id===state.owned)?.engineMass||{au:185,vn:175,rx3:115}[state.owned]||175)+(trans?trans.mass-originalMass:0)+(diff?diff.mass-(state.owned==='rx3'?40:65):0)};}
@@ -231,6 +232,7 @@ function openRaceMenu(track){if(state.owned&&!fuelCompatible())return alert(fuel
 function engineMass(e){return cars.find(c=>c.engineId===e.id)?.engineMass||({intech:185,buick:175,'12a':115,windsor:210,ls53:195,barraNA:200,barra:220,ls1:195,ls3:200,coyote:215,'13b':130,'20b':180,'460':300,'454':285,'598':325,'632':325,billet20b:190})[e.id]||185;}
 function swapFabrication(e){const native=e.family===state.owned;const big=['460','454','598','632'].includes(e.id);const compact=state.owned==='rx3';const long=['intech','barraNA','barra'].includes(e.id);if(activeEngine().id===e.id)return 0;return (native?0:1500)+(compact&&e.family!=='rx3'?2500:0)+(big?compact?6500:2500:0)+(compact&&long?2500:0);}
 
+const junkyardTransPrices={m4:450,m5:750,a4:650,a5:850,a6:2200};
 function transmissionCatalogue(){return [
 ['m4','Ford Toploader 4-speed manual',[2.32,1.69,1.29,1],45,1,1200,450,250,.90],
 ['m5','Borg-Warner T5 5-speed manual',[3.35,1.99,1.33,1,.68],35,1,1800,750,250,.90],
@@ -241,9 +243,10 @@ function transmissionCatalogue(){return [
 ['a5','Ford 5R55S 5-speed auto',[3.22,2.29,1.55,1,.71],80,2,3200,0,210,.86],
 ['a6','Ford 6R80 6-speed auto',[4.17,2.34,1.52,1.14,.87,.69],88,2,4500,0,170,.88],
 ['a8','ZF 8HP70 8-speed auto',[4.714,3.143,2.106,1.667,1.285,1,.839,.667],90,3,7500,0,95,.90]
-].map(([code,name,ratios,mass,tier,price,used,shiftMs,efficiency])=>({id:'transmission',code,name,ratios,mass,tier,price,used,shiftMs,efficiency}));}
+].map(([code,name,ratios,mass,tier,price,used,shiftMs,efficiency])=>({id:'transmission',code,name,ratios,mass,tier:junkyardTransPrices[code]?0:tier,price:junkyardTransPrices[code]||price,used:junkyardTransPrices[code]||used,shiftMs,efficiency}));}
 function openTransmissions(tier){if(!state.owned)return alert('Buy a car first.');if(chassisDrive()!=='RWD')return alert('RWD transmissions require a Pro Mod conversion. Factory drivetrain retained.');const items=transmissionCatalogue().filter(t=>tier===0?t.used:t.tier===tier).map(t=>{const adapter=(state.owned==='rx3'&&t.mass>65?1200:0)+(t.code==='a8'?1000:0),price=(tier?t.price:t.used)+adapter;return {label:t.name+' — '+money(price)+(installedPart('transmission')?.code===t.code?' | FITTED':''),run:close=>{if(installedPart('transmission')?.code===t.code)return;if(state.cash<price)return alert('Not enough money.');if(!confirm('Fit '+t.name+' for '+money(price)+(adapter?' including adapters':'')+'?'))return;state.cash-=price;state.mods=[...(state.mods||[]).filter(m=>m.id!=='transmission'),{...t,price}];save();close();openTransmissions(tier);}};});openMenuPanel((tier?shopBrand(tier).toUpperCase():'USED')+' TRANSMISSIONS — '+money(state.cash),items);}
 
+const junkyardDiffPrices={bw78:450,r200:650,gm10:600,gm12:1400};
 function diffCatalogue(){return [
 ['bw78','Borg-Warner 78 LSD',[2.92,3.08,3.23,3.45,3.73,3.90,4.11],65,1,1100,450,1.12,3200],
 ['r200','Nissan R200 LSD',[3.36,3.54,3.69,3.90,4.08,4.36],55,1,1400,650,1.12,3500],
@@ -252,7 +255,7 @@ function diffCatalogue(){return [
 ['ford9','Ford 9-inch locker',[3.00,3.25,3.50,3.70,3.89,4.11,4.30,4.56,4.88],80,2,3500,0,1.22,6500],
 ['ford9race','Ford 9-inch race spool',[3.25,3.50,3.70,3.89,4.11,4.30,4.56,4.88,5.14],85,3,6500,0,1.30,15000],
 ['dana60','Dana 60 race spool',[3.54,3.73,4.10,4.30,4.56,4.88,5.13],105,3,7200,0,1.30,18000]
-].map(([code,name,ratios,mass,tier,price,used,grip,capacity])=>({id:'diff',code,name,ratios,mass,tier,price,used,grip,capacity}));}
+].map(([code,name,ratios,mass,tier,price,used,grip,capacity])=>({id:'diff',code,name,ratios,mass,tier:junkyardDiffPrices[code]?0:tier,price:junkyardDiffPrices[code]||price,used:junkyardDiffPrices[code]||used,grip,capacity}));}
 function openDiffs(tier){if(!state.owned)return alert('Buy a car first.');if(chassisDrive()!=='RWD')return alert('RWD rear differential swaps require a Pro Mod conversion. Factory drivetrain retained.');openMenuPanel((tier?shopBrand(tier).toUpperCase():'USED')+' REAR DIFFS — '+money(state.cash),diffCatalogue().filter(d=>tier?d.tier===tier:d.used>0).map(d=>({label:d.name+' — '+money(tier?d.price:d.used)+(installedPart('diff')?.code===d.code?' | FITTED':''),run:close=>{close();openDiffRatios(d,tier);}})));}
 function openDiffRatios(d,tier){const old=installedPart('diff');if(old?.code===d.code){alert('Already fitted. Adjust final drive in the TUNE menu for free.');openDiffs(tier);return;}const fabrication=state.owned==='rx3'&&d.mass>=75?1000:0,price=(tier?d.price:d.used)+fabrication;if(state.cash<price){alert('Not enough money.');openDiffs(tier);return;}if(!confirm('Fit '+d.name+' for '+money(price)+'? All its ratios become available in tuning.')){openDiffs(tier);return;}const ratio=d.ratios.reduce((best,r)=>Math.abs(r-3.7)<Math.abs(best-3.7)?r:best,d.ratios[0]);state.cash-=price;state.mods=[...(state.mods||[]).filter(m=>m.id!=='diff'),{...d,ratio,price}];setTune('diffWear',0);save();openDiffs(tier);}
 
