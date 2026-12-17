@@ -1,0 +1,30 @@
+{
+  "year": 2008,
+  "trim": "Ford FG XR6 Turbo",
+  "engine": "4.0L Barra Turbo",
+  "cc": 3984,
+  "powerKW": 270,
+  "torqueNM": 533,
+  "weightKG": 1740,
+  "gearbox": "6-speed auto",
+  "drive": "RWD",
+  "gearRatios": [
+    4.17,
+    2.34,
+    1.52,
+    1.14,
+    0.87,
+    0.69
+  ],
+  "finalDrive": 2.73,
+  "peakTorqueRPM": 2000,
+  "peakPowerRPM": 5250,
+  "fuelCapacityL": 68,
+  "fuelDensityKgL": 0.74,
+  "referenceFuelFraction": 1,
+  "wheelbase": 2.84,
+  "frontShare": 0.55,
+  "redlineRPM": 6500,
+  "launchGripN": 7830,
+  "notes": "Provisional game balance values; verify market-specific factory specs before release."
+}
