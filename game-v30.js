@@ -43,6 +43,7 @@ function openTiming(p,display,bar){display.replaceChildren();const original=[...
 function openChangelog(){
  if(document.querySelector('#changelog'))return;
  const updates=[
+ [77,'Traction-driven wheelstands and cockpit pitch on hard launches.'],
  [76,'Speed shops renamed after their exclusive brands on town map and menus.'],
  [75,'One engine parts brand per shop tier; durability and horsepower tradeoffs applied to wear.'],
  [74,'Rear differential swaps with free final drive slider in tuning, traction and strength effects.'],
