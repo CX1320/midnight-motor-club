@@ -303,19 +303,19 @@ function npcPersona(name){return NPC_PERSONAS.find(p=>p.name===name);}
 let dinerModelRotation=[];function npcStreetPersona(last,rng=Math.random){
  const xp=reputation(),own=cars.find(c=>c.id===state.owned),factory=id=>cars.find(c=>c.id===id)?.engineId||({au:'intech',vn:'buick',rx3:'12a'}[id]),mass=id=>cars.find(c=>c.id===id)?.weightKG||({au:1515,vn:1310,rx3:950}[id])||1300;
  const catalogue=engineCatalogue(),ratio=id=>(catalogue.find(e=>e.id===factory(id))?.kw||100)/mass(id);
- const unlocked=NPC_PERSONAS.filter(p=>p.required<=xp||p.model===own?.id);
+ const unlocked=NPC_PERSONAS.filter(p=>{const c=cars.find(c=>c.id===p.model);return c&&!c.secret&&xp>=locationExpRequired('dealer'+(c.dealer||0));});
  const target=own?ratio(own.id):.08;
  const comparable=unlocked.filter(p=>ratio(p.model)<=target*(xp<50?1.15:xp<250?1.35:xp<750?1.65:2.4)&&ratio(p.model)>=target*.65);
  const eligible=comparable.length?comparable:unlocked;
  const models=[...new Set(eligible.map(p=>p.model))];dinerModelRotation=dinerModelRotation.filter(m=>models.includes(m));if(!dinerModelRotation.length)dinerModelRotation=models.slice();const lastModel=npcPersona(last)?.model;const fresh=dinerModelRotation.filter(m=>m!==lastModel);const model=streetPick(fresh.length?fresh:dinerModelRotation,rng);dinerModelRotation=dinerModelRotation.filter(m=>m!==model);const drivers=eligible.filter(p=>p.model===model&&p.name!==last);return streetPick(drivers.length?drivers:eligible.filter(p=>p.model===model),rng);
 }
-function driverNpcStage(xp){return xp>=3000?5:xp>=1500?4:xp>=750?3:xp>=250?2:xp>=50?1:0;}
+function driverNpcStage(xp){return [1,2,3].filter(t=>xp>=locationExpRequired('shop'+t)).length;}
 function driverNpcProfile(p,xp,rng=Math.random){
  const stage=driverNpcStage(xp),engine=cars.find(c=>c.id===p.model)?.engineId||({au:'intech',vn:'buick',rx3:'12a'}[p.model]);
- const tier=stage===0?0:stage<3?1:stage<5?2:3;
- const progress=stage===0?0:stage===1?.30:stage===2?.65:stage===3?.55:stage===4?.90:1;
- const skill=Math.min(.98,.48+stage*.095+rng()*.10);
- return {...p,engine:stage>=4&&p.tier>=2?p.engine:engine,trans:stage>=3?p.trans:null,tier,progress,stage,skill,boost:stage>=3?(p.boost|| (stage>=4?8:0)):0,nos:stage>=2?(p.nos|| (stage>=4?50:0)):0,tyre:stage===0?'stock':stage<3?'street':stage<5?'drag':'big'};
+ const tier=stage;
+ const low=stage?locationExpRequired('shop'+stage):0,high=stage<3?locationExpRequired('shop'+(stage+1)):6000;const progress=stage?Math.min(1,.45+.55*(xp-low)/Math.max(1,high-low)):0;
+ const skill=Math.min(.98,.48+stage*.13+rng()*.10);
+ const swap=engineCatalogue().find(e=>e.id===p.engine),trans=transmissionCatalogue().find(t=>t.code===p.trans);return {...p,engine:stage&&swap&&swap.tier<=stage?p.engine:engine,trans:stage&&trans&&trans.tier<=stage?p.trans:null,tier,progress,stage,skill,boost:stage>=2?(p.boost||(stage===3?8:0)):0,nos:stage>=2?(p.nos||(stage===3?50:0)):0,tyre:stage===0?'stock':stage===1?'street':stage===2?'drag':'big'};
 }
 function driverScaledOpponent(event,base,family,rng=Math.random){
  const p=event.npcBuildProfile||driverNpcProfile(npcPersona(event.npcPersona)||{model:family,skill:.6},event.driverXP??reputation(),rng);
