@@ -43,6 +43,7 @@ function openTiming(p,display,bar){display.replaceChildren();const original=[...
 function openChangelog(){
  if(document.querySelector('#changelog'))return;
  const updates=[
+ [83,'Class-based opponent builds with real fitted engines, transmissions, tyres and power adders.'],
  [82,'Uncapped ECU RPM settings, reset buttons and accelerated hold-to-adjust controls.'],
  [81,'Small drag tyre grip increased to 3x stock.'],
  [80,'Big tyre drag slicks substantially increased in grip and hook-up recovery.'],
@@ -195,3 +196,18 @@ function diffRepairCost(){return Math.round((installedPart('diff')?.price||900)*
 function shopBrand(tier){return ['Ironforge','Apex Motorsport','Redline Extreme'][tier-1]||'Used';}
 
 function wheelieBarAngle(){return hasKit('wheeliebars')?Math.atan(Math.max(5,Math.min(30,tuneValue('wheelieBarHeight',15)))/100/1.15)*180/Math.PI:Infinity;}
+
+function opponentBuild(event,base,family,rng=Math.random){
+ const classes={
+ 'Beginner':{engines:family==='au'?['intech']:['buick'],trans:[],tyres:['stock','street'],boost:[0,0],nos:[0,0],tier:0},
+ 'Amateur':{engines:['intech','buick','windsor','ls53'],trans:['m5','a4'],tyres:['street'],boost:[0,6],nos:[0,50],tier:1},
+ 'Experienced':{engines:['barraNA','windsor','ls53','ls1'],trans:['m5','a4','a3'],tyres:['street','drag'],boost:[0,12],nos:[0,100],tier:1},
+ 'Street king':{engines:['barra','ls1','ls3','13b'],trans:['m6','a3','a6'],tyres:['drag'],boost:[8,20],nos:[0,150],tier:2},
+ 'Test and tune':{engines:['intech','buick','windsor','ls53'],trans:[],tyres:['stock','street'],boost:[0,6],nos:[0,0],tier:0},
+ 'Sportsman':{engines:['windsor','ls53','barraNA','ls1'],trans:['m5','a4','a3'],tyres:['street','drag'],boost:[0,10],nos:[0,75],tier:1},
+ 'Super Street':{engines:['barra','ls1','ls3','coyote','13b'],trans:['m6','a3','a6'],tyres:['drag'],boost:[10,24],nos:[0,200],tier:2},
+ 'Pro Street':{engines:['barra','ls3','coyote','460','454','20b'],trans:['a3','a2','a8','m6'],tyres:['drag','big'],boost:[18,35],nos:[100,450],tier:2},
+ 'Outlaw':{engines:['460','454','598','632','billet20b'],trans:['a2','a3','a8'],tyres:['big'],boost:[28,48],nos:[300,900],tier:3},
+ 'Pro Modified':{engines:['598','632','billet20b'],trans:['a2','a3'],tyres:['big'],boost:[42,60],nos:[600,1800],tier:3}
+ };const cfg=classes[event.name]||classes.Beginner,pick=a=>a[Math.min(a.length-1,Math.floor(rng()*a.length))],between=(a,b)=>a+(b-a)*rng();const e=engineCatalogue().find(x=>x.id===pick(cfg.engines));const t=transmissionCatalogue().find(x=>x.code===pick(cfg.trans));const tyre=tyreGrades().find(x=>x.id===pick(cfg.tyres));const tier=cfg.tier,brand=tier?shopParts(tier):[],kit=id=>brand.find(p=>p.id===id),boostKit=kit('turbo'),nosKit=kit('nitrous');let boost=Math.min(boostKit?.limit||0,Math.round(between(...cfg.boost))),nos=Math.min(nosKit?.limit||0,Math.round(between(...cfg.nos)/25)*25);if(tier&&rng()<.35){if(rng()<.5)boost=0;else nos=0;}const capacity=kit('pistons')?.capacity||0,safe=Math.min(e.block,e.base+capacity*e.gain,e.base+capacity*e.gain*1.4),red=e.rpm+Math.min(3500,Math.floor(capacity*4)*250),diff=tier?pick(diffCatalogue().filter(d=>d.tier===tier)):null;const fd=diff?pick(diff.ratios.filter(r=>r>=3.0&&r<=4.56)):base.finalDrive;const weight=base.weightKG+engineMass(e)-(family==='au'?185:175)+(t?t.mass-75:0)+(diff?diff.mass-65:0)+(boost?18:0)+(nos?12:0)-(tier===3?150:0);return {...base,engine:e.name,torqueNM:e.nm+brand.reduce((sum,p)=>sum+(p.powerKW||0)*1.5,0),powerKW:e.kw,peakTorqueRPM:e.peak,redlineRPM:red,weightKG:weight,gearbox:t?.name||base.gearbox,gearRatios:t?.ratios||base.gearRatios,transShiftMs:t?.shiftMs||180,transEfficiency:t?.efficiency||.83,finalDrive:fd,tyreGrip:tyre.grip,tyreName:tyre.name,diffGrip:diff?.grip||1,diffCapacity:diff?.capacity||2600,boost,nos,boostFactor:boostKit?.powerFactor||1,nosFactor:nosKit?.powerFactor||1,safeLoad:safe,durability:kit('pistons')?.durability||1,buildTier:tier,driverSkill:between(.75,1),launchRPM:Math.round(between(1800,Math.min(red-300,2200+tier*1100))),tuneError:between(.0,.035)};
+}
