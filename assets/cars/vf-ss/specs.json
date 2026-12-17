@@ -1,0 +1,30 @@
+{
+  "year": 2016,
+  "trim": "Holden VF SS Series II",
+  "engine": "6.2L LS3",
+  "cc": 6162,
+  "powerKW": 304,
+  "torqueNM": 570,
+  "weightKG": 1750,
+  "gearbox": "6-speed manual",
+  "drive": "RWD",
+  "gearRatios": [
+    3.01,
+    2.07,
+    1.43,
+    1,
+    0.84,
+    0.57
+  ],
+  "finalDrive": 3.7,
+  "peakTorqueRPM": 4400,
+  "peakPowerRPM": 6000,
+  "fuelCapacityL": 71,
+  "fuelDensityKgL": 0.74,
+  "referenceFuelFraction": 1,
+  "wheelbase": 2.915,
+  "frontShare": 0.52,
+  "redlineRPM": 6600,
+  "launchGripN": 7875,
+  "notes": "Provisional game balance values; verify market-specific factory specs before release."
+}
