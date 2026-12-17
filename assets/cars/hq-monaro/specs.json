@@ -1,0 +1,27 @@
+{
+  "year": 1972,
+  "trim": "Holden HQ Monaro coupe",
+  "engine": "350 Chevrolet V8",
+  "cc": 5733,
+  "powerKW": 205,
+  "torqueNM": 475,
+  "weightKG": 1550,
+  "gearbox": "3-speed auto",
+  "drive": "RWD",
+  "gearRatios": [
+    2.52,
+    1.52,
+    1
+  ],
+  "finalDrive": 3.36,
+  "peakTorqueRPM": 3200,
+  "peakPowerRPM": 4800,
+  "fuelCapacityL": 75,
+  "fuelDensityKgL": 0.74,
+  "referenceFuelFraction": 1,
+  "wheelbase": 2.82,
+  "frontShare": 0.55,
+  "redlineRPM": 5800,
+  "launchGripN": 6975,
+  "notes": "Provisional game balance values; verify market-specific factory specs before release."
+}
