@@ -43,6 +43,12 @@ function openTiming(p,display,bar){display.replaceChildren();const original=[...
 function openChangelog(){
  if(document.querySelector('#changelog'))return;
  const updates=[
+ [97,'Calendar update log repaired: newest versions first, missing releases restored, full scrollable history.'],
+ [96,'Nitrous top-ups at any level; free full engine and differential repairs via tuning.'],
+ [95,'Garage UPDATE button checks for new versions, saves progress and reloads the latest published build.'],
+ [94,'PC wheel setup with calibration, pedals, shifters and button mapping.'],
+ [93,'Removed the Holden emblem from the VN steering wheel.'],
+ [92,'Raised VN starting lights and rotated normal opponents between AU and VN; hidden and boss cars excluded.'],
  [91,'Place brand names directly over original speed shop signs; remove duplicate labels.'],
  [90,'Remove The King pre-race car preview; reveal only during racing.'],
  [89,'Hide The King’s car identity in the street race selection menu.'],
@@ -55,7 +61,6 @@ function openChangelog(){
  [82,'Uncapped ECU RPM settings, reset buttons and accelerated hold-to-adjust controls.'],
  [81,'Small drag tyre grip increased to 3x stock.'],
  [80,'Big tyre drag slicks substantially increased in grip and hook-up recovery.'],
- [96,'Nitrous top-ups at any level; free full engine and driveline repairs via tuning.'],
  [79,'Adjustable wheelie bars with progressive ground contact and height tuning.'],
  [78,'Progressive suspension pitch and natural wheelstands without abrupt thresholds or text overlay.'],
  [77,'Traction-driven wheelstands and cockpit pitch on hard launches.'],
@@ -94,9 +99,9 @@ function openChangelog(){
  [44,'Ignition timing adjustment, per-car saving and performance effects.'],
  [43,'Bonnet opens engine overlay with TUNE, PARTS and DONE.'],
  [42,'Fixed automatic dark-mode text colour differences.']
- ].slice(0,5);
+ ].sort((a,b)=>b[0]-a[0]);
  const p=document.createElement('div');p.id='changelog';p.setAttribute('role','dialog');p.setAttribute('aria-label','Update log');p.style.cssText='position:absolute;left:19%;top:6%;width:62%;height:88%;z-index:8;background:#e9dfc3;border:1cqw ridge #aaa;color:#25190e;display:flex;flex-direction:column;padding:1.4cqw;font:bold 2.5cqw monospace;box-sizing:border-box';
- const h=document.createElement('div');h.textContent='UPDATE LOG';h.style.cssText='background:#8b2020;color:#fff;text-align:center;padding:1cqw;font-size:3.5cqw';p.append(h);
+ const h=document.createElement('div');h.textContent='UPDATE LOG — V'+BUILD_VERSION;h.style.cssText='background:#8b2020;color:#fff;text-align:center;padding:1cqw;font-size:3.5cqw';p.append(h);
  const list=document.createElement('div');list.style.cssText='flex:1;min-height:0;overflow:auto;overscroll-behavior:contain;touch-action:pan-y';
  for(const [version,description] of updates){const item=document.createElement('div');item.style.cssText='border-bottom:1px solid #9b8c70;padding:1cqw 0';const v=document.createElement('div');v.textContent='V'+version;v.style.color='#8b2020';const d=document.createElement('div');d.textContent=description;item.append(v,d);list.append(item);}p.append(list);
  const b=document.createElement('button');b.textContent='DONE';b.style.cssText='position:relative;align-self:center;width:35%;background:#a00000;color:white;border:.5cqw ridge #ccc;padding:.6cqw;font:bold 2.8cqw monospace';b.onclick=()=>{p.remove();hits.inert=false;};p.append(b);hits.inert=true;document.querySelector('#game').append(p);b.focus();
