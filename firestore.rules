@@ -151,13 +151,13 @@ service cloud.firestore {
       return kinds.get(sku,'');
     }
     function shopPrice(sku) {
-      return sku == 'shop-pack' ? 120 : 0;
+      return sku == 'shop-pack' ? 120 : sku == 'pit-pack' ? 132 : 0;
     }
     function shopStockWritten(uid,collection,sku) {
       return getAfter(/databases/$(database)/documents/$(collection)/$(uid)/items/$(sku)).data.purchasedAt == request.time;
     }
     function shopOrderWritten(uid,sku) {
-      return sku == 'shop-pack'
+      return shopPrice(sku) > 0
         && shopStockWritten(uid,'oilStock','shop-oil')
         && shopStockWritten(uid,'serviceStock','shop-coolant')
         && shopStockWritten(uid,'serviceStock','shop-filter')
@@ -420,6 +420,19 @@ service cloud.firestore {
     match /vehicleTrackSafety/{plate} {
       allow get: if ownsOilVehicle(plate);
       allow create, update, delete, list: if false;
+    }
+    // Owner-only immutable versioned acceptance. A trusted coordinator
+    // must also verify the currently published version before admission.
+    match /driverRuleAcceptances/{uid}/versions/{version} {
+      allow get: if verifiedGoogle() && request.auth.uid == uid;
+      allow create: if verifiedGoogle() && request.auth.uid == uid
+        && version.matches('^[1-9][0-9]{0,8}$')
+        && exists(/databases/$(database)/documents/driverProfiles/$(uid))
+        && request.resource.data.keys().hasAll(['version','acceptedAt'])
+        && request.resource.data.keys().hasOnly(['version','acceptedAt'])
+        && request.resource.data.version == version
+        && request.resource.data.acceptedAt == request.time;
+      allow update, delete, list: if false;
     }
     match /{document=**} { allow read, write: if false; }
   }
