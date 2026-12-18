@@ -1,0 +1,22 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+    match /players/{uid} {
+      function isGoogleOwner() {
+        return request.auth != null && request.auth.uid == uid
+          && request.auth.token.firebase.sign_in_provider == 'google.com'
+          && request.auth.token.email_verified == true;
+      }
+      function validActivity() {
+        return request.resource.data.keys().hasAll(['lastSeen', 'version'])
+          && request.resource.data.keys().hasOnly(['lastSeen', 'version'])
+          && request.resource.data.lastSeen == request.time
+          && request.resource.data.version is string
+          && request.resource.data.version.size() <= 20;
+      }
+      allow create, update: if isGoogleOwner() && validActivity();
+      allow get, list, delete: if false;
+    }
+    match /{document=**} { allow read, write: if false; }
+  }
+}

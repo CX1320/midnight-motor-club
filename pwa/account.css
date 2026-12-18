@@ -1,0 +1,14 @@
+body{display:flex;flex-direction:column;align-items:center;justify-content:center;min-height:100dvh}
+#app-bar{width:100%;min-height:44px;display:flex;align-items:center;justify-content:flex-end;gap:8px;padding:6px max(12px,env(safe-area-inset-right)) 6px max(12px,env(safe-area-inset-left));background:#111923;flex-shrink:0}
+#app-bar button,#account-gate button{border:1px solid #718094;border-radius:7px;background:#252f3d;color:#fff;padding:8px 12px;font-weight:700}
+#account-status{font-size:12px;color:#d6e0eb;flex:1;min-width:0;overflow-wrap:anywhere}
+#game{width:min(100vw,calc((100dvh - 44px) * var(--aspect,1.5)));margin:auto}
+#account-gate{flex:1;display:grid;place-items:center;padding:20px;width:100%}
+.account-panel{width:min(100%,420px);padding:24px;border:1px solid #445262;border-radius:14px;background:#111923;text-align:center}
+.account-panel h1{font-style:italic;font-size:clamp(24px,6vw,36px);margin:0 0 18px;color:#fff}
+.account-panel p{line-height:1.5}
+#account-gate #google-login{background:#fff;color:#253041;min-height:46px;width:100%}
+#google-login:disabled{opacity:.45;cursor:default}
+#login-status{color:#ffcb62;font-size:14px;min-height:20px}
+.account-panel details{font-size:13px;color:#ced5df;text-align:left}
+@media (max-height:490px){#app-bar{min-height:36px;padding-top:3px;padding-bottom:3px}#app-bar button{padding:5px 10px;font-size:12px}#game{width:min(100vw,calc((100dvh - 36px) * var(--aspect,1.5)))}#account-gate{padding:8px}.account-panel{padding:12px}.account-panel h1{font-size:22px;margin-bottom:4px}.account-panel p{margin:6px 0}}
