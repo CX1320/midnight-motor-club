@@ -1,0 +1,18 @@
+/* Functional staging/lobby prototype; permanent MMC menu art not replaced. */
+.mmc-staging-popup{position:absolute;left:1.25%;top:20%;width:min(27%,220px);min-width:112px;z-index:15;border:1px solid #bcc9d7;border-radius:5px;padding:5px;background:linear-gradient(150deg,#2c3b4b,#101822);color:#f2f4f7;box-shadow:0 2px 8px #0008;font:700 clamp(8px,1.5vw,12px)/1.25 system-ui,sans-serif;pointer-events:none}
+.mmc-staging-title,.mmc-staging-status,.mmc-staging-clock{text-align:center}
+.mmc-staging-canvas{display:block;width:100%;height:auto;margin:4px 0;border:1px solid #52697c;border-radius:3px}
+.mmc-staging-indicators{display:flex;gap:4px;justify-content:space-between}
+.mmc-stage-lamp{flex:1;padding:3px 1px;border:1px solid #667482;border-radius:3px;background:#111820;color:#b9c5d1;text-align:center;font-size:.88em}
+.mmc-stage-lamp.on{color:#1b1410;background:#ffce56;border-color:#ffedb7;box-shadow:0 0 5px #ffbb4888}
+.mmc-staging-clock{color:#ffd76f;font-variant-numeric:tabular-nums;margin:3px 0}
+.mmc-staging-status{color:#d1d9e5;margin:4px 0 0}
+.mmc-staging-popup[hidden],.mmc-race-lobby [hidden]{display:none}
+.mmc-race-lobby{color:#f0f3f6;padding:18px;max-width:620px;margin:0 auto}
+.mmc-lobby-title{font-size:20px;margin:0 0 8px}.mmc-lobby-active,.mmc-lobby-position{font-size:14px;margin:8px 0}
+.mmc-queue-list{max-height:40vh;overflow:auto;margin:12px 0;padding-left:2em}
+.mmc-queue-list li{padding:6px;border-bottom:1px solid #7b8b9a66}
+.mmc-lobby-actions,.mmc-lane-choice{display:flex;gap:8px;flex-wrap:wrap;align-items:center}
+.mmc-lane-choice h3{width:100%;margin:4px 0;font-size:15px}
+.mmc-lobby-button{border:1px solid #b3c6dc;color:#f4f6fa;background:linear-gradient(#3e566f,#1d2a39);padding:8px 18px;border-radius:4px;font-weight:700;cursor:pointer}
+.mmc-lobby-button:focus-visible{outline:2px solid #ffc651;outline-offset:2px}.mmc-lobby-button:active{background:#bd8d37;color:#12161a}.mmc-lobby-button:disabled{opacity:.55;cursor:default}

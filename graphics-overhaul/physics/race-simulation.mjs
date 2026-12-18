@@ -173,6 +173,13 @@ function oneStep(spec,s,control){
   qte:next.stability.cue,limiterActive:powertrain.engine.limiterActive,chute:launch.parachutes,finish:next.finish,phase:next.phase};
  return next;
 }
+// Meeting scheduler uses an equal fixed step for both cars. It may choose
+// a smaller spec.h before initialization to meet the stiffest fitted build.
+export function advanceRaceSimulationStep(spec,previous,controls){
+ if(previous.phase!=='running')return previous;
+ if(previous.remainderS!==0)throw new RangeError('Fixed meeting step requires an unbuffered race state');
+ return oneStep(spec,previous,controls);
+}
 // Preserve fractional elapsed time across render frames. No catch-up
 // dropped silently, never accept a huge background-tab time jump.
 export function advanceRaceSimulation(spec,previous,controls,elapsedS){

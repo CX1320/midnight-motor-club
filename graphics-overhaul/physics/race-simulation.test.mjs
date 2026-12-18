@@ -1,6 +1,10 @@
 import assert from 'node:assert/strict';
 import {assembleRaceBuild,resolveRaceRecipe} from './race-build.mjs';
 import {defineRaceSimulation,initialRaceSimulation,advanceRaceSimulation,raceSimulationReport} from './race-simulation.mjs';
+import {defineDragTiming} from './drag-timing.mjs';
+import {initialDragMeeting,advanceDragMeeting,meetingLaneView} from './drag-meeting.mjs';
+import {initialRaceQueue,joinRaceQueue,callNextRace,chooseQueuedLane,resolveQueuedLanes,beginQueuedRace,raceQueueView} from './race-queue.mjs';
+import {spectatorFrame} from './race-spectator.mjs';
 import {defineTrack} from './vehicle-config.mjs';
 import {defineShutdownCourse} from './shutdown.mjs';
 import {defineRaceBoundaries} from './race-boundaries.mjs';
@@ -59,7 +63,7 @@ const mk=(auto=false,drive='rear',gearboxOverride={})=>{
   elements:[{id:'body',originM:{xM:0,yM:0,zM:.5},referenceAreaM2:2,referenceLengthM:2.4,axes:{yawRad:[-Math.PI,Math.PI],frontRideHeightM:[0,.3],rearRideHeightM:[0,.3]},coefficients:Array.from({length:8},()=>({cd:.4,cy:0,cl:0,cp:0,cr:0,cn:0})),calibrationSource:'synthetic fixture'}]}];
  return {vehicle,parts,recipe,aeroPackages};
 };
-const track=defineTrack({id:'fixture-quarter',revision:'r1',timedLengthM:402.336,shutdownLengthM:200,endM:652.336,lanes:[{id:'left',leftM:-4,rightM:0}],
+const track=defineTrack({id:'fixture-quarter',revision:'r1',timedLengthM:402.336,shutdownLengthM:200,endM:652.336,lanes:[{id:'left',leftM:-4,rightM:0},{id:'right',leftM:0,rightM:4}],
  segments:[{fromM:0,toM:402.336,zone:'race',surfaceId:'dry',gradeRad:0},{fromM:402.336,toM:602.336,zone:'shutdown',surfaceId:'dry',gradeRad:0},{fromM:602.336,toM:652.336,zone:'trap',surfaceId:'sand',gradeRad:0}]});
 const shutdownCourse=defineShutdownCourse({track,finishSensorXFromCgM:1.2,sandBeds:{sand:{depthM:1,bulkDensityKgM3:1600,quasiStaticResistanceCoefficient:.25,inertialDragCoefficient:.5,sinkageByContactStressPa:[[0,0],[250000,.1]],calibrationSource:'synthetic fixture'}},stopSpeedMps:.15,stopYawRateRadS:.15,stopDwellS:.05});
 const boundaries=defineRaceBoundaries({left:{kind:'wall',lateralM:-4},right:{kind:'wall',lateralM:4},centerlineM:0,assignedSide:'left',endArrestorM:track.endM});
@@ -171,3 +175,46 @@ if(process.argv.includes('--full-pass')){
  assert.equal(s.stability.streetCredEvents.length,0);
  console.log('Synthetic full-distance regression passed:',{finish:s.finish,stopS:s.clockS,stopM:s.launch.planar.distanceM,wallSeconds:(performance.now()-wallStart)/1000});
 }
+
+// Exercise the real powertrain and front-wheel beam geometry, rather than
+// synthetic position samples alone. Race hold is a driver brake/clutch input.
+const dragSpec=defineDragTiming(track,{treeType:'pro',stageBeamHeightM:.05,stageHoldS:2,approachGapM:.10});
+const startMeeting=sp=>initialDragMeeting(dragSpec,{mode:'driver',participants:[{spec:sp,initial:{mode:'driver',componentConditions:Object.fromEntries(Object.keys(sp.damageManifest.eligible).map(k=>[k,1])),service,temperature:temp,engineRpm:3000},admission:{mode:'driver',driverName:'Fixture A',safety:{plate:'TST-001',cage:'none',parachutes:1,tyreCondition:100,flag:null},declared:{etHundredths:1400,trapMph:100}}}]});
+let meeting=startMeeting(spec);
+assert.equal(meetingLaneView(meeting,'left').tree.preStage,false);
+const initialDistance=meeting.lanes.left.car.launch.planar.distanceM;
+meeting=advanceDragMeeting(meeting,{left:{...ctrl,clutchPedal:1,throttle:0}},.2);
+assert.ok(Math.abs(meeting.lanes.left.car.launch.planar.distanceM-initialDistance)<1e-6);
+for(let i=0;i<120&&meeting.timing.lanes.left.departedAtS===null;i++)meeting=advanceDragMeeting(meeting,{left:ctrl},.02);
+assert.ok(meeting.timing.lanes.left.departedAtS!==null,'real clutch release must drive through beams');
+assert.ok(meeting.timing.lanes.left.fouls.some(f=>f.reason==='red-light'),'no automatic hold before lights');
+let autoMeeting=startMeeting(auto);
+const hold={...ctrl,footBrake:1,throttle:0};
+autoMeeting=advanceDragMeeting(autoMeeting,{left:hold},.2);
+assert.equal(meetingLaneView(autoMeeting,'left').tree.preStage,false);
+for(let i=0;i<180&&!meetingLaneView(autoMeeting,'left').tree.stage;i++)autoMeeting=advanceDragMeeting(autoMeeting,{left:{...ctrl,throttle:.2}},.01);
+assert.equal(meetingLaneView(autoMeeting,'left').tree.stage,true,'automatic driver can creep into stage');
+for(let i=0;i<240&&!meetingLaneView(autoMeeting,'left').tree.green;i++)autoMeeting=advanceDragMeeting(autoMeeting,{left:hold},.01);
+assert.equal(meetingLaneView(autoMeeting,'left').tree.green,true,'physical foot brake holds car in beams until green');
+assert.equal(autoMeeting.timing.lanes.left.departedAtS,null);
+for(let i=0;i<200&&autoMeeting.timing.lanes.left.departedAtS===null;i++)autoMeeting=advanceDragMeeting(autoMeeting,{left:ctrl},.01);
+assert.ok(autoMeeting.timing.lanes.left.rtS>=0,'valid actual rollout after green');
+assert.equal(autoMeeting.timing.lanes.left.fouls.length,0);
+// Queue spectator receives the same pose and official lights, not a private
+// simulation or private build/tune snapshot. Called entrant cannot spectate.
+let watchQueue=joinRaceQueue(initialRaceQueue(track),{accountId:'driverA',entryId:'A',driverName:'Fixture A',plate:'TST-001',mode:'driver',format:'solo'});
+watchQueue=callNextRace(watchQueue);const match=watchQueue.active.matchId;
+watchQueue=chooseQueuedLane(watchQueue,{matchId:match,accountId:'driverA',choice:'left'});
+watchQueue=resolveQueuedLanes(watchQueue,{matchId:match});
+watchQueue=beginQueuedRace(watchQueue,match,startMeeting(auto));
+assert.equal(raceQueueView(watchQueue,'driverA').spectatingMatchId,null);
+assert.equal(raceQueueView(watchQueue,'watcher').spectatingMatchId,match);
+const frame=spectatorFrame(watchQueue,match,autoMeeting,'watcher');
+assert.equal(frame.lanes[0].distanceM,autoMeeting.lanes.left.car.launch.planar.distanceM);
+assert.equal(frame.lanes[0].tree.green,true);
+assert.equal(frame.followLaneId,'left');
+assert.equal(spectatorFrame(watchQueue,match,autoMeeting,'driverA'),null);
+assert.equal(spectatorFrame(watchQueue,'wrong',autoMeeting,'watcher'),null);
+assert.ok(!Object.hasOwn(frame.lanes[0],'dialInS'));
+assert.ok(!JSON.stringify(frame).includes('driverA')&&!JSON.stringify(frame).includes('componentConditions'));
+console.log('Actual physical manual red-light, automatic foot-brake staging and public spectator projection verified.');

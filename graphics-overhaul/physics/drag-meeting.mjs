@@ -1,0 +1,191 @@
+// Development integration: a shared tree/clock drives one or two independent
+// physical cars. All staging position changes are actual driver inputs.
+import {tyreVerticalProperties,warmGaugePressurePa,WHEELS} from './tyre.mjs';
+import {initialRaceSimulation,advanceRaceSimulationStep,raceSimulationReport} from './race-simulation.mjs';
+import {initialDragTiming,advanceDragTiming,dragTreeView,timingSlip} from './drag-timing.mjs';
+import {recordStreetCredEvent} from './street-cred.mjs';
+import {inspectTrackVehicle,evaluateTrackRun,cleanTrackSafety} from '../../pwa/scrutineering-v1.3.28.mjs';
+const EPS=1e-9;
+const finite=(v,n,min=-Infinity,max=Infinity)=>{if(!Number.isFinite(v)||v<min||v>max)throw new RangeError('Invalid '+n);return v;};
+export function assignDragLanes(track,{driverA,driverB=null,choiceA,choiceB=null,coinBit}){
+ const choices=['left','right','coin'];
+ if(!driverA||driverA===driverB||!choices.includes(choiceA)||driverB!==null&&!choices.includes(choiceB))throw new RangeError('Invalid lane choices');
+ const lanes=[...track.lanes].sort((a,b)=>a.centerM-b.centerM);
+ if(lanes.length!==2)throw new RangeError('Lane choice requires a two-lane track');
+ const toss=choiceA==='coin'||driverB!==null&&(choiceB==='coin'||choiceA===choiceB);
+ if(toss&&coinBit!==0&&coinBit!==1)throw new RangeError('A single trusted coin toss required');
+ const left=toss?coinBit===0:choiceA==='left';
+ return Object.freeze({assignments:Object.freeze({[driverA]:lanes[left?0:1].id,...(driverB===null?{}:{[driverB]:lanes[left?1:0].id})}),coinUsed:toss});
+}
+export function sampleDragPhysics(spec,simulation,timing){
+ const p=simulation.launch.planar,vertical=simulation.launch.vertical,cos=Math.cos(p.yawRad),sin=Math.sin(p.yawRad);
+ const front={},wheelGeometry={};
+ for(const k of ['frontLeft','frontRight']){
+  const def=spec.tyreDefinitions[k],w=spec.launch.chassis.corners[k],sus=spec.launch.suspension.corners[k],state=simulation.tyreStates[k];
+  const pressure=state.condition===0?0:warmGaugePressurePa({coldGaugePa:def.coldGaugePa,coldTempC:def.coldTempC,carcassTempC:state.carcassTempC,ambientPressurePa:spec.weather.stationPressurePa});
+  const tyre=tyreVerticalProperties(def.tyreSpec,state,{gaugePressurePa:pressure,normalLoadN:simulation.launch.loadN[k]});
+  const hubHeightM=def.referenceUnloadedRadiusM-sus.staticNormalN/sus.verticalTyreRateNPerM+vertical.wheels[k].hubM;
+  const centerM=p.distanceM+w.xM*cos-w.yM*sin,side=p.lateralM+w.xM*sin+w.yM*cos,angle=p.yawRad+def.headingOffsetRad;
+  const radiusM=tyre.unloadedRadiusM,dz=timing.stageBeamHeightM-hubHeightM;
+  // Reduced circular carcass intersection with a horizontal beam at its
+  // measured height. Unlike a constant rollout distance, tyre radius,
+  // static compression, actual lift and alignment affect the shadow.
+  const chord=Math.sqrt(Math.max(0,radiusM*radiusM-dz*dz));
+  const halfChordM=chord*Math.abs(Math.cos(angle))+w.tyreHalfWidthM*Math.abs(Math.sin(angle));
+  wheelGeometry[k]={centerM,hubHeightM,radiusM,halfChordM};
+  const sideExtent=chord*Math.abs(Math.sin(angle))+w.tyreHalfWidthM*Math.abs(Math.cos(angle));
+  const inLane=side+sideExtent>spec.lane.leftM&&side-sideExtent<spec.lane.rightM;
+  front[k]=chord>0&&halfChordM>0&&inLane?{leadingM:centerM+halfChordM,trailingM:centerM-halfChordM}:null;
+ }
+ return {front,wheelGeometry,frontCenterM:(wheelGeometry.frontLeft.centerM+wheelGeometry.frontRight.centerM)/2,
+  noseM:p.distanceM+spec.launch.shutdownCourse.finishSensorXFromCgM*cos,forwardSpeedMps:p.forwardSpeedMps,observedAtS:simulation.clockS};
+}
+function verifyAdmission(spec,initial,admission){
+ // This is the same check-in policy, not server authority. The future race
+ // session must authorize current ownership, inscription, fitment and
+ // one-track-visit validity independently of this pure simulation.
+ if(!admission||admission.mode!==initial.mode||admission.safety?.plate!==spec.plate)throw new RangeError('Check-in required for this car and mode');
+ const safety=cleanTrackSafety(spec.plate,admission.safety);
+ if(initial.mode==='driver'&&safety.parachutes!==(spec.launch.parachutes?.chutes.length??0))throw new RangeError('Fitted parachute count changed; recheck');
+ const wear=Math.floor(Math.min(...WHEELS.map(k=>finite(initial.componentConditions[spec.damageBindings.tyres[k]],'saved tyre condition',0,1)))*100+1e-10);
+ if(wear!==safety.tyreCondition)throw new RangeError('Tyre condition changed after inspection; recheck required');
+ const inspection=inspectTrackVehicle(initial.mode,safety,admission.declared);
+ if(Object.values(inspection).some(v=>!v.pass))throw new RangeError('Scrutineering not passed');
+ if(initial.mode==='driver'&&(typeof admission.driverName!=='string'||!admission.driverName.trim()))throw new RangeError('Signed driver profile required');
+ return safety;
+}
+export function initialDragMeeting(timing,{mode,laneMode='heads-up',participants}){
+ if(!Array.isArray(participants)||participants.length<1||participants.length>2||mode==='guest'&&participants.length!==1)throw new RangeError('Invalid race participants');
+ const h=Math.min(...participants.map(p=>p.spec.h)),lanes={},timingParticipants=[],plates=new Set();
+ for(const p of participants){
+  const {spec:own,initial,admission}=p,id=own.laneId;
+  if(Object.hasOwn(lanes,id)||initial.mode!==mode||own.launch.shutdownCourse.track.id!==timing.trackId||own.launch.shutdownCourse.track.revision!==timing.trackRevision||Math.abs(own.launch.shutdownCourse.track.timedLengthM-timing.finishM)>EPS)throw new RangeError('Inconsistent race lane/course');
+  if(plates.has(own.plate))throw new RangeError('Duplicate car in race');plates.add(own.plate);
+  const safety=verifyAdmission(own,initial,admission);
+  const spec=Object.freeze({...own,h,qteEvery:Math.max(1,Math.round(1/(h*120)))});
+  // Spawn before both beams, not in stage. The player must drive this
+  // remaining distance. Nothing in the tree code moves the car again.
+  const options={...initial,pose:{distanceM:0,lateralM:spec.lane.centerM},gear:1,inputOmega:0};
+  const probe=initialRaceSimulation(spec,options),sample=sampleDragPhysics(spec,probe,timing);
+  const leading=Math.max(...Object.values(sample.front).map(x=>x?.leadingM??-Infinity));
+  if(!Number.isFinite(leading))throw new RangeError('Uncalibrated front tyre beam geometry');
+  const startM=timing.preStageM-timing.approachGapM-leading;
+  const car=initialRaceSimulation(spec,{...options,pose:{...options.pose,distanceM:startM}});
+  lanes[id]={spec,car,safety,safetyOutcome:null,stationaryS:0};
+  timingParticipants.push({laneId:id,plate:spec.plate,driverName:admission.driverName??'Guest',dialInS:p.dialInS,sample:sampleDragPhysics(spec,car,timing)});
+ }
+ return {timingSpec:timing,timing:initialDragTiming(timing,{mode,laneMode,participants:timingParticipants}),lanes,h,clockS:0,tick:0,remainderS:0};
+}
+function recordSafety(s,id,timeS){
+ const l=s.lanes[id],tl=s.timing.lanes[id];
+ if(l.safetyOutcome||!tl.finish)return false;
+ if(!Number.isFinite(tl.finish.trapMph)||tl.finish.trapMph<=0){
+  l.safetyOutcome={dq:true,kickOut:false,rewards:false,damage:s.timing.mode==='driver',flag:l.safety.flag,reason:'incomplete-trap-timing'};return true;
+ }
+ // Truncate hundredths at the threshold (9.999 still under 10.00). Use
+ // unrounded trap MPH for exact cage/chute eligibility cutoffs.
+ l.safetyOutcome=evaluateTrackRun(s.timing.mode,l.safety,{etHundredths:Math.max(1,Math.floor(tl.finish.etS*100+EPS)),trapMph:tl.finish.trapMph});
+ return l.safetyOutcome.dq;
+}
+function oneMeetingStep(previous,controls){
+ const tick=previous.tick+1,clockS=tick*previous.h,lanes={},samples={},retired=[],violations=[];
+ for(const [id,l] of Object.entries(previous.lanes)){
+  const {spec}=l;let car=l.car;
+  if(car.phase==='running'){
+   if(!controls[id])throw new RangeError('Missing actual driver controls for '+id);
+   car=advanceRaceSimulationStep(spec,car,controls[id]);
+   for(const e of car.events.slice(l.car.events.length)){
+    if(e.kind==='centerline')violations.push({laneId:id,reason:'centerline',timeS:previous.clockS+previous.h*e.fraction});
+   }
+   if(car.phase==='impact')retired.push({laneId:id,reason:'crash',timeS:car.clockS});
+  }
+  lanes[id]={...l,car,stationaryS:0};
+  const speed=Math.hypot(car.launch.planar.forwardSpeedMps,car.launch.planar.lateralVelocityMps),course=spec.launch.shutdownCourse;
+  if(speed<=course.stopSpeedMps&&Math.abs(car.launch.planar.yawRateRadS)<=course.stopYawRateRadS&&WHEELS.every(k=>Math.abs(car.launch.wheel[k].rimOmega*spec.tyreDefinitions[k].referenceUnloadedRadiusM)<=course.stopSpeedMps))
+   lanes[id].stationaryS=l.stationaryS+previous.h;
+  // A stopped car remains an observation at the common clock; an impact
+  // stops only its own development integration at the collision instant.
+  const sample=sampleDragPhysics(spec,car,previous.timingSpec);
+  samples[id]={...sample,observedAtS:Math.max(previous.clockS,Math.min(clockS,sample.observedAtS))};
+ }
+ let timing=advanceDragTiming(previous.timingSpec,previous.timing,{timeS:clockS,samples,retired,violations});
+ const next={...previous,tick,clockS,lanes,timing};
+ // Evaluate every measured pass even if the driver red-lighted. The actual
+ // ET/MPH determines future safety restriction; a lie cannot clear it.
+ for(const id of Object.keys(lanes)){
+  if(recordSafety(next,id,clockS)){
+   const l=timing.lanes[id],reason=lanes[id].safetyOutcome.reason??'scrutineering';
+   timing={...timing,events:[...timing.events,{kind:'foul',laneId:id,reason,timeS:l.finish.clockS}],
+    lanes:{...timing.lanes,[id]:{...l,fouls:[...l.fouls,{reason,timeS:l.finish.clockS}]}}};
+   next.timing=timing;
+  }
+  if(timing.lanes[id].fouls.some(f=>f.reason!=='crash')){
+   const car=lanes[id].car,reason=timing.lanes[id].fouls.find(f=>f.reason!=='crash').reason;
+   lanes[id].car={...car,stability:{...car.stability,streetCredEvents:recordStreetCredEvent(car.stability.streetCredEvents,{mode:car.mode,kind:'dq',reason})}};
+  }
+ }
+ return next;
+}
+export function advanceDragMeeting(previous,controls,elapsedS){
+ finite(elapsedS,'race frame elapsed',0,.25);
+ if(dragMeetingResult(previous).finalSlipReady)return previous;
+ let s=previous;
+ const elapsed=previous.remainderS+elapsedS,count=Math.floor((elapsed+1e-12)/previous.h);
+ for(let i=0;i<count;i++){
+  s=oneMeetingStep(s,controls);
+  // Exit exactly at a completed physical stop; leave no stale extra clock.
+  if(i===count-1||s.tick%Math.max(1,Math.round(1/(previous.h*20)))===0){
+   if(dragMeetingResult(s).finalSlipReady)return {...s,remainderS:0};
+  }
+ }
+ return {...s,remainderS:Math.max(0,elapsed-count*previous.h)};
+}
+// Pure adjudication. Final slips wait for physically stopped cars; a
+// crash awaits future recovery/continuation, never pretends it stopped.
+export function dragMeetingResult(meeting){
+ const timing=meeting.timing,ids=Object.keys(timing.lanes);
+ const slips=ids.map(id=>{
+  const l=timing.lanes[id],car=meeting.lanes[id];
+  const foul=l.fouls.length>0;
+  const breakout=timing.laneMode==='bracket'&&l.finish!==null&&l.finish.etS<l.dialInS-EPS;
+  return {...timingSlip(timing,id),dq:foul,breakout,breakoutByS:breakout?l.dialInS-l.finish.etS:0,
+   kickOut:car.safetyOutcome?.kickOut===true,safetyFlag:car.safetyOutcome?.flag??car.safety.flag,crashed:car.car.phase==='impact'};
+ });
+ const decided=slips.every(l=>l.finished||l.dq||timing.lanes[l.laneId].retired);
+ let winner=null;
+ if(decided&&ids.length===2){
+  const valid=slips.filter(l=>l.finished&&!l.dq&&Number.isFinite(l.trapMph));
+  const legal=valid.filter(l=>!l.breakout);
+  if(legal.length===1)winner=legal[0].laneId;
+  else if(legal.length===2){
+   const [a,b]=legal,delta=timing.lanes[a.laneId].finish.clockS-timing.lanes[b.laneId].finish.clockS;
+   if(Math.abs(delta)>EPS)winner=delta<0?a.laneId:b.laneId;
+  }else if(valid.length===1&&slips.some(l=>l.laneId!==valid[0].laneId&&l.dq))winner=valid[0].laneId;
+  else if(valid.length===2){
+   // Provisional MMC double-breakout rule: closest dial-in wins.
+   const [a,b]=valid,d=a.breakoutByS-b.breakoutByS;
+   if(Math.abs(d)>EPS)winner=d<0?a.laneId:b.laneId;
+  }
+ }
+ const finalSlipReady=decided&&ids.every(id=>{
+  const lane=meeting.lanes[id],t=timing.lanes[id];
+  if(lane.car.phase==='impact')return false;
+  return lane.car.phase==='stopped'||t.fouls.length>0&&t.departedAtS===null&&lane.stationaryS>=lane.spec.launch.shutdownCourse.stopDwellS;
+ });
+ return {decided,winnerLaneId:decided?winner:null,slips,finalSlipReady,
+  // Never grant money or EXP on this untrusted simulator. A validated
+  // paired official win is merely eligible for the future backend.
+  rewardCandidate:finalSlipReady&&timing.mode==='driver'&&winner!==null,
+  rewardsAllowed:false};
+}
+export function meetingLaneView(meeting,id){
+ const l=meeting.timing.lanes[id],tree=dragTreeView(meeting.timingSpec,meeting.timing,id),result=dragMeetingResult(meeting);
+ return {tree,stagingPopup:l.departedAtS===null&&!l.retired&&!l.fouls.length,geometry:l.sample.wheelGeometry,preStageM:meeting.timingSpec.preStageM,
+  stageM:meeting.timingSpec.stageM,beamHeightM:meeting.timingSpec.stageBeamHeightM,finishOverlay:l.finish!==null,slip:timingSlip(meeting.timing,id),
+  winLight:result.decided&&result.winnerLaneId===id};
+}
+export function finalMeetingSlip(meeting,quoteInputsByLane={}){
+ const result=dragMeetingResult(meeting);
+ if(!result.finalSlipReady)return null;
+ return {...result,vehicleReports:Object.fromEntries(Object.entries(meeting.lanes).map(([id,l])=>[id,({...raceSimulationReport(l.spec,l.car,quoteInputsByLane[id]),disqualified:result.slips.find(s=>s.laneId===id).dq})]))};
+}
