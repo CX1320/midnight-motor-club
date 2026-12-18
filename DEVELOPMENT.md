@@ -139,3 +139,8 @@ Persistent data: vehicleOil/{plate} is owned by the verified Google account with
 ### V1.3.21 — Race District racetrack entrance
 - New RACETRACK map destination uses an original checkered flag in the shared chrome map bubble, aligned above the Race District label and sized identically to Home and Discount Auto Parts. Mouse, touch, keyboard and controller can activate it.
 - Clicking opens a temporary MMC-themed "Track not open yet" dialog with Back to map. No racing screens, physics, opponents or fees are introduced. No database-rule or account changes.
+
+### V1.3.22 — dedicated racetrack overview
+- The approved map concept is now a separate clean 1448×1086 racetrack background (WebP), with the live shared status bar and independent home-sized chrome Staging, Timing, Pits, Scrutineering and Exit buttons. Quarter-mile distance labels are positioned proportionally between the illustrated start and finish. No burnout box or return road.
+- Racetrack opens directly from the Race District button; Exit returns to the town map. All four future destinations show a specific temporary MMC dialog, with no invented racing or service functionality yet. Keyboard/controller Back returns from dialog, then from racetrack to town. Hover gold glow, press shrink and shared menu sounds are inherited. Portrait/landscape use identical normalized hot spots and the existing map header crop.
+- No account, economy or Firebase rule changes. The auto-update flow is safe in the track map and restores it on a small update.
