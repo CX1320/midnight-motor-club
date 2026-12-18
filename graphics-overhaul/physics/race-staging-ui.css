@@ -16,3 +16,37 @@
 .mmc-lane-choice h3{width:100%;margin:4px 0;font-size:15px}
 .mmc-lobby-button{border:1px solid #b3c6dc;color:#f4f6fa;background:linear-gradient(#3e566f,#1d2a39);padding:8px 18px;border-radius:4px;font-weight:700;cursor:pointer}
 .mmc-lobby-button:focus-visible{outline:2px solid #ffc651;outline-offset:2px}.mmc-lobby-button:active{background:#bd8d37;color:#12161a}.mmc-lobby-button:disabled{opacity:.55;cursor:default}
+
+/* Original MMC multiplayer layout: watch + chat at left, queue + roster
+   in a dedicated sidebar, rather than duplicating the reference game's UI. */
+.mmc-race-lobby{box-sizing:border-box;width:100%;max-width:none;display:grid;grid-template-columns:minmax(0,1.95fr) minmax(220px,1fr);gap:10px;padding:10px;background:#111b25;font:14px system-ui,sans-serif}
+.mmc-lobby-main,.mmc-lobby-sidebar{display:flex;flex-direction:column;gap:10px;min-width:0}
+.mmc-lobby-panel{border:1px solid #60758a;border-radius:5px;background:#1b2835;min-width:0;overflow:hidden}
+.mmc-lobby-title{background:linear-gradient(115deg,#34485c,#233243);margin:0;padding:8px 12px;font-size:16px;line-height:1.3;border-bottom:1px solid #60758a;color:#f4f6fa}
+.mmc-lobby-active,.mmc-lobby-position{padding:0 10px;overflow-wrap:anywhere}
+.mmc-spectator-view{width:100%;overflow:hidden}
+.mmc-watch-empty{display:grid;place-items:center;min-height:clamp(100px,24vh,260px);margin:0;padding:12px;text-align:center;background:#0d141d;color:#aabac9}
+.mmc-queue-list,.mmc-driver-list{max-height:clamp(96px,20vh,240px);overflow-y:auto;margin:0;padding:0 10px}
+.mmc-queue-list{padding-left:2.2em;}
+.mmc-queue-entry,.mmc-driver-entry{border-bottom:1px solid #64778a55;padding:7px 2px;min-width:0}
+.mmc-driver-entry{display:flex;align-items:center;justify-content:space-between;gap:8px}
+.mmc-driver-list{list-style:none}
+.mmc-queue-name,.mmc-driver-name{overflow-wrap:anywhere;font-weight:600;}
+.mmc-queue-entry .mmc-driver-status{display:block;margin-top:2px}
+.mmc-driver-status{color:#aebfce;font-size:12px;flex-shrink:0}
+.is-own .mmc-driver-name,.is-own .mmc-queue-name{color:#ffdc83}
+.mmc-lobby-actions,.mmc-lane-choice{padding:9px 10px}
+.mmc-lane-choice{background:#312b21;border-top:1px solid #af9057;}
+.mmc-lobby-empty{margin:8px 10px;color:#aabac9}
+.mmc-chat-log{height:clamp(104px,22vh,260px);overflow-y:auto;background:#101a24;padding:8px 10px;box-sizing:border-box;}
+.mmc-chat-message{margin:0 0 5px;overflow-wrap:anywhere;white-space:pre-wrap;line-height:1.4;}
+.mmc-chat-author{color:#bbd8ec}
+.mmc-chat-form{display:flex;gap:6px;padding:8px}
+.mmc-chat-input{background:#0f1924;border:1px solid #6f879b;color:#f4f6fa;border-radius:4px;flex:1;min-width:0;font:inherit;padding:8px}
+.mmc-chat-input:focus-visible,.mmc-chat-log:focus-visible{outline:2px solid #ffc651;outline-offset:-2px}
+.mmc-chat-error{color:#ffb6ad;overflow-wrap:anywhere;padding:0 10px 6px}.mmc-chat-error:empty{display:none}
+@media (max-width:620px) and (orientation:portrait){
+ .mmc-race-lobby{grid-template-columns:minmax(0,1fr)}
+ .mmc-lobby-main,.mmc-lobby-sidebar{display:contents}
+ .mmc-lobby-watch{order:0}.mmc-lobby-queue{order:1}.mmc-lobby-chat{order:2}.mmc-lobby-roster{order:3}
+}
