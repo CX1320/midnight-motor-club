@@ -2,10 +2,10 @@ import { firebaseConfig } from './firebase-config.js';
 const $ = id => document.getElementById(id);
 const gate = $('account-gate'), game = $('game'), login = $('google-login'), logout = $('sign-out');
 const retry = $('retry-activity'), status = $('login-status'), accountStatus = $('account-status');
-const VERSION = '1.1.0', HEARTBEAT_MS = 5 * 60 * 1000;
+const VERSION = '1.1.1', HEARTBEAT_MS = 5 * 60 * 1000;
 let auth, db, user = null, sdk, lastSeen = 0, pending = false, loaded = false, attempt = 0;
 function showGate(message) {
-  gate.hidden = false; game.hidden = true; status.textContent = message;
+  gate.hidden = false; game.hidden = true; window.MMCMenu.setScene('login'); status.textContent = message;
 }
 function messageFor(error) {
   switch(error?.code) {
@@ -31,7 +31,7 @@ function startGame(current) {
   if (loaded) return;
   loaded = true;
   window.MMC_ACCOUNT_UID = current.uid;
-  status.textContent = ''; gate.hidden = true; game.hidden = false; retry.hidden = true;
+  status.textContent = ''; gate.hidden = true; game.hidden = false; retry.hidden = true; window.MMCMenu.setScene('choose');
   login.disabled = true; logout.hidden = false; accountStatus.textContent = 'Signed in';
   const script = document.createElement('script');
   script.src = JSON.parse($('game-entry').textContent);
@@ -82,8 +82,7 @@ async function boot() {
       catch(error){ if(!auth.currentUser){status.textContent = messageFor(error);login.disabled=false;} }
     });
     logout.addEventListener('click',async()=>{
-      ++attempt; game.hidden = true; gate.hidden = false; logout.disabled = true;
-      status.textContent='Signing out…';
+      ++attempt; showGate('Signing out…'); logout.disabled = true;
       try { await sdk.signOut(auth); location.reload(); }
       catch { logout.disabled=false;status.textContent='Sign-out failed. Try again.'; }
     });
@@ -92,7 +91,7 @@ async function boot() {
       ++attempt;
       if(loaded && (!current || current.uid!==user?.uid)){game.hidden=true;location.reload();return;}
       user=current;
-      if(!current){logout.hidden=true;login.disabled=false;retry.hidden=true;accountStatus.textContent='';showGate('');return;}
+      if(!current){logout.hidden=true;login.disabled=false;retry.hidden=true;accountStatus.textContent='Not signed in';showGate('');return;}
       if(!current.providerData.some(p=>p.providerId==='google.com') || !current.emailVerified){login.disabled=true;
         showGate('Use a verified Google account.');logout.hidden=false;return;
       }
