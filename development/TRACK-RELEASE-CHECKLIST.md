@@ -21,7 +21,8 @@ Owner decision: finish every racetrack area before the next live major update. N
 
 ## Multiplayer lobby and race coordinator
 - [ ] Implement 20-driver room capacity, overflow and fullest-available auto-join; accepted friends and invite-by-name, online/offline presence, no private messages, ten-minute idle removal and ping warning.
-- [ ] Build/test authoritative server transport and input validation without paid billing; choose hosting before SHIP. See TRACK-V1.4-DECISIONS.md for detailed approved scope.
+- [x] Local Node-only authoritative race reference: immutable locked setup/admission checks, server clock/RNG, strict pedal/button packet allowlist, sequence/rate checks and stale input safety, verified disconnect, private racer/public spectator projections, in-memory escrow and exactly-once receipt, verified timing journal. Actual two-car initial-movement cancellation validates refund and SC loss without a record. See development/server/README.md.
+- [ ] Connect verified Firebase-authenticated transport, durable atomic ledger, global room/queue/connection lifecycle and persistence, fault recovery and calibrated production performance; choose hosting before SHIP. No paid billing or live rules changes.
 - [x] Development lobby/queue/roster/chat prototype; ready-pair FIFO, lane selection/coin rule, original race-call sound, spectator projection, private dial-in.
 - [ ] Authenticated room presence, transport, trusted matchmaking/coordinator, global match IDs, one race per strip, authoritative lane toss, queue cancellation and choice timeout enforcement.
 - [ ] Live chat/presence, trusted moderation and rate limits, disconnect cleanup, reconnect/rejoin and browser-background edge cases.

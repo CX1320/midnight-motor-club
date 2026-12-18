@@ -238,3 +238,49 @@ abandoned=advanceDragMeeting(abandoned,{},.05);
 assert.ok(abandoned.clockS>=clockBefore);
 assert.equal(abandoned.timing.lanes.left.retired,true);
 assert.ok(abandoned.lanes.left.car.stability.streetCredEvents.some(e=>e.kind==='dq'));
+
+// Trusted Node server uses actual current two-lane physics and locked setups.
+// No live Firebase connection, production car calibration or client result.
+const {createOfficialRaceServer}=await import('../../development/server/official-race-server.mjs');
+const {createTimingModelCatalog}=await import('./timing-booth.mjs');
+const {enqueueAcceptedChallenge}=await import('./race-queue.mjs');
+const officialTrack=defineTrack({id:'fixture-official',revision:'r1',timedLengthM:402.336,shutdownLengthM:400,endM:852.336,lanes:track.lanes,segments:[{fromM:0,toM:402.336,zone:'race',surfaceId:'dry',gradeRad:0},{fromM:402.336,toM:802.336,zone:'shutdown',surfaceId:'dry',gradeRad:0},{fromM:802.336,toM:852.336,zone:'trap',surfaceId:'sand',gradeRad:0}]});
+const officialCourse=defineShutdownCourse({...shutdownCourse,track:officialTrack,sandBeds:{sand:{...shutdownCourse.beds.sand,sinkageByContactStressPa:shutdownCourse.beds.sand.sinkage}}});
+const challenge={challengeId:'fixture-challenge',status:'accepted',format:'heads-up',stakeCash:25,drivers:[{accountId:'driverA',driverName:'Fixture A',plate:'TST-001',setupRevision:'build-a'},{accountId:'driverB',driverName:'Fixture B',plate:'TST-002',setupRevision:'build-b'}]};
+const verified=challenge.drivers.map((d,i)=>{
+ const laneId=i?'right':'left';
+ const sp=defineRaceSimulation(assembleRaceBuild({...source,plate:d.plate,shutdownCourse:officialCourse}),{...raceConfig,laneId,boundaries:defineRaceBoundaries({left:{kind:'wall',lateralM:-4},right:{kind:'wall',lateralM:4},centerlineM:0,assignedSide:laneId,endArrestorM:officialTrack.endM})});
+ return {accountId:d.accountId,visitValid:true,safetyLocked:false,spec:{...sp,setupRevision:d.setupRevision},initial:{mode:'driver',componentConditions:Object.fromEntries(Object.keys(sp.damageManifest.eligible).map(k=>[k,1])),service:{...service,plate:d.plate},temperature:temp,engineRpm:800},admission:{mode:'driver',driverName:d.driverName,safety:{plate:d.plate,cage:'none',parachutes:1,tyreCondition:100,flag:null},declared:null,inspection:'automatic'}};
+});
+let q=enqueueAcceptedChallenge(initialRaceQueue(officialTrack,{challengeOnly:true,allowedFormats:['heads-up'],laneChoiceWindowMs:15000}),challenge);
+q=callNextRace(q,{nowMs:0});q=chooseQueuedLane(q,{matchId:q.active.matchId,accountId:'driverA',choice:'left',nowMs:1});q=chooseQueuedLane(q,{matchId:q.active.matchId,accountId:'driverB',choice:'right',nowMs:1});q=resolveQueuedLanes(q,{matchId:q.active.matchId});
+let serverTime=0;
+const server=createOfficialRaceServer({accounts:challenge.drivers.map(d=>({accountId:d.accountId,cash:500,rating:100})),now:()=>serverTime,wallNow:()=>100000+serverTime,loadLockedParticipant:({accountId})=>verified.find(d=>d.accountId===accountId),isRoomMember:(_,id)=>['driverA','driverB','spectator'].includes(id),modelCatalog:createTimingModelCatalog([{id:'fixture',name:'Fixture',variantIds:[source.vehicle.id]}])});
+server.reserveAcceptedChallenge(challenge);
+const raceId=server.startRace({roomId:'room-a',queue:q,stageBeamHeightM:.05,approachGapM:.4});
+const spectator=server.snapshot(raceId,'spectator');
+assert.equal(spectator.own,undefined);assert.equal(spectator.frame.lanes.length,2);
+assert.throws(()=>server.snapshot(raceId,'stranger'),/membership/);
+assert.throws(()=>server.receiveInput(raceId,'spectator',{matchId:raceId,sequence:0,controls:ctrl}),/racer/);
+assert.throws(()=>server.receiveInput(raceId,'driverA',{matchId:raceId,sequence:0,controls:{...ctrl,starterTorqueNm:1e6}}),/Unknown/);
+const holdBoth={throttle:0,clutchPedal:1,footBrake:1,handbrake:0};
+server.receiveInput(raceId,'driverA',{matchId:raceId,sequence:0,controls:holdBoth});
+assert.throws(()=>server.receiveInput(raceId,'driverA',{matchId:raceId,sequence:0,controls:holdBoth}),/replayed/);
+serverTime=100;server.tick(raceId);
+const mine=server.snapshot(raceId,'driverA');
+assert.equal(mine.own.laneId,'left');assert.equal(mine.own.lastAcceptedSequence,0);assert.ok(mine.frame.clockS>.09);
+assert.ok(!JSON.stringify(mine).includes('setupRevision'));assert.equal(server.account('driverA').cash,475);
+assert.equal(server.finalReport(raceId),null);
+assert.throws(()=>server.cancelBeforeStart(challenge.challengeId),/cancellation/);
+// Let real fixed-step physics run with safe braking and the normal ten-second
+// movement deadline. No fabricated crossing/time slip is supplied.
+for(serverTime=600;serverTime<=10600;serverTime+=500){if(server.tick(raceId).settled)break;}
+assert.equal(server.snapshot(raceId,'driverA').settled,true);
+assert.equal(server.snapshot(raceId,'driverA').personalSettlement.cancelled,true);
+assert.equal(server.account('driverA').cash,500);assert.equal(server.account('driverB').cash,500);
+assert.equal(server.account('driverA').rating,99);assert.equal(server.account('driverB').rating,99);
+assert.deepEqual(server.timingJournal(),[]);
+assert.equal(server.snapshot(raceId,'spectator').personalSettlement,undefined);
+server.tick(raceId);assert.equal(server.account('driverA').rating,99);
+assert.throws(()=>server.receiveInput(raceId,'driverA',{matchId:raceId,sequence:1,controls:holdBoth}),/closed/);
+console.log('Actual two-car authoritative physics session: authenticated input, private projection, 10-second cancellation, escrow refund, SC deduction and no leaderboard record verified.');
