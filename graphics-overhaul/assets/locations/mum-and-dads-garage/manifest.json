@@ -51,10 +51,10 @@
   "vehicle_placement": {
     "facing": "right",
     "exit_direction": "left",
-    "ground_y": 0.8,
-    "center_x": 0.56,
-    "max_width_fraction": 0.64,
-    "notes": "Proposed placement from static preview; use each approved car sprite and its own wheel geometry. Reverse left offscreen."
+    "ground_y": 0.86,
+    "center_x": 0.54,
+    "max_width_fraction": 0.76,
+    "notes": "V1.0.1 garage canvas anchor; transparent bottom padding places visible tyres above the anchor. Preserve model-specific scales and wheel geometry. Reverse left offscreen."
   },
   "notes": [
     "Furnished background contains only workbench, clock and empty shelves as fixed artwork; hotspots are suggested and not wired.",
