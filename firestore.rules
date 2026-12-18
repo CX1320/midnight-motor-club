@@ -37,6 +37,46 @@ service cloud.firestore {
       allow create: if isGoogleOwner() && validProfile();
       allow update, delete, list: if false;
     }
+    function verifiedGoogle() {
+      return request.auth != null
+        && request.auth.token.firebase.sign_in_provider == 'google.com'
+        && request.auth.token.email_verified == true;
+    }
+    function validPlate(plate) {
+      return plate is string && plate.matches('^[A-Z]{3}-[0-9]{3}$');
+    }
+    match /starterVehicles/{uid} {
+      function validStarterVehicle() {
+        let plate = request.resource.data.plate;
+        return request.resource.data.keys().hasAll(['modelId','plate','createdAt'])
+          && request.resource.data.keys().hasOnly(['modelId','plate','createdAt'])
+          && validPlate(plate)
+          && request.resource.data.modelId == get(/databases/$(database)/documents/profiles/$(uid)).data.id
+          && request.resource.data.createdAt == request.time
+          && !exists(/databases/$(database)/documents/vehiclePlates/$(plate))
+          && getAfter(/databases/$(database)/documents/vehiclePlates/$(plate)).data.issuedAt == request.time;
+      }
+      allow get: if verifiedGoogle() && request.auth.uid == uid;
+      allow create: if verifiedGoogle() && request.auth.uid == uid && validStarterVehicle();
+      allow update, delete, list: if false;
+    }
+    match /vehiclePlates/{plate} {
+      // Registry contains only issuedAt, never an account ID or other player data.
+      function pairedStarter() {
+        let uid = request.auth.uid;
+        let starter = /databases/$(database)/documents/starterVehicles/$(uid);
+        return !exists(starter)
+          && getAfter(starter).data.plate == plate
+          && getAfter(starter).data.createdAt == request.time;
+      }
+      allow get: if verifiedGoogle();
+      allow create: if verifiedGoogle() && validPlate(plate)
+        && request.resource.data.keys().hasAll(['issuedAt'])
+        && request.resource.data.keys().hasOnly(['issuedAt'])
+        && request.resource.data.issuedAt == request.time
+        && pairedStarter();
+      allow update, delete, list: if false;
+    }
     match /{document=**} { allow read, write: if false; }
   }
 }
