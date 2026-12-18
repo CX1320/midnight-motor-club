@@ -3,6 +3,7 @@ import {WHEELS,tyreTorsionalFactors} from './tyre.mjs';
 import {GRAVITY_MPS2 as g} from './vehicle-config.mjs';
 import {definePlanarChassis} from './chassis-planar.mjs';
 import {defineSuspension} from './suspension.mjs';
+import {defineAeroPackage} from './aerodynamics.mjs';
 import {defineCoupledLaunch,initialCoupledLaunch,stepCoupledLaunch} from './coupled-launch.mjs';
 // Synthetic calibration used only to verify the solver contract; no
 // production tyre or car claims. Driver torque is introduced at the diff.
@@ -14,11 +15,11 @@ const vertical={unsprungMassKg:35,staticNormalN:285*g,springRateNPerM:30000,spri
  compressionDamperNsPerM:900,reboundDamperNsPerM:1100,damperMotionRatio:1,bumpTravelM:.12,droopTravelM:.12,bumpStopRateNPerM:150000,droopStopRateNPerM:150000,
  verticalTyreRateNPerM:180000,verticalTyreDampingNsPerM:120};
 const diff={type:'open',nominalShareA:.5,carrierInertiaKgM2:.25,designTransferNm:1e4,designOutputNm:1e4};
-const config=(drive='rear',rigid=true,slope=.25,stiff=5000,damping=5,maxStepS=.0005)=>{
+const config=(drive='rear',rigid=true,slope=.25,stiff=5000,damping=5,maxStepS=.0005,aero=null)=>{
  const axle=a=>({layout:rigid&&a==='rear'?(a===drive?'live-axle':'rigid-undriven'):'independent',driven:a===drive,...(rigid&&a==='rear'?{axleRollInertiaKgM2:20}:{})});
  const suspension=defineSuspension({sprungMassKg:1000,pitchInertiaKgM2:1400,rollInertiaKgM2:600,antiRollFrontNPerM:8000,antiRollRearNPerM:6000,
  corners:per(k=>({...vertical,...geom[k]})),axleLayouts:{front:axle('front'),rear:axle('rear')}});
- return defineCoupledLaunch({chassis,suspension,cgHeightM:.5,maxStepS,wheels:per(k=>({rimInertiaKgM2:.9,beltInertiaKgM2:.5,carcassStiffnessNmPerRad:stiff,carcassDampingNmPerRadS:damping,
+ return defineCoupledLaunch({chassis,suspension,cgHeightM:.5,maxStepS,aero,wheels:per(k=>({rimInertiaKgM2:.9,beltInertiaKgM2:.5,carcassStiffnessNmPerRad:stiff,carcassDampingNmPerRadS:damping,
  hubPathSlope:k.startsWith(drive)?slope:0,shaft:{stiffnessNmPerRad:5000,dampingNmPerRadS:4,lashRad:0,designTorqueNm:1e4},outputInertiaKgM2:.4})),axles:{[drive]:{differential:diff}}});
 };
 const same=[[0,1],[1e6,1]],profile={rollingRadiusM:.3,rollingResistanceCoefficient:.01,driveMu:[[0,0],[.13,1],[.25,.85],[1,.55],[10,.50]],
@@ -88,4 +89,27 @@ const live=stepCoupledLaunch(spec,initialCoupledLaunch(spec),bump,.01);
 const irsSpec=config('rear',false);
 const irs=stepCoupledLaunch(irsSpec,initialCoupledLaunch(irsSpec),bump,.01);
 assert.ok(Math.abs(live.state.vertical.wheels.rearRight.hubVelocityMps-irs.state.vertical.wheels.rearRight.hubVelocityMps)>1e-4);
+// Actual aerodynamic loads feed the same chassis and vertical solver.
+const aero=defineAeroPackage({id:'fixture-aero',frontReferenceRideHeightM:.1,rearReferenceRideHeightM:.1,elements:[{
+ id:'installed-body-wing',referenceAreaM2:2,referenceLengthM:2.4,originM:{xM:-1,yM:0,zM:.7},
+ axes:{yawRad:[-Math.PI,Math.PI],frontRideHeightM:[0,.3],rearRideHeightM:[0,.3]},
+ coefficients:Array.from({length:8},()=>({cd:.4,cy:0,cl:-.2,cp:0,cr:0,cn:0})),calibrationSource:'synthetic test only'
+}]},{xM:0,yM:0,zM:.5});
+const aeroSpec=config('rear',true,.25,5000,5,.0005,aero);
+const weather={temperatureC:15,stationPressurePa:101325,relativeHumidity:0,windDowntrackMps:0,windLateralMps:0};
+const highSpeed={forwardSpeedMps:60,wheelOmega:per(()=>200)};
+const noAero=run(spec,input('rear',0),.5,highSpeed);
+const withAero=run(aeroSpec,{...input('rear',0),weather},.5,highSpeed);
+assert.ok(withAero.s.planar.forwardSpeedMps<noAero.s.planar.forwardSpeedMps);
+assert.ok(withAero.s.loadN.rearLeft>noAero.s.loadN.rearLeft);
+assert.ok(withAero.r.aeroDragWorkJ>0&&withAero.r.aero.verticalForceN<0);
+assert.equal(withAero.r.aeroCalibrationClamped,false);
+const windy=run(aeroSpec,{...input('rear',0),weather:{...weather,windLateralMps:15}},.5,highSpeed);
+// A force behind the CG can steer the nose away as the tyres respond.
+// Do not force the final lateral velocity to match wind direction.
+const initialWind=stepCoupledLaunch(aeroSpec,initialCoupledLaunch(aeroSpec,highSpeed),{...input('rear',0),weather:{...weather,windLateralMps:15}},.001);
+assert.ok(initialWind.aero.forceYN>0&&initialWind.state.planar.lateralVelocityMps>0);
+assert.ok(initialWind.aero.yawMomentNm<0);
+assert.ok(Math.abs(windy.s.planar.lateralVelocityMps-withAero.s.planar.lateralVelocityMps)>.01);
+assert.ok(Math.abs(windy.s.planar.yawRad)>Math.abs(withAero.s.planar.yawRad));
 console.log('Coupled launch: equilibrium, real shaft & carcass twist, load feedback, pressure, airborne traction loss, RWD/FWD layouts, animated physical wheel rotation.');
