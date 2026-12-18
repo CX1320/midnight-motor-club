@@ -1,0 +1,54 @@
+{
+  "version": "1.0",
+  "status": "approved artwork source sheets; integration pending",
+  "cars": [
+    {
+      "id": "01",
+      "name": "Holden VX Commodore Executive",
+      "starter": true,
+      "sprite_sheet": "car01_vx_commodore_executive.png",
+      "size": [
+        2172,
+        724
+      ],
+      "has_alpha": true
+    },
+    {
+      "id": "02",
+      "name": "Toyota KE70 Corolla",
+      "starter": true,
+      "sprite_sheet": "car02_ke70_corolla.png",
+      "size": [
+        2172,
+        724
+      ],
+      "has_alpha": true
+    },
+    {
+      "id": "03",
+      "name": "Hyundai Excel X3 three-door",
+      "starter": true,
+      "sprite_sheet": "car03_x3_hyundai_excel.png",
+      "size": [
+        2172,
+        724
+      ],
+      "has_alpha": false
+    }
+  ],
+  "layout": {
+    "rows": [
+      "four wheel-free body views",
+      "separate wheels",
+      "four mask source silhouettes"
+    ],
+    "columns": [
+      "side_right",
+      "showroom_front_left",
+      "player_left_lane",
+      "opponent_right_lane"
+    ]
+  },
+  "cockpit": false,
+  "paint_colors_required": 16
+}

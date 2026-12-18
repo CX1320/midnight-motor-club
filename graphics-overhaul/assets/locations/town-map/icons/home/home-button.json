@@ -1,0 +1,35 @@
+{
+  "id": "home",
+  "label": "HOME",
+  "target": "mum-and-dads-garage",
+  "sprite_canvas": {
+    "width": 560,
+    "height": 560
+  },
+  "states": {
+    "idle": "home-idle.png",
+    "hover": "home-hover.png",
+    "pressed": "home-pressed.png"
+  },
+  "position": {
+    "anchor": [
+      0.5,
+      0.79
+    ],
+    "coordinates": "normalized town map image; suggested, not wired",
+    "anchor_mode": "center",
+    "width_fraction": 0.075
+  },
+  "interaction": {
+    "press_scale": 0.92,
+    "transition_ms": 90,
+    "minimum_pressed_ms": 120,
+    "activate_on": "pointer release inside or keyboard activation",
+    "restore_on": "release or cancel"
+  },
+  "notes": [
+    "Pressed sprite includes gold rim glow; scale at runtime around center. Keep hit area unchanged.",
+    "Use separate overlay; never bake into town map.",
+    "No game code or V240 modified."
+  ]
+}

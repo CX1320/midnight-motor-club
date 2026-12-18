@@ -1,0 +1,53 @@
+{
+  "id": "town-map",
+  "name": "Town Map",
+  "artwork_revision": "1.0",
+  "canvas": {
+    "width": 1448,
+    "height": 1086
+  },
+  "background": "town-map.png",
+  "coordinates": "normalized image coordinates [x,y,width,height]",
+  "reserved_ui": {
+    "money_and_rep": {
+      "rect": [
+        0.075,
+        0.022,
+        0.39,
+        0.059
+      ],
+      "render": "runtime text"
+    },
+    "options": {
+      "rect": [
+        0.918,
+        0.018,
+        0.069,
+        0.067
+      ],
+      "render": "separate clickable sprite"
+    },
+    "version": {
+      "rect": [
+        0.84,
+        0.075,
+        0.06,
+        0.018
+      ],
+      "render": "optional runtime text only"
+    }
+  },
+  "map_content_rect": [
+    0.012,
+    0.104,
+    0.976,
+    0.866
+  ],
+  "locations": [],
+  "notes": [
+    "Approved map artwork unchanged. No location bubbles or icons baked in.",
+    "Region labels are part of the approved background.",
+    "Suggested overlay coordinates are not wired or runtime tested.",
+    "No V240 changes."
+  ]
+}
