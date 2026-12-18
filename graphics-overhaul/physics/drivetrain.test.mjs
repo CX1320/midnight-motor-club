@@ -1,0 +1,77 @@
+import assert from 'node:assert/strict';
+import {effectiveFrictionRadius,frictionTorqueCapacity,clutchEngagement,coupleFreeInertias,initialClutch,stepDryClutch,validateConverterMap,metricKFromUs,converterFluidTorques,converterStallRpm,initialConverter,stepConverterThermal,overallRatio,lockedWheelTorque,reflectedResistance,factoryShiftRequest,resolveTransmissionCommands} from './drivetrain.mjs';
+const approx=(a,b,tol=1e-7)=>assert.ok(Math.abs(a-b)<tol,a+' != '+b);
+const radius=effectiveFrictionRadius(.07,.12);
+assert.ok(radius>.07&&radius<.12);
+approx(frictionTorqueCapacity({surfaces:2,mu:.35,clampForceN:3000,innerM:.07,outerM:.12}),2*.35*3000*radius);
+assert.equal(clutchEngagement(1,.2,.8),0);
+assert.equal(clutchEngagement(0,.2,.8),1);
+approx(clutchEngagement(.5,.2,.8),.5);
+const inputs={engineOmega:400,drivenOmega:100,engineInertia:.25,drivenInertia:2,dt:.01};
+const open=coupleFreeInertias({...inputs,capacityNm:0});
+assert.equal(open.slipEnergyJ,0);assert.equal(open.engineOmega,400);
+const slip=coupleFreeInertias({...inputs,capacityNm:200});
+approx(.25*slip.engineOmega+2*slip.drivenOmega,.25*400+2*100);
+assert.ok(slip.engineOmega<400&&slip.drivenOmega>100&&slip.slipEnergyJ>0);
+const lock=coupleFreeInertias({...inputs,capacityNm:10000});
+assert.ok(lock.locked);approx(lock.engineOmega,lock.drivenOmega);
+// Sliding torque cannot suddenly use the higher static coefficient, while
+// a previously locked clutch may hold a sub-static-limit load.
+const slideToStick={engineOmega:101,drivenOmega:100,engineInertia:1,drivenInertia:1,dt:.01,capacityNm:40,staticCapacityNm:60};
+assert.equal(coupleFreeInertias(slideToStick).locked,false);
+assert.equal(coupleFreeInertias({...slideToStick,wasLocked:true}).locked,true);
+const back=coupleFreeInertias({...inputs,engineOmega:100,drivenOmega:400,capacityNm:250});
+assert.ok(back.engineOmega>100&&back.torqueNm<0&&back.slipEnergyJ>0);
+// Synthetic calibration only.
+const clutch={surfaces:2,mu:.35,staticMu:.4,clampForceN:5000,innerM:.07,outerM:.12,biteStart:.2,biteEnd:.8,
+ fadeStartC:250,fadeEndC:400,minFade:.2,thermalCapacityJPerC:1000,coolingWPerC:30,wearPerJ:1e-6};
+const state=initialClutch({temperatureC:20});
+const feathered=stepDryClutch(clutch,state,{...inputs,pedal:.5,ambientC:20},.01);
+const dumped=stepDryClutch(clutch,state,{...inputs,pedal:0,ambientC:20},.01);
+assert.ok(dumped.torqueNm>feathered.torqueNm);
+assert.ok(dumped.state.temperatureC>20&&dumped.state.wear>0);
+const guest=stepDryClutch(clutch,state,{...inputs,pedal:0,ambientC:20,damageEnabled:false},.01);
+assert.equal(guest.state.wear,0);assert.ok(guest.state.temperatureC>20);
+const worn=stepDryClutch(clutch,initialClutch({temperatureC:380,wear:.3}),{...inputs,pedal:0,ambientC:20},.01);
+assert.ok(worn.capacityNm<dumped.capacityNm);
+const map=validateConverterMap([{speedRatio:0,torqueRatio:1.9,kMetric:130},{speedRatio:.5,torqueRatio:1.4,kMetric:150},{speedRatio:.9,torqueRatio:1,kMetric:200},{speedRatio:1,torqueRatio:1,kMetric:null}]);
+const eq=converterStallRpm({netEngineTorqueAtRpm:()=>200,driveMap:map,idleRpm:700,maxRpm:6000});
+approx(eq.rpm,130*Math.sqrt(200));
+const eqMore=converterStallRpm({netEngineTorqueAtRpm:()=>300,driveMap:map,idleRpm:700,maxRpm:6000});
+assert.ok(eqMore.rpm>eq.rpm);
+const overrun=validateConverterMap([{speedRatio:0,torqueRatio:1,kMetric:200},{speedRatio:1,torqueRatio:1,kMetric:null}]);
+const pump=2500*2*Math.PI/60;
+const stall=converterFluidTorques({pumpOmega:pump,turbineOmega:0,driveMap:map,coastMap:overrun});
+approx(stall.engineLoadNm,(2500/130)**2);approx(stall.turbineTorqueNm,stall.engineLoadNm*1.9);
+approx(stall.heatW,stall.engineLoadNm*pump);
+assert.ok(stall.heatW>0);
+const moving=converterFluidTorques({pumpOmega:pump,turbineOmega:pump*.9,driveMap:map,coastMap:overrun});
+assert.ok(moving.torqueRatio<stall.torqueRatio);
+assert.ok(moving.heatW<stall.heatW);
+const coast=converterFluidTorques({pumpOmega:100,turbineOmega:150,driveMap:map,coastMap:overrun});
+assert.ok(coast.engineLoadNm<0&&coast.turbineTorqueNm<0&&coast.heatW>=0);
+assert.throws(()=>converterFluidTorques({pumpOmega:100,turbineOmega:150,driveMap:map}),/overrun map/);
+approx(metricKFromUs(133),133/Math.sqrt(1.3558179483314004));
+for(let i=0;i<=100;i++){let turbine=pump*i/100;const v=converterFluidTorques({pumpOmega:pump,turbineOmega:turbine,driveMap:map,coastMap:overrun});assert.ok(v.engineLoadNm*pump>=v.turbineTorqueNm*turbine-1e-7);}
+const thermalSpec={thermalCapacityJPerC:8000,coolingWPerC:20,normalHotC:90,hotWearPerC2Second:.00001};
+const hot=stepConverterThermal(thermalSpec,initialConverter({temperatureC:120}),{heatW:stall.heatW,ambientC:20},.1);
+assert.ok(hot.wear>0);
+const safe=stepConverterThermal(thermalSpec,initialConverter({temperatureC:120}),{heatW:stall.heatW,ambientC:20,damageEnabled:false},.1);
+assert.equal(safe.wear,0);
+const factory={ratios:[3.059,1.625,1,.696],reverseRatio:2.294,finalDrive:3.08};
+approx(overallRatio(factory,1),3.059*3.08);assert.equal(overallRatio(factory,0),0);
+assert.ok(overallRatio(factory,-1)<0);
+const torque=lockedWheelTorque(300,overallRatio(factory,1),.9);
+approx(reflectedResistance(torque,overallRatio(factory,1),.9),300);
+assert.equal(factoryShiftRequest({gear:1,gearCount:4,rpm:5500,throttle:1,upshiftRpm:5300,downshiftRpm:1000}),2);
+assert.equal(factoryShiftRequest({gear:3,gearCount:4,rpm:1200,throttle:1,upshiftRpm:5300,downshiftRpm:2000}),2);
+const control={footBrake:.8,clutchPedal:.5,upshift:true,downshift:true,transbrake:true,bump:true};
+const stock=resolveTransmissionCommands({type:'automatic',aftermarket:false,transbrakeFitted:true,bumpBoxFitted:true},control);
+assert.equal(stock.footBrake,.8);assert.ok(stock.automaticShift);assert.ok(!stock.upshift&&!stock.transbrake&&!stock.bump);
+const aftermarket=resolveTransmissionCommands({type:'automatic',aftermarket:true,transbrakeFitted:true,bumpBoxFitted:true},control);
+assert.ok(!aftermarket.automaticShift&&aftermarket.upshift&&aftermarket.transbrake&&aftermarket.bump);
+const plainAftermarket=resolveTransmissionCommands({type:'automatic',aftermarket:true},control);
+assert.ok(!plainAftermarket.transbrake&&!plainAftermarket.bump);
+const manual=resolveTransmissionCommands({type:'manual'},control);
+assert.equal(manual.clutchPedal,.5);assert.ok(manual.upshift&&!manual.transbrake);
+console.log('Drivetrain tests: friction/clamp, progressive bite, conserved momentum/heat, backdrive, converter capacity/multiplication/passive energy, fade and wear, guest testing, gear ratios, factory shifts and upgrade-only transbrake/bump.')
