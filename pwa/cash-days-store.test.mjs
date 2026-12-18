@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict';
-import {createCashDaysStore} from './cash-days-store.mjs';
+import {createCashDaysStore} from './cash-days-store-v1.6.3.mjs';
 const uid='tester',auth={currentUser:{uid}},data=new Map([['profiles/tester',{id:'01',cash:500,rep:0,transmission:'automatic'}]]);
 let tick=0;
 const snap=r=>({exists:()=>data.has(r),data:()=>structuredClone(data.get(r))});
