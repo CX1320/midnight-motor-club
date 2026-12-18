@@ -1,0 +1,86 @@
+'use strict';
+const VERSION='1.1.7',SAVE='mmc-v1-profile:'+window.MMC_ACCOUNT_UID,A='graphics-overhaul/assets/',C=A+'starter-cars/',L=A+'locations/',H=L+'town-map/icons/home/';
+const cars=[{id:'01',name:'Holden VX Commodore Executive',file:'car01_vx_commodore_executive.png',wheel:[53,345,130,127],axles:[[150,235],[517,235]],diameter:104,scale:1},{id:'02',name:'Toyota KE70 Corolla',file:'car02_ke70_corolla.png',wheel:[52,324,128,128],axles:[[150,235],[518,234]],diameter:106,scale:.84},{id:'03',name:'Hyundai Excel X3',file:'car03_x3_hyundai_excel.png',wheel:[49,337,134,133],axles:[[132,231],[513,231]],diameter:106,scale:.84,checker:true}];
+const $=id=>document.getElementById(id),game=$('game'),bg=$('bg'),car=$('car'),canvas=car.querySelector('canvas'),home=$('home'),homeImage=home.querySelector('img'),exit=$('exit');let state=null,scene='choose',busy=false,selected=null,buttonTimer=0;
+function loadImage(url){return new Promise((resolve,reject)=>{const im=new Image();im.onload=()=>resolve(im);im.onerror=()=>reject(Error('Missing artwork: '+url));im.src=url;});}
+function crop(im,x,y,w,h,checker){const c=document.createElement('canvas');c.width=w;c.height=h;const ctx=c.getContext('2d',{willReadFrequently:true});ctx.drawImage(im,x,y,w,h,0,0,w,h);if(checker){const d=ctx.getImageData(0,0,w,h),p=d.data,seen=new Uint8Array(w*h),q=new Int32Array(w*h);let tail=0,head=0;function push(i){if(seen[i])return;seen[i]=1;let j=i*4,r=p[j],g=p[j+1],b=p[j+2];if(Math.min(r,g,b)>=220&&Math.max(r,g,b)-Math.min(r,g,b)<=15)q[tail++]=i;}for(let i=0;i<w;i++){push(i);push((h-1)*w+i)}for(let i=0;i<h;i++){push(i*w);push(i*w+w-1)}while(head<tail){let i=q[head++],x=i%w,y=(i/w)|0;p[i*4+3]=0;if(x>0)push(i-1);if(x<w-1)push(i+1);if(y>0)push(i-w);if(y<h-1)push(i+w)}ctx.putImageData(d,0,0)}return c;}
+function draw(target,c,angle=0){const ctx=target.getContext('2d');ctx.clearRect(0,0,635,310);ctx.drawImage(c.body,0,0);for(const [x,y] of c.axles){ctx.save();ctx.translate(x,y);ctx.rotate(angle);let d=c.diameter;ctx.drawImage(c.tire,-d/2,-d/2,d,d);ctx.restore();}}
+function write(){try{localStorage.setItem(SAVE,JSON.stringify(state))}catch{}}
+function validSave(s){return s&&cars.some(c=>c.id===s.id)&&Number.isFinite(s.cash)&&Number.isFinite(s.rep);}
+function read(){try{const s=JSON.parse(localStorage.getItem(SAVE));if(validSave(s))return s;const legacy=JSON.parse(localStorage.getItem('mmc-v1-profile'));if(!localStorage.getItem('mmc-v1-legacy-claimed')&&validSave(legacy)&&window.confirm('Import the existing save on this device into your signed-in account?')){localStorage.setItem(SAVE,JSON.stringify(legacy));localStorage.setItem('mmc-v1-legacy-claimed',window.MMC_ACCOUNT_UID);return legacy;}}catch{}return null;}
+function status(s=''){$('message').textContent=s;}
+function hud(){ $('money').textContent=state?'$'+state.cash.toLocaleString('en-AU'):'$ —';$('rep').textContent=state?'REP '+state.rep:'REP —';$('version').textContent='V'+VERSION;}
+function show(name){scene=name;game.dataset.scene=name;window.MMCMenu.setScene(name);onUpdateSceneChanged();game.style.setProperty('--aspect',name==='map'?'1.333333':'1.5');$('choose').hidden=name!=='choose';bg.hidden=name==='choose';car.hidden=name!=='garage';home.hidden=name!=='map';exit.hidden=name!=='garage';if(name==='garage'){bg.src=L+'mum-and-dads-garage/garage.png';car.style.setProperty('--car-width',76*selected.scale+'%');car.style.left='54%';draw(canvas,selected);status('');}if(name==='map'){bg.src=L+'town-map/town-map.png';homeImage.src=H+'home-idle.png';home.dataset.down='false';status('');}hud();}
+function pick(c){if(busy)return;selected=c;state={id:c.id,cash:500,rep:0};write();show('garage');}
+function drive(from,to,done){busy=true;exit.disabled=true;home.disabled=true;car.style.left=from+'%';draw(canvas,selected);const start=performance.now();function frame(now){let t=Math.min(1,(now-start)/700);let x=from+(to-from)*t;car.style.left=x+'%';draw(canvas,selected,(x-from)*.22);if(t<1)requestAnimationFrame(frame);else{busy=false;exit.disabled=false;home.disabled=false;done();}}requestAnimationFrame(frame);}
+exit.addEventListener('click',()=>{if(scene!=='garage'||busy)return;drive(54,-40,()=>show('map'));});
+function press(on){if(scene!=='map'||busy)return;home.dataset.down=String(on);homeImage.src=H+(on?'home-pressed.png':'home-idle.png');}
+home.addEventListener('pointerdown',()=>press(true));home.addEventListener('pointercancel',()=>press(false));home.addEventListener('pointerleave',()=>{if(!buttonTimer)press(false)});home.addEventListener('pointerenter',e=>{if(e.pointerType==='mouse'&&!busy)homeImage.src=H+'home-hover.png';});home.addEventListener('pointerup',()=>{if(!buttonTimer)press(false)});home.addEventListener('click',()=>{if(scene!=='map'||busy||buttonTimer)return;press(true);buttonTimer=setTimeout(()=>{buttonTimer=0;press(false);show('garage');drive(-40,54,()=>status(''));},140);});
+async function init(){try{await Promise.all([loadImage(L+'mum-and-dads-garage/garage.png'),loadImage(L+'town-map/town-map.png'),...['idle','hover','pressed'].map(n=>loadImage(H+'home-'+n+'.png')),...cars.map(async c=>{let im=await loadImage(C+c.file);c.body=crop(im,0,0,635,280,c.checker);c.tire=crop(im,...c.wheel,c.checker);})]);for(let c of cars){let b=document.createElement('button');b.className='choice';b.dataset.car=c.id;b.setAttribute('aria-label','Choose '+c.name);let cv=document.createElement('canvas');cv.width=635;cv.height=310;draw(cv,c);let name=document.createElement('span');name.textContent=c.name;b.append(cv,name);b.onclick=()=>pick(c);$('choices').append(b);}state=read();if(state){selected=cars.find(c=>c.id===state.id);show('garage')}else{show('choose');status('')}}catch(e){status(e.message+' — refresh to retry.');console.error(e)}}
+
+/* Auto-update: fetch only a tiny release manifest every five seconds in safe menus.
+   Download the new entry point/script only after detecting a newer version.
+   Patch releases refresh automatically; feature/major releases offer an explicit relog. */
+const UPDATE_POLL_MS=5000, MAJOR_REMINDER_MS=5*60*1000, UPDATE_SCENE_KEY='mmc-update-return-scene:'+window.MMC_ACCOUNT_UID;
+let lastUpdateCheck=-Infinity,checkingUpdate=false,updateReady=false,checkingController=null,pendingMajor=null,majorSnooze=null,relogInProgress=false;
+const heldPointers=new Set(),heldKeys=new Set();
+window.addEventListener('pointerdown',e=>{heldPointers.add(e.pointerId);},true);
+for(const type of ['pointerup','pointercancel'])window.addEventListener(type,e=>{heldPointers.delete(e.pointerId);},true);
+window.addEventListener('keydown',e=>{heldKeys.add(e.code||e.key);},true);
+window.addEventListener('keyup',e=>{heldKeys.delete(e.code||e.key);},true);
+window.addEventListener('blur',()=>{heldPointers.clear();heldKeys.clear();});
+document.addEventListener('visibilitychange',()=>{heldPointers.clear();heldKeys.clear();if(document.hidden)checkingController?.abort();});
+function isNewerVersion(candidate,current){const pattern=/^\d+\.\d+\.\d+$/;if(!pattern.test(candidate)||!pattern.test(current))return false;const a=candidate.split('.').map(Number),b=current.split('.').map(Number);for(let i=0;i<3;i++){if(a[i]!==b[i])return a[i]>b[i];}return false;}
+function isSmallPatch(candidate,current){return isNewerVersion(candidate,current)&&candidate.split('.').slice(0,2).join('.')===current.split('.').slice(0,2).join('.');}
+function isUpdateMenu(){return ['garage','map','choose'].includes(scene);}
+function onUpdateSceneChanged(){if(!isUpdateMenu())checkingController?.abort();}
+function canPoll(){return !document.hidden&&navigator.onLine!==false&&!busy&&!buttonTimer&&isUpdateMenu();}
+function safeToUpdate(relog=false){const dialog=document.querySelector('dialog[open]');return canPoll()&&(!dialog||(relog&&dialog.id==='major-update-dialog'))&&(relog||!window.MMCInput?.isBusy())&&!window.MMCMenu.isOpen()&&!heldPointers.size&&!heldKeys.size;}
+function updateDialog(){return $('major-update-dialog');}
+function majorDeferred(version){return majorSnooze?.version===version&&Date.now()<majorSnooze.until;}
+function makeUpdateUrl(version){const url=new URL('index.html',location.href);url.searchParams.set('v',version);url.searchParams.set('_reload',String(Date.now()));return url;}
+function saveForUpdate(){if(state){try{localStorage.setItem(SAVE,JSON.stringify(state));}catch{return false;}}try{sessionStorage.setItem(UPDATE_SCENE_KEY,scene);}catch{}return true;}
+function offerMajor(version){pendingMajor=version;$('major-update-message').textContent='V'+version+' is ready. Relog to start the new version.';$('major-update-status').textContent='';updateDialog().showModal();}
+function deferMajor(){if(relogInProgress)return;if(pendingMajor)majorSnooze={version:pendingMajor,until:Date.now()+MAJOR_REMINDER_MS};pendingMajor=null;updateDialog().close();}
+async function relogMajor(){if(relogInProgress||!pendingMajor)return;if(!safeToUpdate(true)){$('major-update-status').textContent='Reconnect and try again when the game is ready.';return;}if(!saveForUpdate()){$('major-update-status').textContent='Could not save progress. Try again before relogging.';return;}relogInProgress=true;updateReady=true;$('major-update-relog').disabled=true;$('major-update-later').disabled=true;$('major-update-status').textContent='Relogging…';try{await window.MMCAccount.relogForUpdate(makeUpdateUrl(pendingMajor).href);}catch(error){relogInProgress=false;updateReady=false;$('major-update-relog').disabled=false;$('major-update-later').disabled=false;$('major-update-status').textContent='Could not relog. Check your connection and try again.';}}
+function bindMajorPrompt(){$('major-update-later').addEventListener('click',deferMajor);$('major-update-relog').addEventListener('click',relogMajor);updateDialog().addEventListener('cancel',event=>{event.preventDefault();deferMajor();});}
+async function checkForUpdate(){
+ if(checkingUpdate||updateReady||pendingMajor||!canPoll()||performance.now()-lastUpdateCheck<UPDATE_POLL_MS)return;
+ checkingUpdate=true;lastUpdateCheck=performance.now();
+ const controller=new AbortController(),timeout=setTimeout(()=>controller.abort(),12000);
+ checkingController=controller;
+ try{
+  const manifest=new URL('release.json',location.href);manifest.searchParams.set('_update',String(Date.now()));
+  const result=await fetch(manifest,{cache:'no-store',signal:controller.signal});
+  if(!result.ok)return;
+  const {version}=await result.json();
+  if(typeof version!=='string'||!isNewerVersion(version,VERSION)||!safeToUpdate()||majorDeferred(version))return;
+  const url=new URL('index.html',location.href);url.searchParams.set('_update',String(Date.now()));
+  const response=await fetch(url,{cache:'no-store',signal:controller.signal});
+  if(!response.ok||!safeToUpdate())return;
+  const doc=new DOMParser().parseFromString(await response.text(),'text/html');
+  if(doc.title!=='Midnight Motor Club V'+version)return;
+  const expected='graphics-overhaul/game-v'+version+'.js';
+  const script=Array.from(doc.querySelectorAll('script[src]')).find(s=>s.getAttribute('src')===expected);
+  let entry=null;try{entry=JSON.parse(doc.getElementById('game-entry')?.textContent||'null')}catch{}
+  if(!script&&entry!==expected)return;
+  const asset=new URL(expected,url);
+  const assetResponse=await fetch(asset,{cache:'no-store',signal:controller.signal});
+  if(!assetResponse.ok||!(await assetResponse.text()).includes("VERSION='"+version+"'"))return;
+  if(!safeToUpdate())return;
+  if(!isSmallPatch(version,VERSION)){offerMajor(version);return;}
+  if(!saveForUpdate())return;
+  updateReady=true;
+  location.replace(makeUpdateUrl(version).href);
+ }catch(e){if(e.name!=='AbortError')console.debug('Update check deferred:',e);}
+ finally{clearTimeout(timeout);checkingUpdate=false;checkingController=null;}
+}
+function startAutoUpdate(){
+ bindMajorPrompt();
+ setInterval(checkForUpdate,UPDATE_POLL_MS);
+ document.addEventListener('visibilitychange',()=>{if(!document.hidden){lastUpdateCheck=-Infinity;checkForUpdate();}});
+ window.addEventListener('online',()=>{lastUpdateCheck=-Infinity;checkForUpdate();});
+ checkForUpdate();
+}
+function restoreUpdateScene(){try{const previous=sessionStorage.getItem(UPDATE_SCENE_KEY);sessionStorage.removeItem(UPDATE_SCENE_KEY);if(state&&previous==='map')show('map');}catch{}}
+init().then(()=>{restoreUpdateScene();startAutoUpdate();});
