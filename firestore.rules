@@ -48,12 +48,12 @@ service cloud.firestore {
       allow update: if isGoogleOwner() && validShopPurchase();
       function validShopPurchase() {
         let d = request.resource.data;
-        let price = shopPrice(d.shopPurchase,resource.data.id);
+        let price = shopPrice(d.shopPurchase);
         return d.diff(resource.data).affectedKeys().hasOnly(['cash','shopPurchase','shopPurchaseAt'])
           && d.keys().hasAll(['cash','shopPurchase','shopPurchaseAt'])
           && d.shopPurchaseAt == request.time && price > 0
           && d.cash == resource.data.cash - price && d.cash >= 0
-          && shopOrderWritten(uid,d.shopPurchase,resource.data.id);
+          && shopOrderWritten(uid,d.shopPurchase);
       }
       allow delete, list: if false;
     }
@@ -145,36 +145,30 @@ service cloud.firestore {
           || (resource.data.oilPercent == 0 && (fillDadOil() || fillStockOil())));
       allow list, delete: if false;
     }
-    // Starter shop. Catalog IDs and prices are server-rule controlled.
-    function shopKind(sku,model) {
-      let common = {'shop-oil':'oil','shop-coolant':'coolant','shop-brakefluid':'brakefluid','shop-pack':'pack'};
-      return common.get(sku,sku == 'shop-filter-'+model ? 'filter'
-        : sku == 'shop-plug-'+model ? 'plug'
-        : sku == 'shop-headgasket-'+model ? 'headgasket'
-        : sku == 'shop-oilfilter-'+model ? 'oilfilter'
-        : sku == 'shop-fuelfilter-'+model ? 'fuelfilter' : '');
+    // Universal starter pack. Components themselves cannot be purchased separately.
+    function shopKind(sku) {
+      let kinds = {'shop-oil':'oil','shop-coolant':'coolant','shop-filter':'filter','shop-plug':'plug','shop-headgasket':'headgasket'};
+      return kinds.get(sku,'');
     }
-    function shopPrice(sku,model) {
-      let prices = {'oil':30,'coolant':20,'filter':20,'plug':28,'headgasket':45,'oilfilter':12,'fuelfilter':15,'brakefluid':15,'pack':120};
-      return prices.get(shopKind(sku,model),0);
+    function shopPrice(sku) {
+      return sku == 'shop-pack' ? 120 : 0;
     }
     function shopStockWritten(uid,collection,sku) {
       return getAfter(/databases/$(database)/documents/$(collection)/$(uid)/items/$(sku)).data.purchasedAt == request.time;
     }
-    function shopOrderWritten(uid,sku,model) {
+    function shopOrderWritten(uid,sku) {
       return sku == 'shop-pack'
-        ? shopStockWritten(uid,'oilStock','shop-oil')
-          && shopStockWritten(uid,'serviceStock','shop-coolant')
-          && shopStockWritten(uid,'serviceStock','shop-filter-'+model)
-          && shopStockWritten(uid,'serviceStock','shop-plug-'+model)
-          && shopStockWritten(uid,'serviceStock','shop-headgasket-'+model)
-        : shopStockWritten(uid,sku == 'shop-oil' ? 'oilStock' : 'serviceStock',sku);
+        && shopStockWritten(uid,'oilStock','shop-oil')
+        && shopStockWritten(uid,'serviceStock','shop-coolant')
+        && shopStockWritten(uid,'serviceStock','shop-filter')
+        && shopStockWritten(uid,'serviceStock','shop-plug')
+        && shopStockWritten(uid,'serviceStock','shop-headgasket');
     }
     function shopProductName(kind) {
-      let names = {'oil':'Budget engine oil','coolant':'Budget green coolant','filter':'Stock air filter','plug':'Stock spark plug set','headgasket':'Stock head gasket','oilfilter':'Stock oil filter','fuelfilter':'Stock fuel filter','brakefluid':'Budget brake fluid'};
+      let names = {'oil':'Budget engine oil','coolant':'Budget green coolant','filter':'Stock air filter','plug':'Stock spark plug set','headgasket':'Stock head gasket'};
       return names.get(kind,'');
     }
-    function shopProductFields(collection,d,kind,model) {
+    function shopProductFields(collection,d,kind) {
       return d.quantity is int && d.quantity >= 1 && d.quantity <= 1000000
         && d.name == shopProductName(kind) && d.condition == 100
         && d.purchasedAt == request.time
@@ -183,23 +177,21 @@ service cloud.firestore {
           && d.keys().hasOnly(['name','quantity','condition','volumeLitres','purchasedAt'])
           && d.volumeLitres == 5)
         || (collection == 'serviceStock'
-          && kind in ['coolant','filter','plug','headgasket','oilfilter','fuelfilter','brakefluid']
+          && kind in ['coolant','filter','plug','headgasket']
           && d.keys().hasAll(['kind','name','quantity','condition','appearance','modelId','purchasedAt'])
           && d.keys().hasOnly(['kind','name','quantity','condition','appearance','modelId','purchasedAt'])
-          && d.kind == kind && d.modelId == (kind in ['coolant','brakefluid'] ? 'any' : model)
+          && d.kind == kind && d.modelId == 'any'
           && d.appearance == (kind == 'plug' ? 'normal' : '')));
     }
     function shopPaid(uid,collection,sku) {
       let profile = /databases/$(database)/documents/profiles/$(uid);
       let before = get(profile).data;
       let after = getAfter(profile).data;
-      let kind = shopKind(sku,before.id);
-      let price = shopPrice(after.shopPurchase,before.id);
+      let kind = shopKind(sku);
+      let price = shopPrice(after.shopPurchase);
       return price > 0 && after.shopPurchaseAt == request.time
         && after.cash == before.cash - price && after.cash >= 0
-        && (after.shopPurchase == sku || (after.shopPurchase == 'shop-pack'
-          && kind in ['oil','coolant','filter','plug','headgasket']))
-        && shopProductFields(collection,request.resource.data,kind,before.id);
+        && shopProductFields(collection,request.resource.data,kind);
     }
     function shopStockCreate(uid,collection,sku) {
       return request.resource.data.quantity == 1 && shopPaid(uid,collection,sku);
@@ -247,8 +239,8 @@ service cloud.firestore {
         && d.kind == kind && d.name is string && d.name.size() > 0 && d.name.size() <= 100
         && d.quantity is int && d.quantity >= 0 && conditionValid(d.condition)
         && ((kind == 'coolant' && d.modelId == 'any' && d.condition == 100 && d.appearance == '')
-          || (kind == 'filter' && d.modelId == model && d.appearance == '')
-          || (kind == 'plug' && d.modelId == model && plugAppearance(d.appearance)));
+          || (kind == 'filter' && d.modelId in [model,'any'] && d.appearance == '')
+          || (kind == 'plug' && d.modelId in [model,'any'] && plugAppearance(d.appearance)));
     }
     function starterModel(uid) {
       return get(/databases/$(database)/documents/starterVehicles/$(uid)).data.modelId;
@@ -288,7 +280,7 @@ service cloud.firestore {
           && d.condition == 0 && d.appearance == '' && validOilStockId(d.stockId)
           && d.stockId.matches('^returned-[A-Z]{3}-[0-9]{3}-[A-Za-z0-9_-]+$')
           && !exists(path) && servicePartValid(returned,'filter',starterModel(uid))
-          && !returned.keys().hasAny(['purchasedAt'])
+          && returned.modelId == starterModel(uid) && !returned.keys().hasAny(['purchasedAt'])
           && returned.quantity == 1 && returned.condition == oldCondition
           && returned.name == 'Removed air filter';
       }
@@ -321,7 +313,7 @@ service cloud.firestore {
         let oldInstalled = !exists(path) || get(path).data.installed;
         let d = request.resource.data;
         return validPlate(plate) && oldInstalled && servicePartValid(d,'filter',starterModel(uid))
-          && !d.keys().hasAny(['purchasedAt'])
+          && d.modelId == starterModel(uid) && !d.keys().hasAny(['purchasedAt'])
           && d.name == 'Removed air filter' && d.quantity == 1 && d.condition == oldCondition
           && after.action == 'remove' && !after.installed && after.stockId == id
           && after.updatedAt == request.time;

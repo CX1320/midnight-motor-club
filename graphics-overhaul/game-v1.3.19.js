@@ -379,10 +379,10 @@ function openParts(){
 
 // General vehicle fault/wear tracking is not implemented; the service indicators
 // read their independently saved component states.
-// The shop shows only items for the selected owner's starter car. All
+// The shop sells a universal service pack for every model. All
 // purchase prices and balances are revalidated by the Firestore transaction.
 let shopItems=[],shopType='',shopSelected='',shopReady=false,shopMessage='';
-const SHOP_TYPES=['Service packs','Fluid','Oil filters','Air filters','Fuel filters','Spark plugs','Head gaskets'];
+const SHOP_TYPES=['Service packs'];
 const formatMoney=v=>'$'+v.toLocaleString('en-AU');
 function shopRows(){return shopItems.filter(p=>p.type===shopType);}
 function renderShopDetails(){
@@ -408,7 +408,7 @@ function renderShopList(){
 async function loadShop(){
  if(scene!=='shop'||busy||!state||!selected)return;
  shopItems=[];shopType='';shopSelected='';shopReady=false;shopMessage='Loading shop…';busy=true;
- $('shop-car').textContent='Consumables for '+selected.name;renderShopList();
+ $('shop-car').textContent='Universal fitment — all cars';renderShopList();
  try{
   const result=await window.MMCAccount.loadShop();
   if(!validSave(result.profile)||result.profile.id!==selected.id||!Array.isArray(result.items))throw Error('Invalid shop data');

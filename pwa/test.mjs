@@ -1009,7 +1009,7 @@ await service('plug','fit','plugs');assert.equal(oilDb.get(part('plugs')).quanti
 await assert.rejects(cs.operate('other',plate,model,'filter','remove'),/account changed/);
 oilOffline=true;await assert.rejects(service('filter','remove'),/offline/);oilOffline=false;
 assert.equal((await loadComponents()).inspection.filter.installed,true);
-assert.throws(()=>cleanServiceStock('bad',{kind:'plug',name:'bad',quantity:1,condition:100,appearance:'normal',modelId:'any'}),/Invalid part fitment/);
+assert.equal(cleanServiceStock('universal',{kind:'plug',name:'Universal plugs',quantity:1,condition:100,appearance:'normal',modelId:'any'}).universal,true);
 assert.match(newRules,/match \/vehicleService\/\{plate\}\/items\/\{kind\}/);
 assert.match(newRules,/match \/serviceStock\/\{uid\}\/items\/\{id\}/);
 assert.match(newRules,/returned.quantity == 1 && returned.condition == oldCondition/);
@@ -1151,60 +1151,61 @@ assert.match(input,/dialog\?\.id==='timing-dialog'/);
 assert.equal(cg.state.cash,500);assert.equal(cg.state.rep,0);
 console.log('Basic ignition timing, stock reset, signed degree slider, save/cancel, ownership, regression and separate plug settings checked.');
 
-// Purchase the starter bundle and individual catalog items as a single
-// cash-and-stock transaction. Test all starter fitments and retry boundaries.
+// Purchase the universal starter bundle as a single
+// cash-and-stock transaction. Test universal fitment and retry boundaries.
 const {shopCatalog,createShopStore}=await import('./shop-v1.3.19.mjs');
 const shopStore=createShopStore({sdk:oilSdk,db:{},auth:oilAuth});
 const shopProfileKey='profiles/'+uid;
 oilDb.set(shopProfileKey,{id:model,cash:500,rep:0,transmission:'manual',createdAt:1});
 const catalog=shopCatalog(model);
 assert.equal(catalog[0].name,'Consumables Pack');
-assert.deepEqual(catalog[0].contents,['shop-oil','shop-coolant','shop-filter-01','shop-plug-01','shop-headgasket-01']);
-assert.ok(shopCatalog('02').some(x=>x.id==='shop-headgasket-02'));
-assert.ok(shopCatalog('03').some(x=>x.id==='shop-plug-03'));
-const data=await shopStore.load(uid,model);assert.equal(data.profile.cash,500);assert.equal(data.items.length,9);
-await assert.rejects(shopStore.purchase(uid,model,'shop-filter-02'),/not available/);
+assert.deepEqual(catalog[0].contents,['shop-oil','shop-coolant','shop-filter','shop-plug','shop-headgasket']);
+assert.equal(catalog.length,1);
+assert.deepEqual(shopCatalog('02'),catalog);
+assert.deepEqual(shopCatalog('03'),catalog);
+const data=await shopStore.load(uid,model);assert.equal(data.profile.cash,500);assert.equal(data.items.length,1);
+for(const sku of [...catalog[0].contents,'shop-filter-02','shop-oilfilter-01','shop-fuelfilter-01','shop-brakefluid'])await assert.rejects(shopStore.purchase(uid,model,sku),/not available/);
 await assert.rejects(shopStore.purchase('other',model,'shop-pack'),/account changed/);
 const buyPack=await shopStore.purchase(uid,model,'shop-pack');
 assert.equal(buyPack.profile.cash,380);assert.equal(buyPack.stock.length,5);
 assert.equal(oilDb.get(shopProfileKey).shopPurchase,'shop-pack');
 assert.equal(oilDb.get(shopProfileKey).cash,380);
 assert.equal(oilDb.get('oilStock/'+uid+'/items/shop-oil').quantity,1);
-for(const id of ['shop-coolant','shop-filter-01','shop-plug-01','shop-headgasket-01'])assert.equal(oilDb.get(part(id)).quantity,1);
-const buyOil=await shopStore.purchase(uid,model,'shop-oil');
-assert.equal(buyOil.profile.cash,350);assert.equal(oilDb.get('oilStock/'+uid+'/items/shop-oil').quantity,2);
-await shopStore.purchase(uid,model,'shop-oilfilter-01');await shopStore.purchase(uid,model,'shop-fuelfilter-01');await shopStore.purchase(uid,model,'shop-brakefluid');
-assert.equal(oilDb.get(shopProfileKey).cash,308);
+for(const id of ['shop-coolant','shop-filter','shop-plug','shop-headgasket'])assert.equal(oilDb.get(part(id)).quantity,1);
 const oilShopInv=await os.load(uid,plate);
-assert.equal(oilShopInv.stock.find(p=>p.id==='shop-oil').quantity,2);
+assert.equal(oilShopInv.stock.find(p=>p.id==='shop-oil').quantity,1);
 let serviceShopInv=await loadComponents();
-assert.equal(serviceShopInv.stock.find(p=>p.stockId==='shop-headgasket-01').type,'Head gaskets');
-assert.equal(serviceShopInv.stock.find(p=>p.stockId==='shop-oilfilter-01').type,'Oil filters');
-assert.equal(serviceShopInv.stock.find(p=>p.stockId==='shop-brakefluid').fluidKind,'Brake fluid');
+for(const id of ['shop-coolant','shop-filter','shop-plug','shop-headgasket']){
+ const item=serviceShopInv.stock.find(p=>p.stockId===id);
+ assert.equal(item.universal,true);
+ assert.equal(Object.hasOwn(item,'modelId'),false);
+ assert.ok(garageCars.every(c=>vm.runInNewContext('servicePartFits',cg)(item,c,item.type==='Fluid')));
+}
+assert.equal(serviceShopInv.stock.find(p=>p.stockId==='shop-headgasket').type,'Head gaskets');
 // Shop stock works in actual service operations, not just tote presentation.
 if(oilShopInv.inspection.oilPercent===100)await os.operate(uid,plate,'drain');
 await os.operate(uid,plate,'fill','shop-oil');
-assert.equal(oilDb.get('oilStock/'+uid+'/items/shop-oil').quantity,1);
+assert.equal(oilDb.get('oilStock/'+uid+'/items/shop-oil').quantity,0);
 if(serviceShopInv.inspection.coolantPercent===100)await service('coolant','drain');
 await service('coolant','fill','shop-coolant');assert.equal(oilDb.get(part('shop-coolant')).quantity,0);
-await service('filter','fit','shop-filter-01');assert.equal(oilDb.get(part('shop-filter-01')).quantity,0);
-await service('plug','fit','shop-plug-01');assert.equal(oilDb.get(part('shop-plug-01')).quantity,0);
-await assert.rejects(service('filter','fit','shop-headgasket-01'),/not compatible/);
+await service('filter','fit','shop-filter');assert.equal(oilDb.get(part('shop-filter')).quantity,0);
+await service('plug','fit','shop-plug');assert.equal(oilDb.get(part('shop-plug')).quantity,0);
+await assert.rejects(service('filter','fit','shop-headgasket'),/not compatible/);
 oilDb.set(shopProfileKey,{...oilDb.get(shopProfileKey),cash:125});
 const concurrent=await Promise.allSettled([shopStore.purchase(uid,model,'shop-pack'),shopStore.purchase(uid,model,'shop-pack')]);
 assert.equal(concurrent.filter(x=>x.status==='fulfilled').length,1);
 assert.equal(oilDb.get(shopProfileKey).cash,5);
-assert.equal(oilDb.get(part('shop-headgasket-01')).quantity,2);
-await assert.rejects(shopStore.purchase(uid,model,'shop-oil'),/Not enough cash/);
-oilOffline=true;await assert.rejects(shopStore.purchase(uid,model,'shop-oil'),/offline/);oilOffline=false;
+assert.equal(oilDb.get(part('shop-headgasket')).quantity,2);
+await assert.rejects(shopStore.purchase(uid,model,'shop-pack'),/Not enough cash/);
+oilOffline=true;await assert.rejects(shopStore.purchase(uid,model,'shop-pack'),/offline/);oilOffline=false;
 assert.equal(oilDb.get(shopProfileKey).cash,5);
 oilDb.set(shopProfileKey,{...oilDb.get(shopProfileKey),cash:500});
 // Invalid existing catalogue data must fail before any deduction.
-const savedBad=oilDb.get(part('shop-brakefluid'));
-oilDb.set(part('shop-brakefluid'),{...savedBad,condition:30});
-await assert.rejects(shopStore.purchase(uid,model,'shop-brakefluid'),/needs attention/);
+const savedBad=oilDb.get(part('shop-headgasket'));
+oilDb.set(part('shop-headgasket'),{...savedBad,condition:30});
+await assert.rejects(shopStore.purchase(uid,model,'shop-pack'),/needs attention/);
 assert.equal(oilDb.get(shopProfileKey).cash,500);
-oilDb.set(part('shop-brakefluid'),savedBad);
+oilDb.set(part('shop-headgasket'),savedBad);
 
 cg.window.MMCAccount.loadShop=()=>shopStore.load(uid,model);
 cg.window.MMCAccount.purchaseShopItem=(id)=>shopStore.purchase(uid,model,id);
@@ -1220,5 +1221,6 @@ assert.equal(cg.$('budget-shop-map').hidden,false);
 assert.match(html,/id="budget-shop-map"[^>]*Torino/);assert.match(input,/shell.dataset.scene==='shop'/);
 assert.match(newRules,/shopOrderWritten/);assert.match(newRules,/d.cash == resource.data.cash - price/);
 assert.match(newRules,/request.resource.data.quantity == resource.data.quantity \+ 1/);
-assert.match(newRules,/shopStockWritten\(uid,'serviceStock','shop-headgasket-'\+model\)/);
-console.log('Discount Auto Parts: model-specific catalogue, five-item pack, atomic cash and stock, insufficient funds, concurrent purchases, service integration and Torino navigation checks passed.');
+assert.match(newRules,/shopStockWritten\(uid,'serviceStock','shop-headgasket'\)/);
+assert.match(newRules,/return sku == 'shop-pack' \? 120 : 0/);
+console.log('Discount Auto Parts: universal bundle-only catalogue, five-item pack, atomic cash and stock, insufficient funds, concurrent purchases, service integration and Torino navigation checks passed.');

@@ -34,8 +34,8 @@ const STOCK_TYPES={coolant:'Fluid',filter:'Air filters',plug:'Spark plugs',headg
 export function cleanServiceStock(id,d){
  if(!validId(id)||!d||!Object.hasOwn(STOCK_TYPES,d.kind)||typeof d.name!=='string'||!d.name.trim()||d.name.length>100||!Number.isSafeInteger(d.quantity)||d.quantity<0||!quality(d.condition))throw Error('Invalid service stock');
  const kind=d.kind,fluid=['coolant','brakefluid'].includes(kind);
- if(fluid?(d.modelId!=='any'||d.condition!==100||d.appearance!==''):(!MODELS.includes(d.modelId)||(kind==='plug'?!APPEARANCES.includes(d.appearance):d.appearance!=='')))throw Error('Invalid part fitment or condition');
- return {id:'service:'+id,stockId:id,name:d.name,quantity:d.quantity,condition:d.condition,appearance:d.appearance,kind,category:'Consumables',type:STOCK_TYPES[kind],...(fluid?{fluidKind:kind==='coolant'?'Coolant':'Brake fluid',universal:true}:{modelId:d.modelId}),source:'serviceStock'};
+ if(fluid?(d.modelId!=='any'||d.condition!==100||d.appearance!==''):(!(d.modelId==='any'||MODELS.includes(d.modelId))||(kind==='plug'?!APPEARANCES.includes(d.appearance):d.appearance!=='')))throw Error('Invalid part fitment or condition');
+ return {id:'service:'+id,stockId:id,name:d.name,quantity:d.quantity,condition:d.condition,appearance:d.appearance,kind,category:'Consumables',type:STOCK_TYPES[kind],...(fluid?{fluidKind:kind==='coolant'?'Coolant':'Brake fluid',universal:true}:d.modelId==='any'?{universal:true}:{modelId:d.modelId}),source:'serviceStock'};
 }
 export function componentInspection(parts){
  return {coolantPercent:parts.coolant.condition,filter:{installed:parts.filter.installed,condition:parts.filter.condition},sparkPlug:{installed:parts.plug.installed,appearance:parts.plug.appearance}};

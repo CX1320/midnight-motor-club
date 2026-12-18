@@ -4,24 +4,25 @@ import {cleanServiceStock} from './service-v1.3.19.mjs';
 // Game economy: prices are original starter-shop values, not retail quotes.
 const MODELS=['01','02','03'];
 const PACK_ID='shop-pack';
+// The five delivered items share account-wide stock IDs, independent of car.
+function packGoods(){
+ const part=(id,name,kind,type,appearance='')=>({
+  id:'shop-'+id,name,type,collection:'serviceStock',
+  fields:{kind,name,condition:100,appearance,modelId:'any'}
+ });
+ return [
+  {id:'shop-oil',name:'Budget engine oil',type:'Fluid',collection:'oilStock',fields:{name:'Budget engine oil',volumeLitres:5,condition:100}},
+  part('coolant','Budget green coolant','coolant','Fluid'),
+  part('filter','Stock air filter','filter','Air filters'),
+  part('plug','Stock spark plug set','plug','Spark plugs','normal'),
+  part('headgasket','Stock head gasket','headgasket','Head gaskets')
+ ];
+}
 export function shopCatalog(model){
  if(!MODELS.includes(model))throw Error('Select your owned car');
- const part=(id,name,price,kind,type,modelId=model,appearance='')=>({
-  id: 'shop-'+id+(modelId==='any'?'':'-'+modelId),name,price,type,collection:'serviceStock',
-  fields:{kind,name,condition:100,appearance,modelId}
- });
- const items=[
-  {id:'shop-oil',name:'Budget engine oil',price:30,type:'Fluid',collection:'oilStock',fields:{name:'Budget engine oil',volumeLitres:5,condition:100}},
-  part('coolant','Budget green coolant',20,'coolant','Fluid','any'),
-  part('filter','Stock air filter',20,'filter','Air filters'),
-  part('plug','Stock spark plug set',28,'plug','Spark plugs',model,'normal'),
-  part('headgasket','Stock head gasket',45,'headgasket','Head gaskets'),
-  part('oilfilter','Stock oil filter',12,'oilfilter','Oil filters'),
-  part('fuelfilter','Stock fuel filter',15,'fuelfilter','Fuel filters'),
-  part('brakefluid','Budget brake fluid',15,'brakefluid','Fluid','any')
- ];
- const pack={id:PACK_ID,name:'Consumables Pack',price:120,type:'Service packs',contents:items.slice(0,5).map(x=>x.id),description:'Engine oil, coolant, stock air filter, spark plug set and stock head gasket.'};
- return [pack,...items];
+ return [{id:PACK_ID,name:'Consumables Pack',price:120,type:'Service packs',
+  contents:packGoods().map(x=>x.id),
+  description:'Universal fitment: 5 L engine oil, coolant, stock air filter, spark plug set and stock head gasket.'}];
 }
 export function createShopStore({sdk,db,auth,deadline=p=>p}){
  function verify(uid,model){if(!uid||auth.currentUser?.uid!==uid)throw Error('Player account changed');if(!MODELS.includes(model))throw Error('Invalid car model');}
@@ -37,7 +38,7 @@ export function createShopStore({sdk,db,auth,deadline=p=>p}){
   verify(uid,model);
   const catalog=shopCatalog(model),item=catalog.find(x=>x.id===id);
   if(!item)throw Error('Item not available for your car');
-  const goods=item.contents?item.contents.map(i=>catalog.find(x=>x.id===i)):[item];
+  const goods=packGoods();
   const profileRef=sdk.doc(db,'profiles',uid);
   const result=await deadline(sdk.runTransaction(db,async tx=>{
    verify(uid,model);
