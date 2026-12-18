@@ -1,0 +1,23 @@
+import assert from 'node:assert/strict';
+import {initialStreetCredRun,recordStreetCredEvent,streetCredLoss} from './street-cred.mjs';
+// Arbitrary test amounts ONLY. The owner has not set production deductions.
+const penalties={great:1,normal:2,miss:3,dq:5,crash:10};
+const empty=initialStreetCredRun();
+const record=(list,kind,reason,cueIndex,mode='driver')=>recordStreetCredEvent(list,{mode,kind,reason,cueIndex});
+let events=record(empty,'qte','perfect',0);
+assert.equal(streetCredLoss(events,penalties),0);
+assert.equal(record(events,'qte','miss',0),events);
+events=record(events,'qte','great',1);
+events=record(events,'qte','normal',2);
+events=record(events,'qte','miss',3);
+assert.equal(streetCredLoss(events,penalties),6);
+events=record(events,'dq','centerline');
+assert.equal(record(events,'dq','redlight'),events);
+events=record(events,'crash','wall');
+assert.equal(record(events,'crash','grass'),events);
+assert.equal(streetCredLoss(events,penalties),21);
+assert.equal(streetCredLoss([...events,...events],penalties),21);
+for(const kind of ['qte','dq','crash'])assert.equal(record(empty,kind,kind==='qte'?'miss':'test',1,'guest'),empty);
+assert.throws(()=>streetCredLoss(events,{}),/Missing positive SC penalty/);
+assert.throws(()=>streetCredLoss(events,{...penalties,miss:0}),/Missing positive SC penalty/);
+console.log('SC: perfect free; imperfect, DQ and crash penalties; no duplicate outcomes or guest progression; explicit economy settings required.');

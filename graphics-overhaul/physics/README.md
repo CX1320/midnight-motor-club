@@ -34,6 +34,10 @@ This directory is **not loaded by the live V1.3.28 game**. It deliberately start
 - `starter-specs.mjs`: factory data anchors independent of the art. The Hyundai starter is the 1999 Australian Sprint Twin Cam specification, the Toyota uses the early 4K-C 47kW anchor and an available 5-speed variant, and the Holden uses the ordinary L36 sedan. Confirm remaining variant details, model-year specific rev limits, total vehicle mass, tyre size and mechanical calibration. Null fields are intentionally incomplete, not defaults. Full torque maps require measured curves, or explicitly labelled estimates constrained to peak torque and peak power.
 - `service-inputs.mjs`: strict adapter to current account API. No data writes. It reloads each component state with existing server reads and verifies that the vehicle hasn't changed. Future race integration must link these values to the lubrication, intake, cooling, ignition and damage models; current tests exercise the adapter separately.
 
+- `chassis-planar.mjs` and combined tyre slip in `tyre.mjs`: reduced longitudinal/lateral/yaw rigid-body solver using actual per-corner contact load, wheel inertia, free driveline wheel speed, combined-slip force envelope, and passive dissipative contact impulses. Calibration maps in tests are synthetic; integrated engine, shaft, differential, brake, tyre heat/wear and suspension substeps and active axle tramp/tyre shake remain unfinished.
+- `race-boundaries.mjs` and `race-stability.mjs`: clean passes produce no QTE, regardless of speed. Predicted instability threatening a lane boundary triggers scroll cues, with increasing speed/correction demand reducing reaction time. Check swept physical boundary contact before QTE recovery. Body crossing centre line = irreversible DQ; wall contact by body or tyre reaching grass = crash. The body-based centre-line definition is a provisional implementation choice; impact response and repair persistence are not yet implemented.
+- `street-cred.mjs`: perfect QTE preserves SC, great/normal/miss (including wrong direction or timeout) deduct SC, DQ and crash deduct SC. No deduction if no cue is needed or the instability resolves and cancels a pending cue. One event per judged cue, one DQ and one crash per pass; provisional stacking when both happen. Guest runs exempt from account progression by design assumption. A perfect hit cannot refund previous deductions or undo DQ/crash. Exact positive point deductions, SC balance bounds, account storage and account transaction are not implemented or approved. Future red-light, eligibility and other DQ rules must use the same event ledger; only centre-line DQ is wired here. Do not silently replace existing REP/driver EXP or guess SC economy policy. 
+
 ## Technical source notes
 
 - Holden VX Executive V6: [RedBook](https://www.redbook.com.au/cars/details/2001-holden-commodore-executive-vx-auto/SPOT-ITM-231936/) published peak power, torque, tyre and engine capacity; [GMH VX service information](https://holden.wiki/docs/gmh_sip1/service%20information/vxcomm/sect0/0a/0a.html) 3.08 final drive for V6; [Australian Car Reviews](https://australiancar.reviews/review-holden-vx-commodore-2000-02/) model/gearbox pairings; GMH [Getrag 260 manual service data](https://holden.wiki/docs/pdf/gmh_sip1/service%20information/vy%20commodore/Section%207/VY7B1.pdf) and [4L60-E service data](https://holden.wiki/docs/pdf/gmh_sip1/service%20information/vy%20commodore/SECTION%207/VY7C5.pdf) ratios for these gearbox types.
@@ -50,6 +54,8 @@ This directory is **not loaded by the live V1.3.28 game**. It deliberately start
 
 - Differential/axle references: [open differential and clutch LSD model](https://au.mathworks.com/help/sdl/ug/limited-slip-differential-with-clutches.html), [Eaton clutch/helical/viscous differential types](https://www.eaton.com/ae/en-gb/products/differentials-traction-control/limited-slip-differentials.html), [Torsen reaction torque and TBR limits](https://torsen.com/ask-torsen-torque-bias-ratio-functional-questions/), [Toyota KE70 homologation suspension and final drive](https://historicdb.fia.com/sites/default/files/car_attachment/1601071201/homologation_form_number_5058_group_a.pdf#page=7), [Holden VX carryover IRS information](https://holden.wiki/docs/gmh_sip1/service%20information/vuutility/suspension/sect4avu/sect4avu.html), [Hyundai X3 original dual-link suspension](https://www.goauto.com.au/used-car-research/hyundai/x3-excel/1994-11-01/1098.html). Actual car-specific torque bias and hardware calibration must be supplied; no manufacturer's universal coefficients presumed.
 
+- Combined-slip model references: [UTS reduced tyre model](https://opus.lib.uts.edu.au/bitstream/10453/52384/2/02whole.pdf), [SAE on friction ellipse and tyre characteristics](https://saemobilus.sae.org/papers/tire-force-ellipse-friction-ellipse-tire-characteristics-2011-01-0094). The idealized envelope is not a full measured tyre force map.
+
 ## Verify
 
 ```sh
@@ -61,6 +67,8 @@ node graphics-overhaul/physics/tyre.test.mjs
 node graphics-overhaul/physics/suspension.test.mjs
 node graphics-overhaul/physics/differential.test.mjs
 node graphics-overhaul/physics/lane-qte.test.mjs
+node graphics-overhaul/physics/chassis-planar.test.mjs
+node graphics-overhaul/physics/street-cred.test.mjs
 node graphics-overhaul/physics/service-inputs.test.mjs
 node pwa/test.mjs
 ```

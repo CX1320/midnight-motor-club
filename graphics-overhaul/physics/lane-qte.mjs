@@ -24,8 +24,9 @@ export function laneClearances(track,vehicle,t=0){
  const left=finite(track.leftM,'left lane boundary'),right=finite(track.rightM,'right lane boundary');
  if(right<=left)throw new RangeError('Invalid lane bounds');
  const yaw=finite(vehicle.yawRad,'heading')+finite(vehicle.yawRateRadS,'yaw rate')*t;
- const position=finite(vehicle.lateralM,'lateral position')+finite(vehicle.lateralVelocityMps,'lateral velocity')*t+
+ const cgPosition=finite(vehicle.lateralM,'lateral position')+finite(vehicle.lateralVelocityMps,'lateral velocity')*t+
   .5*finite(vehicle.lateralAccelerationMps2,'lateral acceleration')*t*t;
+ const position=cgPosition+finite(vehicle.bodyCenterXFromCgM??0,'body centre x')*Math.sin(yaw)+finite(vehicle.bodyCenterYFromCgM??0,'body centre y')*Math.cos(yaw);
  const half=finite(vehicle.widthM,'body width',.001)/2*Math.abs(Math.cos(yaw))+
   finite(vehicle.lengthM,'body length',.001)/2*Math.abs(Math.sin(yaw));
  return {leftM:position-half-left,rightM:right-position-half,centerM:position};
@@ -58,8 +59,14 @@ export function laneCorrectionPrompt(track,vehicle,{active=false,warningSeconds,
  }
  if(!earliest)return null;
  const seconds=earliest.seconds;
- return {hazardSide:earliest.side,direction:earliest.side==='left'?'right':'left',
-  secondsToBoundary:seconds,urgent:seconds<=urgent,severity:clamp(1-seconds/horizon,0,1)};
+ // A quiet, centred pass never creates a cue, regardless of speed. When a
+ // hazard exists, observed yaw, lateral velocity/rate and time to the lane
+ // boundary determine how much correction is needed.
+ const speedMps=Math.abs(finite(vehicle.forwardSpeedMps??0,'forward speed'));
+ const severity=clamp(1-seconds/horizon,0,1);
+ const steeringDemand=clamp(Math.max(severity,Math.abs(vehicle.yawRad)/.35,Math.abs(vehicle.yawRateRadS)/1.5,Math.abs(vehicle.lateralVelocityMps)/5),0,1);
+ return {speedMps,steeringDemand,hazardSide:earliest.side,direction:earliest.side==='left'?'right':'left',
+  secondsToBoundary:seconds,urgent:seconds<=urgent,severity};
 }
 // QTE feedback can highlight correct input, but correctness does not
 // alter tyre coefficients or teleport the car. Continued steering may
@@ -85,7 +92,7 @@ export function reactionDirection(seed,index){
 // independently of the measured physics and tune during Nick's playtests.
 export const DEFAULT_REACTION_SETTLE=Object.freeze({perfect:1,great:.75,normal:.35,miss:0});
 export function createReactionCue(prompt,{seed,index,nowS,minTravelS,maxTravelS,targetLeadS,hitWindowS,perfectWindowS,
- greatWindowS=(perfectWindowS+hitWindowS)/2,greatRecoveryFraction=DEFAULT_REACTION_SETTLE.great,normalRecoveryFraction=DEFAULT_REACTION_SETTLE.normal}){
+ greatWindowS=(perfectWindowS+hitWindowS)/2,greatRecoveryFraction=DEFAULT_REACTION_SETTLE.great,normalRecoveryFraction=DEFAULT_REACTION_SETTLE.normal,speedAtMaxQteMps=90}){
  if(!prompt)return null;
  finite(nowS,'race clock',0);finite(minTravelS,'minimum cue travel',.01);
  finite(maxTravelS,'maximum cue travel',minTravelS);
@@ -98,8 +105,14 @@ export function createReactionCue(prompt,{seed,index,nowS,minTravelS,maxTravelS,
  const available=finite(prompt.secondsToBoundary,'predicted boundary time',0)-targetLeadS;
  // The cue travels faster when the available reaction time falls. We do
  // not extend the car's real time-to-wall to guarantee a possible hit.
- const travelS=clamp(available,minTravelS,maxTravelS);
- return {index,direction:reactionDirection(seed,index),spawnS:nowS,targetS:nowS+travelS,
+ // Provisional game-timing tune. Speed OR demand reduces travel time.
+ // Time to collision still caps the cue; physics never waits for the UI.
+ const speed=finite(prompt.speedMps??0,'cue speed',0),speedFactor=clamp(speed/finite(speedAtMaxQteMps,'QTE maximum-speed reference',.001),0,1);
+ const demand=finite(prompt.steeringDemand??0,'correction demand',0,1);
+ const difficulty=1-(1-speedFactor)*(1-demand);
+ const desiredTravelS=maxTravelS-(maxTravelS-minTravelS)*difficulty;
+ const travelS=clamp(Math.min(available,desiredTravelS),minTravelS,maxTravelS);
+ return {index,difficulty,travelS,direction:reactionDirection(seed,index),spawnS:nowS,targetS:nowS+travelS,
   expiresS:nowS+travelS+hitWindowS,hitWindowS,perfectWindowS,greatWindowS,greatRecoveryFraction,normalRecoveryFraction,status:'pending'};
 }
 // Rendering only: the cue moves toward a fixed target at progress=1.

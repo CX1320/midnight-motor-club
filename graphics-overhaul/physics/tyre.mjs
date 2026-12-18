@@ -97,7 +97,7 @@ export function tyreRoadForce(spec,state,input){
  const peak=map.reduce((best,p)=>p[1]>best[1]?p:best,map[0]);
  const forceN=Math.sign(slip.slipSpeedMps)*mu*load;
  const rollingResistanceN=load*finite(profile.rollingResistanceCoefficient,'rolling resistance coefficient',0);
- return {...health,...slip,phase,mu,forceN,peakForceN:peak[1]*gripFactor*load,peakSlipRatio:peak[0],
+ return {...health,...slip,phase,mu,gripFactor,forceN,peakForceN:peak[1]*gripFactor*load,peakSlipRatio:peak[0],
   pastPeak:load>0&&Math.abs(slip.slipRatio)>peak[0],wheelspin:load>0&&driving&&Math.abs(slip.slipRatio)>peak[0],
   rollingRadiusM:profile.rollingRadiusM,rollingResistanceN,gaugePressurePa:pressure};
 }
@@ -196,4 +196,26 @@ export function tyreVerticalProperties(spec,state,{gaugePressurePa,normalLoadN})
  const effectiveWidthM=table(p.patchWidthByPressure,pressure,'patch width',0)*table(p.patchWidthLoadFactor,load,'patch width load',0);
  const footprint=contactPatch({normalLoadN:load,meanContactStressPa,effectiveWidthM});
  return {phase,gaugePressurePa:pressure,verticalTyreRateNPerM,verticalTyreDampingNsPerM,unloadedRadiusM,footprint};
+}
+
+// Reduced combined-slip force envelope. Separate measured pure lateral
+// curve and cross-slip retention maps account for steering/braking/drive
+// interaction; the ellipse is a limiting envelope, not a complete Magic
+// Formula model. Forces oppose slip and share the same available contact.
+export function tyreCombinedForce(spec,state,input){
+ const road=tyreRoadForce(spec,state,input);
+ const profile=spec.surfaces[input.surfaceId][road.phase];
+ const lateralVelocityMps=finite(input.lateralVelocityMps,'wheel lateral velocity');
+ const angle=Math.atan2(lateralVelocityMps,Math.max(Math.abs(input.vehicleSpeedMps),spec.minimumReferenceSpeedMps));
+ const lateralMap=profile.lateralMu;
+ const lateralMu=table(lateralMap,Math.abs(angle),'lateral slip mu',0,Math.PI/2)*road.gripFactor;
+ if(lateralMap[0][0]!==0||lateralMap[0][1]!==0)throw new RangeError('Lateral slip curve must pass through zero');
+ const lateralPeakN=Math.max(...lateralMap.map(p=>p[1]))*road.gripFactor*input.normalLoadN;
+ const latRetention=percent(table(profile.lateralRetentionByAbsLongitudinalSlip,Math.abs(road.slipRatio),'lateral combined slip',0),'lateral retention');
+ const longRetention=percent(table(profile.longitudinalRetentionByAbsSlipAngle,Math.abs(angle),'longitudinal combined slip',0,Math.PI/2),'longitudinal retention');
+ let fx=road.forceN*longRetention,fy=-Math.sign(lateralVelocityMps)*lateralMu*input.normalLoadN*latRetention;
+ const usage=Math.hypot(road.peakForceN>0?fx/road.peakForceN:0,lateralPeakN>0?fy/lateralPeakN:0);
+ if(usage>1){fx/=usage;fy/=usage;}
+ return {...road,longitudinalForceN:fx,lateralForceN:fy,lateralPeakN,slipAngleRad:angle,
+  lateralRetention:latRetention,longitudinalRetention:longRetention,combinedUtilization:Math.min(1,usage)};
 }
