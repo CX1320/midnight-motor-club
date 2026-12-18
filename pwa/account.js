@@ -2,7 +2,7 @@ import { firebaseConfig } from './firebase-config.js';
 const $ = id => document.getElementById(id);
 const gate = $('account-gate'), game = $('game'), login = $('google-login'), logout = $('sign-out');
 const retry = $('retry-activity'), status = $('login-status'), accountStatus = $('account-status');
-const VERSION = '1.1.1', HEARTBEAT_MS = 5 * 60 * 1000;
+const VERSION = '1.1.2', HEARTBEAT_MS = 5 * 60 * 1000;
 let auth, db, user = null, sdk, lastSeen = 0, pending = false, loaded = false, attempt = 0;
 function showGate(message) {
   gate.hidden = false; game.hidden = true; window.MMCMenu.setScene('login'); status.textContent = message;

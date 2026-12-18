@@ -4,15 +4,15 @@ import vm from 'node:vm';
 const read=path=>readFileSync(new URL('../'+path,import.meta.url),'utf8');
 const html=read('index.html'), manifest=JSON.parse(read('manifest.webmanifest'));
 assert.match(html,/<main id="game" hidden/);
-assert.match(html,/<script type="application\/json" src="graphics-overhaul\/game-v1\.1\.1\.js"/);
-assert.match(html,/<title>Midnight Motor Club V1\.1\.1<\/title>/);
+assert.match(html,/<script type="application\/json" src="graphics-overhaul\/game-v1\.1\.2\.js"/);
+assert.match(html,/<title>Midnight Motor Club V1\.1\.2<\/title>/);
 assert.equal(manifest.start_url,'./'); assert.equal(manifest.scope,'./'); assert.equal(manifest.display,'standalone');
 for(const icon of manifest.icons){
   const bytes=readFileSync(new URL('../'+icon.src,import.meta.url));
   assert.equal(bytes.subarray(1,4).toString(),'PNG');
   assert.equal(bytes.readUInt32BE(16)+'x'+bytes.readUInt32BE(20),icon.sizes);
 }
-const game=read('graphics-overhaul/game-v1.1.1.js');
+const game=read('graphics-overhaul/game-v1.1.2.js');
 assert.match(game,/SAVE='mmc-v1-profile:'\+window\.MMC_ACCOUNT_UID/);
 const saveCode=game.slice(game.indexOf('function validSave'),game.indexOf('function status'));
 const legacy={id:'01',cash:500,rep:0}, storage=new Map([['mmc-v1-profile',JSON.stringify(legacy)]]);
@@ -59,3 +59,10 @@ web.MMCMenu.setScene('map');assert.equal(shell.dataset.scene,'map');assert.equal
 events.click();web.MMCMenu.setScene('race');assert.equal(shell.dataset.scene,'race');assert.equal(web.MMCMenu.isOpen(),false);
 events.click();docEvents.keydown({key:'Escape'});assert.equal(panel.hidden,true);
 console.log('Shared menu chrome, scene transitions, options and racing exclusion checks passed.');
+
+assert.match(html,/<button id="google-login" type="button" disabled>Sign in with Google<\/button>/);
+assert.match(css,/#mmc-shell\[data-scene="login"\] #hud\{visibility:hidden\}/);
+assert.match(css,/#account-gate\{[^}]+radial-gradient/);
+const loginMarkup=html.slice(html.indexOf('<section id="account-gate"'),html.indexOf('<main id="game"'));
+assert.ok(!loginMarkup.includes('<img')&&!loginMarkup.includes('<canvas')&&!loginMarkup.includes('<h1'));
+console.log('Clean login backdrop, sign-in control, privacy disclosure and menu bar checks passed.');
