@@ -169,7 +169,7 @@ function oneStep(spec,s,control){
  if(next.phase!=='impact'&&launch.shutdown.stopped){next.phase='stopped';next.stability={...next.stability,componentDamage:measuredLedger(spec,next)};}
  const animation=raceVehiclePose(ground.vertical,{...launch.planar,wheelRotationRad:Object.fromEntries(WHEELS.map(k=>[k,launch.wheel[k].rimRotationRad]))});
  next.lastTelemetry={rpm,gear:powertrain.gear,speedMps:Math.hypot(launch.planar.forwardSpeedMps,launch.planar.lateralVelocityMps),animation,
-  wheelspin:ground.planar.wheelspin,tyres:per(k=>({condition:tyreStates[k].condition,failed:tyreStates[k].failed,exposed:tyreStates[k].exposed,pressurePa:contacts[k].gaugePressurePa,loadN:launch.loadN[k],slipRatio:ground.planar.contacts[k].slipRatio})),
+  wheelspin:ground.planar.wheelspin,tyres:per(k=>({condition:tyreStates[k].condition,failed:tyreStates[k].failed,exposed:tyreStates[k].exposed,pressurePa:contacts[k].gaugePressurePa,loadN:launch.loadN[k],slipRatio:ground.planar.contacts[k].slipRatio,slipSpeedMps:ground.planar.contacts[k].slipSpeedMps,pastPeak:ground.planar.contacts[k].pastPeak,wheelspin:ground.planar.contacts[k].wheelspin})),
   tyreConditionPercent:safetyConditionPercent(tyreStates),carrierTorqueNm:p.driveCarrierTorqueNm,engineTorqueNm:powertrain.engine.netTorqueNm,
   qte:next.stability.cue,limiterActive:powertrain.engine.limiterActive,chute:launch.parachutes,finish:next.finish,phase:next.phase};
  return next;

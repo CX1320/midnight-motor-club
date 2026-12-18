@@ -87,11 +87,20 @@ export function createOfflineRace({player,opponentId=null,laneChoice='left',coin
  function view(){
   const result=dragMeetingResult(meeting,completion),lanes=Object.entries(meeting.lanes).map(([id,l])=>{
    const t=meetingLaneView(meeting,id),car=l.car,p=car.launch.planar,v=car.launch.vertical;
+   const cos=Math.cos(p.yawRad),sin=Math.sin(p.yawRad);
+   const wheelContacts=Object.fromEntries(Object.entries(l.spec.launch.chassis.corners).map(([k,c])=>{
+    const tyre=car.lastTelemetry?.tyres[k],sus=l.spec.launch.suspension.corners[k],def=l.spec.tyreDefinitions[k];
+    const liftM=car.launch.loadN[k]<=1?Math.max(0,v.wheels[k].hubM-sus.staticNormalN/sus.verticalTyreRateNPerM):0;
+    return [k,{distanceM:p.distanceM+c.xM*cos-c.yM*sin,lateralM:p.lateralM+c.xM*sin+c.yM*cos,liftM,
+     treadPattern:def.tyreSpec.treadPattern??'street',slipSpeedMps:tyre?.slipSpeedMps??0,
+     slipping:tyre?.pastPeak===true&&Math.abs(tyre.slipSpeedMps)>.35&&car.launch.loadN[k]>10,loadN:car.launch.loadN[k]}];
+   }));
    return {laneId:id,driverName:meeting.timing.lanes[id].driverName,plate:l.spec.plate,modelId:l.spec.build.vehicleId,paint:id===myLane?player.paint:npc?.paint,
     distanceM:p.distanceM,lateralM:p.lateralM,yawRad:p.yawRad,pitchRad:v.pitchRad,rollRad:v.rollRad,heaveM:v.heaveM,
     speedMps:p.forwardSpeedMps,rpm:omegaToRpm(car.powertrain.engine.omega),gear:car.powertrain.gear,targetGear:car.powertrain.targetGear,engineRunning:car.powertrain.engine.running,clutch:car.powertrain.coupler,
     phase:car.phase,stationaryS:l.stationaryS,tree:t.tree,geometry:t.geometry,stageM:t.stageM,preStageM:t.preStageM,stagingPopup:t.stagingPopup,
     finishOverlay:t.finishOverlay,slip:t.slip,winLight:t.winLight,qte:id===myLane?car.stability.cue:null,
+    wheelContacts,tractionLoss:Object.values(wheelContacts).some(w=>w.slipping),
     wheelAngularSpeed:Object.fromEntries(Object.entries(car.launch.wheel).map(([k,w])=>[k,w.rimOmega])),
     wheelRotation:Object.fromEntries(Object.entries(car.launch.wheel).map(([k,w])=>[k,w.rimRotationRad]))};
   });
