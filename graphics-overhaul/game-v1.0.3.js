@@ -1,0 +1,63 @@
+'use strict';
+const VERSION='1.0.3',SAVE='mmc-v1-profile',A='graphics-overhaul/assets/',C=A+'starter-cars/',L=A+'locations/',H=L+'town-map/icons/home/';
+const cars=[{id:'01',name:'Holden VX Commodore Executive',file:'car01_vx_commodore_executive.png',wheel:[53,345,130,127],axles:[[150,235],[517,235]],diameter:104,scale:1},{id:'02',name:'Toyota KE70 Corolla',file:'car02_ke70_corolla.png',wheel:[52,324,128,128],axles:[[150,235],[518,234]],diameter:106,scale:.84},{id:'03',name:'Hyundai Excel X3',file:'car03_x3_hyundai_excel.png',wheel:[49,337,134,133],axles:[[132,231],[513,231]],diameter:106,scale:.84,checker:true}];
+const $=id=>document.getElementById(id),game=$('game'),bg=$('bg'),car=$('car'),canvas=car.querySelector('canvas'),home=$('home'),homeImage=home.querySelector('img'),exit=$('exit');let state=null,scene='choose',busy=false,selected=null,buttonTimer=0;
+function loadImage(url){return new Promise((resolve,reject)=>{const im=new Image();im.onload=()=>resolve(im);im.onerror=()=>reject(Error('Missing artwork: '+url));im.src=url;});}
+function crop(im,x,y,w,h,checker){const c=document.createElement('canvas');c.width=w;c.height=h;const ctx=c.getContext('2d',{willReadFrequently:true});ctx.drawImage(im,x,y,w,h,0,0,w,h);if(checker){const d=ctx.getImageData(0,0,w,h),p=d.data,seen=new Uint8Array(w*h),q=new Int32Array(w*h);let tail=0,head=0;function push(i){if(seen[i])return;seen[i]=1;let j=i*4,r=p[j],g=p[j+1],b=p[j+2];if(Math.min(r,g,b)>=220&&Math.max(r,g,b)-Math.min(r,g,b)<=15)q[tail++]=i;}for(let i=0;i<w;i++){push(i);push((h-1)*w+i)}for(let i=0;i<h;i++){push(i*w);push(i*w+w-1)}while(head<tail){let i=q[head++],x=i%w,y=(i/w)|0;p[i*4+3]=0;if(x>0)push(i-1);if(x<w-1)push(i+1);if(y>0)push(i-w);if(y<h-1)push(i+w)}ctx.putImageData(d,0,0)}return c;}
+function draw(target,c,angle=0){const ctx=target.getContext('2d');ctx.clearRect(0,0,635,310);ctx.drawImage(c.body,0,0);for(const [x,y] of c.axles){ctx.save();ctx.translate(x,y);ctx.rotate(angle);let d=c.diameter;ctx.drawImage(c.tire,-d/2,-d/2,d,d);ctx.restore();}}
+function write(){try{localStorage.setItem(SAVE,JSON.stringify(state))}catch{}}
+function read(){try{const s=JSON.parse(localStorage.getItem(SAVE));if(s&&cars.some(c=>c.id===s.id)&&Number.isFinite(s.cash)&&Number.isFinite(s.rep))return s}catch{}return null;}
+function status(s=''){$('message').textContent=s;}
+function hud(){const isMap=scene==='map';$('hud').hidden=!isMap;$('version').hidden=!isMap;$('money').textContent='$'+state.cash.toLocaleString('en-AU');$('rep').textContent='REP '+state.rep;$('version').textContent='V'+VERSION;}
+function show(name){scene=name;game.dataset.scene=name;game.style.setProperty('--aspect',name==='map'?'1.333333':'1.5');$('choose').hidden=name!=='choose';bg.hidden=name==='choose';car.hidden=name!=='garage';home.hidden=name!=='map';exit.hidden=name!=='garage';if(name==='garage'){bg.src=L+'mum-and-dads-garage/garage.png';car.style.setProperty('--car-width',76*selected.scale+'%');car.style.left='54%';draw(canvas,selected);status('');}if(name==='map'){bg.src=L+'town-map/town-map.png';homeImage.src=H+'home-idle.png';home.dataset.down='false';status('');}if(state)hud();}
+function pick(c){if(busy)return;selected=c;state={id:c.id,cash:500,rep:0};write();show('garage');}
+function drive(from,to,done){busy=true;exit.disabled=true;home.disabled=true;car.style.left=from+'%';draw(canvas,selected);const start=performance.now();function frame(now){let t=Math.min(1,(now-start)/700);let x=from+(to-from)*t;car.style.left=x+'%';draw(canvas,selected,(x-from)*.22);if(t<1)requestAnimationFrame(frame);else{busy=false;exit.disabled=false;home.disabled=false;done();}}requestAnimationFrame(frame);}
+exit.addEventListener('click',()=>{if(scene!=='garage'||busy)return;drive(54,-40,()=>show('map'));});
+function press(on){if(scene!=='map'||busy)return;home.dataset.down=String(on);homeImage.src=H+(on?'home-pressed.png':'home-idle.png');}
+home.addEventListener('pointerdown',()=>press(true));home.addEventListener('pointercancel',()=>press(false));home.addEventListener('pointerleave',()=>{if(!buttonTimer)press(false)});home.addEventListener('pointerenter',e=>{if(e.pointerType==='mouse'&&!busy)homeImage.src=H+'home-hover.png';});home.addEventListener('pointerup',()=>{if(!buttonTimer)press(false)});home.addEventListener('click',()=>{if(scene!=='map'||busy||buttonTimer)return;press(true);buttonTimer=setTimeout(()=>{buttonTimer=0;press(false);show('garage');drive(-40,54,()=>status(''));},140);});
+async function init(){try{await Promise.all([loadImage(L+'mum-and-dads-garage/garage.png'),loadImage(L+'town-map/town-map.png'),...['idle','hover','pressed'].map(n=>loadImage(H+'home-'+n+'.png')),...cars.map(async c=>{let im=await loadImage(C+c.file);c.body=crop(im,0,0,635,280,c.checker);c.tire=crop(im,...c.wheel,c.checker);})]);for(let c of cars){let b=document.createElement('button');b.className='choice';b.dataset.car=c.id;b.setAttribute('aria-label','Choose '+c.name);let cv=document.createElement('canvas');cv.width=635;cv.height=310;draw(cv,c);let name=document.createElement('span');name.textContent=c.name;b.append(cv,name);b.onclick=()=>pick(c);$('choices').append(b);}state=read();if(state){selected=cars.find(c=>c.id===state.id);show('garage')}else{show('choose');status('')}}catch(e){status(e.message+' — refresh to retry.');console.error(e)}}
+
+/* Auto-update: poll the deployed entry point after 30 seconds of uninterrupted idle.
+   Every release must update the HTML title and versioned script together. */
+const UPDATE_IDLE_MS=30000, UPDATE_SCENE_KEY='mmc-update-return-scene';
+let lastActivity=performance.now(),lastUpdateCheck=lastActivity,checkingUpdate=false,updateReady=false;
+const heldPointers=new Set(),heldKeys=new Set();
+function noteActivity(){lastActivity=performance.now();}
+window.addEventListener('pointerdown',e=>{heldPointers.add(e.pointerId);noteActivity();},true);
+for(const type of ['pointerup','pointercancel'])window.addEventListener(type,e=>{heldPointers.delete(e.pointerId);noteActivity();},true);
+window.addEventListener('keydown',e=>{heldKeys.add(e.code||e.key);noteActivity();},true);
+window.addEventListener('keyup',e=>{heldKeys.delete(e.code||e.key);noteActivity();},true);
+for(const type of ['pointermove','wheel','input','click','touchmove'])window.addEventListener(type,noteActivity,{capture:true,passive:true});
+window.addEventListener('blur',()=>{heldPointers.clear();heldKeys.clear();noteActivity();});
+document.addEventListener('visibilitychange',()=>{heldPointers.clear();heldKeys.clear();noteActivity();});
+function isNewerVersion(candidate,current){const pattern=/^\d+\.\d+\.\d+$/;if(!pattern.test(candidate)||!pattern.test(current))return false;const a=candidate.split('.').map(Number),b=current.split('.').map(Number);for(let i=0;i<3;i++){if(a[i]!==b[i])return a[i]>b[i];}return false;}
+function safeToUpdate(){return !document.hidden&&!busy&&!buttonTimer&&!heldPointers.size&&!heldKeys.size&&['garage','map','choose'].includes(scene)&&performance.now()-lastActivity>=UPDATE_IDLE_MS;}
+async function checkForUpdate(){
+ if(checkingUpdate||updateReady||!safeToUpdate()||performance.now()-lastUpdateCheck<UPDATE_IDLE_MS)return;
+ checkingUpdate=true;lastUpdateCheck=performance.now();
+ const controller=new AbortController(),timeout=setTimeout(()=>controller.abort(),12000);
+ try{
+  const url=new URL('index.html',location.href);url.searchParams.set('_update',String(Date.now()));
+  const response=await fetch(url,{cache:'no-store',signal:controller.signal});
+  if(!response.ok)return;
+  const doc=new DOMParser().parseFromString(await response.text(),'text/html');
+  const version=doc.title.match(/^Midnight Motor Club V(\d+\.\d+\.\d+)$/)?.[1];
+  if(!version||!isNewerVersion(version,VERSION))return;
+  const script=Array.from(doc.querySelectorAll('script[src]')).find(s=>s.getAttribute('src')==='graphics-overhaul/game-v'+version+'.js');
+  if(!script)return;
+  const asset=new URL(script.getAttribute('src'),url);
+  const assetResponse=await fetch(asset,{cache:'no-store',signal:controller.signal});
+  if(!assetResponse.ok||!(await assetResponse.text()).includes("VERSION='"+version+"'"))return;
+  if(!safeToUpdate())return;
+  if(state){try{localStorage.setItem(SAVE,JSON.stringify(state));}catch{return;}}
+  try{sessionStorage.setItem(UPDATE_SCENE_KEY,scene);}catch{}
+  updateReady=true;
+  url.searchParams.delete('_update');url.searchParams.set('v',version);url.searchParams.set('_reload',String(Date.now()));
+  location.replace(url.href);
+ }catch(e){console.debug('Update check deferred:',e);}
+ finally{clearTimeout(timeout);checkingUpdate=false;}
+}
+function startAutoUpdate(){noteActivity();lastUpdateCheck=lastActivity;setInterval(checkForUpdate,1000);}
+function restoreUpdateScene(){try{const previous=sessionStorage.getItem(UPDATE_SCENE_KEY);sessionStorage.removeItem(UPDATE_SCENE_KEY);if(state&&previous==='map')show('map');}catch{}}
+
+init().then(()=>{restoreUpdateScene();startAutoUpdate();});
