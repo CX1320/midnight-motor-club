@@ -1,5 +1,6 @@
-// Development-only steering assistance UI contract. No automatic steering,
-// invisible wall, scripted spin or QTE grip bonus. The car dynamics solver
+// Development-only reaction assistance contract. No invisible wall,
+// scripted spin or QTE grip bonus. A perfect reaction is an explicit
+// owner-approved arcade exception: instant lateral/yaw stabilisation. The car dynamics solver
 // supplies actual lateral position/velocity, yaw, yaw rate and acceleration.
 // Coordinates: positive lateral/yaw/steering = track right viewed downtrack.
 const finite=(x,label,min=-Infinity,max=Infinity)=>{
@@ -114,17 +115,35 @@ export function reactionPresses(previous={},current={}){
 export function tapReactionCue(cue,{direction,nowS},latestPrompt){
  finite(nowS,'race clock',0);
  if(!REACTION_DIRECTIONS.includes(direction))throw new RangeError('Invalid cue direction');
- if(!cue||cue.status!=='pending'||nowS<cue.spawnS)return {cue,steering:0,accepted:false};
+ if(!cue||cue.status!=='pending'||nowS<cue.spawnS)return {cue,steering:0,instantRecovery:false,accepted:false};
  const deltaS=nowS-cue.targetS;
  let status='missed';
  if(direction===cue.direction&&Math.abs(deltaS)<=cue.hitWindowS+1e-10)
   status=Math.abs(deltaS)<=cue.perfectWindowS+1e-10?'perfect':'good';
  else if(direction!==cue.direction)status='wrong';
  else if(deltaS<0)status='early';
- // Recheck actual predicted trajectory at tap time. Successful reaction
- // allows a calibrated, finite steering pulse toward the current safe
- // direction. Steering is an input to real tyre forces, not a guarantee.
+ // Recheck current danger at tap time. Normal good hits deliver a
+ // limited physical steering command; the precisely timed perfect hit
+ // requests instantaneous recovery instead. A stale cue is not a rescue.
  const accepted=status==='perfect'||status==='good';
- const steering=accepted&&latestPrompt?(latestPrompt.direction==='left'?-1:latestPrompt.direction==='right'?1:0):0;
- return {cue:{...cue,status,deltaS},steering,accepted};
+ const stillRecoverable=latestPrompt!=null&&latestPrompt.secondsToBoundary>0;
+ const steering=status==='good'&&stillRecoverable?(latestPrompt.direction==='left'?-1:latestPrompt.direction==='right'?1:0):0;
+ return {cue:{...cue,status,deltaS},steering,instantRecovery:status==='perfect'&&stillRecoverable,accepted};
+}
+// Explicit arcade exception to the real-world physics: a perfect cue
+// instantly straightens the car and removes its sideways/angular motion,
+// but never changes down-track speed, lane position, damage, grip, tyre
+// condition, timing or an already-recorded crash/DQ. The race manager
+// must consume this once on the judged tick, after recording any existing
+// boundary event and recalculating the current footprint.
+export function applyPerfectReaction(track,vehicle,reaction,{active=false,collisionOccurred=false,disqualified=false}={}){
+ if(!active||collisionOccurred||disqualified||reaction?.cue?.status!=='perfect'||reaction.instantRecovery!==true)
+  return {vehicle:{...vehicle},recovered:false};
+ const clearance=laneClearances(track,vehicle);
+ if(clearance.leftM<=0||clearance.rightM<=0)return {vehicle:{...vehicle},recovered:false};
+ // Even the straightened footprint must still fit within the lane.
+ const recovered={...vehicle,yawRad:0,yawRateRadS:0,lateralVelocityMps:0,lateralAccelerationMps2:0};
+ const straightClearance=laneClearances(track,recovered);
+ if(straightClearance.leftM<=0||straightClearance.rightM<=0)return {vehicle:{...vehicle},recovered:false};
+ return {vehicle:recovered,recovered:true};
 }
