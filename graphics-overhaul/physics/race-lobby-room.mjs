@@ -6,10 +6,11 @@ import {cleanDriverName} from '../../pwa/scrutineering-v1.3.28.mjs';
 // Only one public official heads-up room in the first release. The
 // expected initial population is around 20 concurrent players, not a cap.
 export const PUBLIC_TRACK_ROOM_ID='quarter-heads-up';
+export const PUBLIC_LANE_CHOICE_WINDOW_MS=15000;
 export function initialPublicTrackLobby(track){
  if(track?.requiresScrutineering!==true)throw new RangeError('Public racetrack lobby requires the configured tech policy');
  const allowedFormats=['heads-up'];
- return {room:initialRaceLobbyRoom(PUBLIC_TRACK_ROOM_ID,{requiresScrutineering:true,allowedFormats}),queue:initialRaceQueue(track,{allowedFormats})};
+ return {room:initialRaceLobbyRoom(PUBLIC_TRACK_ROOM_ID,{requiresScrutineering:true,allowedFormats}),queue:initialRaceQueue(track,{allowedFormats,laneChoiceWindowMs:PUBLIC_LANE_CHOICE_WINDOW_MS})};
 }
 export const LOBBY_CHAT_MAX_LENGTH=240;
 export const LOBBY_CHAT_HISTORY=100;
@@ -85,12 +86,12 @@ export function postRaceLobbyChat(room,{accountId,text,nowMs}){
  const chatLastByAccount=[...(room.chatLastByAccount??[]).filter(x=>x.accountId!==accountId&&nowMs-x.nowMs<LOBBY_CHAT_INTERVAL_MS),{accountId,nowMs}];
  return {...room,chatLastByAccount,lastChatMs:nowMs,nextMessage:room.nextMessage+1,messages:[...room.messages,message].slice(-LOBBY_CHAT_HISTORY)};
 }
-export function raceLobbyRoomView(room,queue,accountId){
+export function raceLobbyRoomView(room,queue,accountId,options={}){
  if(!room.members.some(m=>m.accountId===accountId))throw new RangeError('Lobby membership required');
  if((room.requiresScrutineering!==false)!==(queue.track.requiresScrutineering!==false))throw new RangeError('Room venue policy mismatch');
  if([...queue.waiting,...(queue.active?.entries??[])].some(e=>e.mode!=='driver'||!['heads-up','bracket'].includes(e.format)))throw new RangeError('Solo runs have a separate staging flow');
  if([...queue.waiting,...(queue.active?.entries??[])].some(e=>!room.allowedFormats.includes(e.format)))throw new RangeError('Race format is not enabled in this lobby');
- const view=raceQueueView(queue,accountId);
+ const view=raceQueueView(queue,accountId,options);
  const roster=room.members.map(member=>{
   const position=queue.waiting.findIndex(e=>e.accountId===member.accountId);
   const active=queue.active?.entries.some(e=>e.accountId===member.accountId);

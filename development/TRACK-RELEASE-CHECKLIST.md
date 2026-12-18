@@ -19,9 +19,10 @@ Owner decision: finish every racetrack area before the next live major update. N
 
 ## Multiplayer lobby and race coordinator
 - [x] Development lobby/queue/roster/chat prototype; ready-pair FIFO, lane selection/coin rule, original race-call sound, spectator projection, private dial-in.
-- [ ] Authenticated room presence, transport, trusted matchmaking/coordinator, global match IDs, one race per strip, authoritative lane toss, queue cancellation and choice timeout.
+- [ ] Authenticated room presence, transport, trusted matchmaking/coordinator, global match IDs, one race per strip, authoritative lane toss, queue cancellation and choice timeout enforcement.
 - [ ] Live chat/presence, moderation (mute/report, rate limits), disconnect cleanup, reconnect/rejoin and browser-background edge cases.
 - [ ] Mount real lobby using shared MMC menu, actual spectator race view, player list, queue and chat. Race call interrupts spectating.
+- [x] Owner-approved 15-second lane choice deadline: both drivers go back to the lobby unqueued if either misses the call; only non-responders lose SC. Development countdown, cancellation, rejoin and non-responding-driver flag tested. Actual account penalty requires the authoritative coordinator.
 - [x] Owner-approved first release: one public heads-up lobby for all checked-in drivers, one active race per strip; expected early concurrency ~20 players, not a hard cap. Development room and queue reject other formats for this initial public room. Guest remains separate solo staging.
 - [ ] Decide payout/EXP and SC rules with owner before enabling official progression.
 - [x] Venue-specific tech policy is separate from match format. Future street/non-track venues can omit scrutineering; official track leaderboards retain the valid multiplayer track-only rule.

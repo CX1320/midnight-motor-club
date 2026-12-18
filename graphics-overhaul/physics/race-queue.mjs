@@ -3,11 +3,13 @@
 // authoritative Firebase queue. The future server must own these mutations.
 import {assignDragLanes} from './drag-meeting.mjs';
 const formats=['solo','heads-up','bracket'];
+const checkedNow=nowMs=>{if(!Number.isSafeInteger(nowMs)||nowMs<0)throw new RangeError('Trusted coordinator time required');return nowMs;};
 const validText=(v,n)=>{if(typeof v!=='string'||!v.trim())throw new RangeError('Missing '+n);return v;};
-export function initialRaceQueue(track,{allowedFormats=formats}={}){
+export function initialRaceQueue(track,{allowedFormats=formats,laneChoiceWindowMs=null}={}){
  if(track?.lanes?.length!==2)throw new RangeError('Queue requires a two-lane strip');
  if(!Array.isArray(allowedFormats)||!allowedFormats.length||allowedFormats.some(f=>!formats.includes(f))||new Set(allowedFormats).size!==allowedFormats.length)throw new RangeError('Invalid queue race formats');
- return {track,allowedFormats:[...allowedFormats],nextSequence:0,nextMatch:0,waiting:[],active:null};
+ if(laneChoiceWindowMs!==null&&(!Number.isSafeInteger(laneChoiceWindowMs)||laneChoiceWindowMs<=0))throw new RangeError('Invalid lane choice time limit');
+ return {track,allowedFormats:[...allowedFormats],laneChoiceWindowMs,nextSequence:0,nextMatch:0,waiting:[],active:null,lastCallCancellation:null};
 }
 export function joinRaceQueue(queue,{accountId,entryId,driverName,plate,mode,format}){
  for(const [k,v] of Object.entries({accountId,entryId,driverName,plate}))validText(v,k);
@@ -16,7 +18,9 @@ export function joinRaceQueue(queue,{accountId,entryId,driverName,plate,mode,for
  if(!/^[A-Z]{3}-[0-9]{3}$/.test(plate))throw new RangeError('Invalid queued plate');
  const all=[...queue.waiting,...(queue.active?.entries??[])];
  if(all.some(e=>e.accountId===accountId||e.entryId===entryId||e.plate===plate))throw new RangeError('Driver or car is already in queue');
- return {...queue,nextSequence:queue.nextSequence+1,waiting:[...queue.waiting,{accountId,entryId,driverName,plate,mode,format,sequence:queue.nextSequence}]};
+ const lastCallCancellation=queue.lastCallCancellation
+  ?{...queue.lastCallCancellation,drivers:queue.lastCallCancellation.drivers.filter(d=>d.accountId!==accountId)}:null;
+ return {...queue,lastCallCancellation,nextSequence:queue.nextSequence+1,waiting:[...queue.waiting,{accountId,entryId,driverName,plate,mode,format,sequence:queue.nextSequence}]};
 }
 export function leaveRaceQueue(queue,accountId){
  if(queue.active?.entries.some(e=>e.accountId===accountId)){
@@ -29,7 +33,7 @@ export function leaveRaceQueue(queue,accountId){
 }
 // Oldest READY entry goes next: a solo can run while an incompatible
 // paired entrant waits for a suitable opponent, without dropping anyone.
-export function callNextRace(queue){
+export function callNextRace(queue,{nowMs}={}){
  if(queue.active)return queue;
  let group=null;
  for(let i=0;i<queue.waiting.length;i++){
@@ -40,13 +44,28 @@ export function callNextRace(queue){
  }
  if(!group)return queue;
  const ids=new Set(group.map(e=>e.entryId));
+ const calledAtMs=queue.laneChoiceWindowMs!=null?checkedNow(nowMs):null;
+ const choiceDeadlineMs=calledAtMs===null?null:calledAtMs+queue.laneChoiceWindowMs;
+ if(choiceDeadlineMs!==null&&!Number.isSafeInteger(choiceDeadlineMs))throw new RangeError('Lane choice deadline overflow');
  return {...queue,nextMatch:queue.nextMatch+1,waiting:queue.waiting.filter(e=>!ids.has(e.entryId)),
-  active:{matchId:'race-'+queue.nextMatch,status:'lane-choice',entries:group,choices:{},assignments:null,coinUsed:false}};
+  active:{matchId:'race-'+queue.nextMatch,status:'lane-choice',entries:group,choices:{},assignments:null,coinUsed:false,calledAtMs,choiceDeadlineMs}};
 }
-export function chooseQueuedLane(queue,{matchId,accountId,choice}){
+export function chooseQueuedLane(queue,{matchId,accountId,choice,nowMs}){
  const a=queue.active;if(!a||a.matchId!==matchId||a.status!=='lane-choice'||!a.entries.some(e=>e.accountId===accountId)||!['left','right','coin'].includes(choice))throw new RangeError('No pending lane choice for this driver');
+ if(a.choiceDeadlineMs!=null&&(checkedNow(nowMs)<a.calledAtMs||nowMs>=a.choiceDeadlineMs))throw new RangeError('Lane choice deadline has expired');
  if(Object.hasOwn(a.choices,accountId))throw new RangeError('Lane choice already locked');
  return {...queue,active:{...a,choices:{...a.choices,[accountId]:choice}}};
+}
+// A call cancels at the deadline if either driver did not respond. Both
+// return to the lobby unqueued; only the absent driver is an SC candidate.
+// The trusted coordinator must commit the cancellation and any SC penalties
+// atomically/idempotently using globally unique match IDs.
+export function expireQueuedLaneChoice(queue,{nowMs}={}){
+ const a=queue.active;
+ if(!a||a.status!=='lane-choice'||a.choiceDeadlineMs==null)return {queue,cancellations:[]};
+ if(checkedNow(nowMs)<a.choiceDeadlineMs||a.entries.every(e=>Object.hasOwn(a.choices,e.accountId)))return {queue,cancellations:[]};
+ const cancellations=a.entries.map(e=>({accountId:e.accountId,missedCall:!Object.hasOwn(a.choices,e.accountId),matchId:a.matchId}));
+ return {queue:{...queue,active:null,lastCallCancellation:{matchId:a.matchId,drivers:cancellations.map(d=>({...d}))}},cancellations};
 }
 // Only call once, after BOTH preferences are recorded. The trusted
 // coordinator supplies a committed fair coin bit if a toss is required.
@@ -71,11 +90,16 @@ export function finishQueuedRace(queue,matchId,result){
  if(queue.active?.matchId!==matchId||queue.active.status!=='racing'||result?.finalSlipReady!==true)throw new RangeError('Race has not finished its physical shutdown');
  return {...queue,active:null};
 }
-export function raceQueueView(queue,accountId){
+export function raceQueueView(queue,accountId,{nowMs}={}){
  const index=queue.waiting.findIndex(e=>e.accountId===accountId),a=queue.active;
  const mine=a?.entries.find(e=>e.accountId===accountId);
+ const choosing=!!mine&&a.status==='lane-choice';
+ const laneChoiceSeconds=choosing&&a.choiceDeadlineMs!=null?Math.max(0,Math.ceil((a.choiceDeadlineMs-checkedNow(nowMs))/1000)):null;
+ const cancelled=queue.lastCallCancellation?.drivers.find(d=>d.accountId===accountId);
+ const callCancelled=cancelled?{missedCall:cancelled.missedCall}:null;
  return {waiting:queue.waiting.map((e,i)=>({position:i+1,entryId:e.entryId,driverName:e.driverName,format:e.format})),position:index>=0?index+1:null,ahead:index>=0?index:0,
   activeDrivers:a?.entries.map(e=>e.driverName)??[],activeStatus:a?.status??null,
-  chooseLane:!!mine&&a.status==='lane-choice'&&!Object.hasOwn(a.choices,accountId),waitingForOpponentChoice:!!mine&&a.status==='lane-choice'&&Object.hasOwn(a.choices,accountId),
+  chooseLane:choosing&&!Object.hasOwn(a.choices,accountId)&&laneChoiceSeconds!==0,waitingForOpponentChoice:choosing&&Object.hasOwn(a.choices,accountId),
+  laneChoiceSeconds,callCancelled,
   spectatingMatchId:!mine&&a?.status==='racing'?a.matchId:null,matchId:mine?a.matchId:null,assignedLane:mine?(a.assignments?.[accountId]??null):null,coinUsed:!!mine&&a.coinUsed===true};
 }

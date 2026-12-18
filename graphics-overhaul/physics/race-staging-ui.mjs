@@ -118,7 +118,8 @@ export function mountRaceLobby(parent,{onJoin,onLeave,onLaneChoice,onSendChat,ra
   }));}
   queueEmpty.hidden=view.waiting.length>0;
   active.textContent=view.activeDrivers.length?view.activeDrivers.join(' vs ')+' — '+(view.activeStatus==='racing'?'On track':view.activeStatus==='spawning'?'Called to stage':'Choosing lanes'):'Track available';
-  position.textContent=view.chooseLane?'Your race is called':view.waitingForOpponentChoice?'Waiting for opponent’s lane choice':view.assignedLane?'Assigned lane: '+view.assignedLane:view.position!==null?'Queue position: '+view.position:'Not in queue';
+  position.textContent=view.chooseLane?'Your race is called':view.waitingForOpponentChoice?'Waiting for opponent’s lane choice':view.assignedLane?'Assigned lane: '+view.assignedLane:view.position!==null?'Queue position: '+view.position:view.callCancelled?(view.callCancelled.missedCall?'Race call missed — rejoin queue (SC penalty)':'Opponent missed race call — rejoin queue'):'Not in queue';
+  choiceTitle.textContent='Your race is called — choose lane'+(Number.isSafeInteger(view.laneChoiceSeconds)?' ('+view.laneChoiceSeconds+'s)':'');
   join.hidden=view.position!==null||!!view.matchId;leave.hidden=view.position===null&&!view.chooseLane&&!view.waitingForOpponentChoice;
   choice.hidden=!view.chooseLane;currentMatch=view.matchId;
   if(!view.chooseLane||pendingChoiceMatch!==currentMatch)pendingChoiceMatch=null;
