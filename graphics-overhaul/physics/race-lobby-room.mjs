@@ -4,6 +4,7 @@
 import {initialRaceQueue,raceQueueView} from './race-queue.mjs';
 import {challengeView,challengeSetupLock,cancelChallengesOnLobbyExit} from './race-challenge.mjs';
 import {driverAvatarKey} from './driver-avatar.mjs';
+import {assertAllowedLobbyChat} from './chat-moderation.mjs';
 import {cleanDriverName} from '../../pwa/scrutineering-v1.3.28.mjs';
 // Only one public official heads-up room in the first release. The
 // expected initial population is around 20 concurrent players, not a cap.
@@ -15,6 +16,8 @@ export function initialPublicTrackLobby(track){
  return {room:initialRaceLobbyRoom(PUBLIC_TRACK_ROOM_ID,{requiresScrutineering:true,allowedFormats}),queue:initialRaceQueue(track,{allowedFormats,laneChoiceWindowMs:PUBLIC_LANE_CHOICE_WINDOW_MS,challengeOnly:true})};
 }
 export const LOBBY_CHAT_MAX_LENGTH=240;
+export const LOBBY_CHAT_MIN_SC=10;
+export const canUseLobbyChat=rating=>Number.isSafeInteger(rating)&&rating>=LOBBY_CHAT_MIN_SC;
 export const LOBBY_CHAT_HISTORY=100;
 export const LOBBY_CHAT_INTERVAL_MS=1000;
 const nonempty=(value,label)=>{
@@ -87,11 +90,12 @@ export function normalizeLobbyChat(text){
  if(normalized.length>LOBBY_CHAT_MAX_LENGTH)throw new RangeError('Message is too long');
  // Do not accept terminal/control characters; ordinary Unicode is welcome.
  if(/[\x00-\x08\x0b\x0c\x0e-\x1f\x7f]/.test(normalized))throw new RangeError('Invalid message characters');
- return normalized;
+ return assertAllowedLobbyChat(normalized);
 }
-export function postRaceLobbyChat(room,{accountId,text,nowMs}){
+export function postRaceLobbyChat(room,{accountId,text,nowMs,rating}){
  const member=room.members.find(m=>m.accountId===accountId);
  if(!member)throw new RangeError('Join the lobby to chat');
+ if(!canUseLobbyChat(rating))throw new RangeError('Earn 10 SC to chat.');
  if(!Number.isSafeInteger(nowMs)||nowMs<room.lastChatMs)throw new RangeError('Invalid coordinator timestamp');
  // Keep recent sender timestamps separately from bounded visible messages:
  // trimming history or reentering the room must not bypass the interval.
@@ -117,5 +121,5 @@ export function raceLobbyRoomView(room,queue,accountId,options={}){
  }).sort((a,b)=>a.driverName.localeCompare(b.driverName));
  // Do not expose the account IDs, email addresses, private lane choices,
  // car builds or server-side rate-limiting state to other users.
- return {...view,setupLocked:options.challengeBoard?!!challengeSetupLock(options.challengeBoard,queue,accountId):!!(view.challengeOnly&&(view.matchId||view.position!==null)),roomId:room.roomId,roster,chat:room.messages.map(m=>({...m})),canChat:true,allowedFormats:[...room.allowedFormats],challenges:options.challengeBoard?challengeView(options.challengeBoard,accountId,options):[]};
+ return {...view,setupLocked:options.challengeBoard?!!challengeSetupLock(options.challengeBoard,queue,accountId):!!(view.challengeOnly&&(view.matchId||view.position!==null)),roomId:room.roomId,roster,chat:room.messages.map(m=>({...m})),canChat:canUseLobbyChat(options.driverRatings?.[accountId]),chatUnavailableReason:canUseLobbyChat(options.driverRatings?.[accountId])?null:'Earn 10 SC to chat.',allowedFormats:[...room.allowedFormats],challenges:options.challengeBoard?challengeView(options.challengeBoard,accountId,options):[]};
 }

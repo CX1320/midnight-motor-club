@@ -1,5 +1,6 @@
 import {validRaceStake,MAX_RACE_WAGER_CASH} from './race-queue.mjs';
-import {LOBBY_CHAT_MAX_LENGTH} from './race-lobby-room.mjs';
+import {LOBBY_CHAT_MAX_LENGTH,normalizeLobbyChat} from './race-lobby-room.mjs';
+import {createChatMutes,localChatMuteStore} from './chat-mutes.mjs';
 import {driverAvatarKey,validateDriverAvatarUpload,DRIVER_AVATAR_ACCEPT} from './driver-avatar.mjs';
 // Original MMC low-profile development HUD. Does not drive the vehicle,
 // change race state, or create a new approved full-screen artwork style.
@@ -53,7 +54,7 @@ export function mountStagingPopup(parent){
 }
 // Multiplayer only. Use MMC's shared non-racing header in the caller.
 // Independent panels let the race remain visible while reading or chatting.
-export function mountRaceLobby(parent,{onJoin,onLeave,onLaneChoice,onSendChat,raceCallAudio,mountSpectator,onInspectDriver,onChallenge,onAnswerChallenge,onRematch,renderWinnerCar,avatarUrlForKey,onUploadAvatar}){
+export function mountRaceLobby(parent,{onJoin,onLeave,onLaneChoice,onSendChat,raceCallAudio,mountSpectator,onInspectDriver,onChallenge,onAnswerChallenge,onRematch,renderWinnerCar,avatarUrlForKey,onUploadAvatar,chatMuteStore,viewerAccountId,onChatAttempt}){
  const root=node('section','mmc-race-lobby');
  const main=node('div','mmc-lobby-main'),sidebar=node('aside','mmc-lobby-sidebar');
  const watchPanel=node('section','mmc-lobby-panel mmc-lobby-watch'),watchTitle=node('h2','mmc-lobby-title','Race view'),active=node('p','mmc-lobby-active');
@@ -203,9 +204,59 @@ export function mountRaceLobby(parent,{onJoin,onLeave,onLaneChoice,onSendChat,ra
  const chatPanel=node('section','mmc-lobby-panel mmc-lobby-chat'),chatTitle=node('h2','mmc-lobby-title','Lobby chat'),chat=node('div','mmc-chat-log');
  chat.setAttribute('role','log');chat.setAttribute('aria-live','polite');chat.setAttribute('aria-label','Lobby messages');chat.tabIndex=0;
  const chatEmpty=node('p','mmc-lobby-empty','No messages yet');
+ let store=chatMuteStore;
+ if(!store&&viewerAccountId){try{if(globalThis.localStorage)store=localChatMuteStore(globalThis.localStorage,viewerAccountId);}catch{/* Browser storage unavailable; session mutes remain. */}}
+ const chatMutes=createChatMutes(store);
+ const chatActions=node('div','mmc-chat-mute-actions'),selectedSender=node('strong',''),muteButton=node('button','mmc-lobby-button','Mute'),cancelMute=node('button','mmc-lobby-button','Close');
+ const mutedToggle=node('button','mmc-muted-toggle','Muted drivers'),mutedList=node('div','mmc-muted-list');
+ chatActions.hidden=true;mutedToggle.hidden=true;mutedList.hidden=true;muteButton.type=cancelMute.type=mutedToggle.type='button';
+ chatActions.append(selectedSender,muteButton,cancelMute);
+ let muteTarget=null,mutedExpanded=false,mutedListKey='';
+ const ownName=()=>lastView?.roster.find(d=>d.own)?.driverName;
+ function closeMute(){muteTarget=null;chatActions.hidden=true;}
+ cancelMute.onclick=closeMute;
+ muteButton.onclick=()=>{
+  if(!muteTarget||!lastView)return;
+  chatMutes.setMuted(muteTarget,true,lastView.chat,ownName());closeMute();renderChat();
+ };
+ mutedToggle.onclick=()=>{mutedExpanded=!mutedExpanded;renderMutedDrivers();};
+ function renderMutedDrivers(){
+  const names=chatMutes.mutedDrivers(),key=JSON.stringify(names);
+  mutedToggle.hidden=names.length===0;mutedToggle.textContent='Muted drivers ('+names.length+')';
+  mutedList.hidden=!mutedExpanded||!names.length;
+  mutedToggle.setAttribute('aria-expanded',String(!mutedList.hidden));
+  if(key!==mutedListKey){
+   mutedListKey=key;mutedList.replaceChildren(...names.map(name=>{
+    const row=node('div','mmc-muted-driver'),unmute=node('button','mmc-lobby-button','Unmute');
+    unmute.type='button';unmute.setAttribute('aria-label','Unmute '+name);
+    unmute.onclick=()=>{chatMutes.setMuted(name,false,lastView?.chat??[],ownName());renderChat();};
+    row.append(node('span','',name),unmute);return row;
+   }));
+  }
+ }
+ function renderChat(){
+  if(!lastView)return;
+  const visible=chatMutes.visible(lastView.chat),own=ownName()?.toLowerCase();
+  // No DOM re-render on physics frames or hidden messages arriving.
+  const ids=JSON.stringify(visible.map(m=>[m.id,m.nowMs,m.paidMember===true]));
+  if(ids!==priorChatIds){
+   const atBottom=lastMessageId===null||chat.scrollHeight-chat.scrollTop-chat.clientHeight<24;
+   chat.replaceChildren(...visible.map(m=>{
+    const mine=m.driverName.toLowerCase()===own;
+    const message=node(mine?'p':'button','mmc-chat-message'+(mine?'':' mmc-chat-select')),author=node('strong','mmc-chat-author'+(m.paidMember===true?' is-paid-member':''),m.driverName+': ');
+    if(!mine){message.type='button';message.onclick=()=>{muteTarget=m.driverName;selectedSender.textContent=m.driverName;chatActions.hidden=false;};}
+    message.append(author,document.createTextNode(m.text));return message;
+   }));
+   priorChatIds=ids;lastMessageId=visible.at(-1)?.id??null;
+   if(atBottom)chat.scrollTop=chat.scrollHeight;
+  }
+  chatEmpty.hidden=visible.length>0;chatEmpty.textContent=lastView.chat.length?'No visible messages':'No messages yet';
+  renderMutedDrivers();
+ }
+
  const form=node('form','mmc-chat-form'),input=node('input','mmc-chat-input'),send=node('button','mmc-lobby-button','Send'),error=node('div','mmc-chat-error');
  input.type='text';input.maxLength=LOBBY_CHAT_MAX_LENGTH;input.placeholder='Type a message…';input.setAttribute('aria-label','Chat message');input.autocomplete='off';
- send.type='submit';error.setAttribute('role','status');form.append(input,send);chatPanel.append(chatTitle,chat,chatEmpty,form,error);
+ send.type='submit';error.setAttribute('role','status');form.append(input,send);chatPanel.append(chatTitle,chat,chatEmpty,chatActions,mutedToggle,mutedList,form,error);
  let canChat=false,sending=false,disposed=false,lastMessageId=null,priorChatIds='';
  const chatState=()=>{input.disabled=!canChat;send.disabled=!canChat||sending||!input.value.trim();};
  input.addEventListener('input',chatState);
@@ -214,7 +265,16 @@ export function mountRaceLobby(parent,{onJoin,onLeave,onLaneChoice,onSendChat,ra
   if(!canChat||sending||!input.value.trim())return;
   const submitted=input.value; sending=true;error.textContent='';chatState();
   try{
-   await onSendChat(submitted.trim());
+   if(typeof onChatAttempt==='function'){
+    // Trusted adapter adjudicates the original text and commits any SC
+    // penalty exactly once. A rejected attempt is never sent for display.
+    const outcome=await onChatAttempt(submitted);
+    if(!outcome||typeof outcome.accepted!=='boolean')throw new Error('Unable to verify chat attempt');
+    if(!outcome.accepted){
+     if(!disposed)error.textContent=(outcome.message??'Message blocked')+(outcome.warning?' First warning.':Number.isSafeInteger(outcome.deductedSC)&&outcome.deductedSC>0?' −'+outcome.deductedSC.toLocaleString('en-AU')+' SC.':'');
+     return;
+    }
+   }else await onSendChat(normalizeLobbyChat(submitted));
    if(!disposed&&input.value===submitted)input.value='';
   }catch(e){if(!disposed)error.textContent=e instanceof Error?e.message:'Message could not be sent';}
   finally{sending=false;if(!disposed)chatState();}
@@ -280,19 +340,7 @@ export function mountRaceLobby(parent,{onJoin,onLeave,onLaneChoice,onSendChat,ra
     return item;
    }));
   }
-  // Do not rebuild the chat log on every spectator physics frame. Preserve
-  // a reader's scroll position; only auto-follow if already at the bottom.
-  const ids=JSON.stringify(view.chat.map(m=>[m.id,m.paidMember===true]));
-  if(ids!==priorChatIds){
-   const atBottom=lastMessageId===null||chat.scrollHeight-chat.scrollTop-chat.clientHeight<24;
-   chat.replaceChildren(...view.chat.map(m=>{
-    const message=node('p','mmc-chat-message'),author=node('strong','mmc-chat-author'+(m.paidMember===true?' is-paid-member':''),m.driverName+': ');
-    message.append(author,document.createTextNode(m.text));return message;
-   }));
-   priorChatIds=ids;lastMessageId=view.chat.at(-1)?.id??null;
-   if(atBottom)chat.scrollTop=chat.scrollHeight;
-  }
-  chatEmpty.hidden=view.chat.length>0;canChat=!!view.canChat&&typeof onSendChat==='function';chatState();
+  renderChat();canChat=!!view.canChat&&(typeof onSendChat==='function'||typeof onChatAttempt==='function');input.placeholder=view.chatUnavailableReason??'Type a message…';chatState();
  }
  chatState();
  return {update,destroy(){disposed=true;closeResults();spectatorRenderer?.destroy?.();root.remove();}};

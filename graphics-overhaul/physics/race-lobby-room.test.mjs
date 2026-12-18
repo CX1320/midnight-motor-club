@@ -38,7 +38,7 @@ assert.equal(raceLobbyRoomView(room,queue,'private-a').chooseLane,true);
 assert.equal(raceLobbyRoomView(room,queue,'private-c').roster.find(e=>e.driverName==='Alice').status,'Called');
 assert.equal(raceLobbyRoomView(room,queue,'private-c').roster.find(e=>e.driverName==='Charlie').status,'Watching');
 assert.throws(()=>raceLobbyRoomView(room,queue,'outsider'),/membership/);
-const send=(r,accountId,text,nowMs)=>postRaceLobbyChat(r,{accountId,text,nowMs});
+const send=(r,accountId,text,nowMs)=>postRaceLobbyChat(r,{accountId,text,nowMs,rating:10});
 room=send(room,'private-a','  <img src=x onerror=alert(1)>  ',1000);
 assert.equal(raceLobbyRoomView(room,queue,'private-b').chat[0].text,'<img src=x onerror=alert(1)>');
 assert.equal(raceLobbyRoomView(room,queue,'private-b').chat[0].driverName,'Alice');
