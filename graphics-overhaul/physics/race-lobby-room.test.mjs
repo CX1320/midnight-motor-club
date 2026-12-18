@@ -71,7 +71,7 @@ const streetQueue=joinRaceQueue(initialRaceQueue({...track,requiresScrutineering
 assert.equal(raceLobbyRoomView(streetRoom,streetQueue,'private-a').position,1);
 assert.throws(()=>raceLobbyRoomView(streetRoom,queue,'private-a'),/venue policy mismatch/);
 
-// First release: single public heads-up room, no artificial 20-player cap.
+// Current public heads-up room has an explicit 20-driver cap.
 const publicLobby=initialPublicTrackLobby({...track,requiresScrutineering:true});
 assert.equal(publicLobby.room.roomId,'quarter-heads-up');
 assert.deepEqual(publicLobby.room.allowedFormats,['heads-up']);
@@ -81,14 +81,15 @@ assert.equal(publicLobby.queue.challengeOnly,true);
 assert.throws(()=>initialPublicTrackLobby({...track,requiresScrutineering:false}),/tech policy/);
 assert.throws(()=>enterRaceLobby(publicLobby.room,{accountId:'reject',driverName:'Reject',checkIn:{...check('Reject'),rulesVersion:'1'}}),/Accept the current multiplayer rules/);
 assert.throws(()=>enterRaceLobby(publicLobby.room,{accountId:'reject',driverName:'Reject',checkIn:{...check('Reject'),rulesVersion:'1'},verifiedRulesAcceptance:{version:'2',acceptedAt:100}}),/Accept the current multiplayer rules/);
-for(let i=0;i<21;i++)publicLobby.room=enter(publicLobby.room,'pub-'+i,'Driver'+i,'AAA-'+String(i+100));
-assert.equal(raceLobbyRoomView(publicLobby.room,publicLobby.queue,'pub-0').roster.length,21);
+for(let i=0;i<20;i++)publicLobby.room=enter(publicLobby.room,'pub-'+i,'Driver'+i,'AAA-'+String(i+100));
+assert.equal(raceLobbyRoomView(publicLobby.room,publicLobby.queue,'pub-0').roster.length,20);
+assert.throws(()=>enter(publicLobby.room,'pub-20','Driver20','AAA-120'),/full/);
 
 const publicEntry=i=>({accountId:'pub-'+i,entryId:'pub-e'+i,driverName:'Driver'+i,plate:'AAA-'+String(i+100),mode:'driver',format:'heads-up'});
 // The generic queue still supports prior FIFO regression fixtures; the actual
 // public queue is challenge-only and tested using accepted pairs separately.
 publicLobby.queue=initialRaceQueue({...track,requiresScrutineering:true},{allowedFormats:['heads-up'],laneChoiceWindowMs:15000});
-for(let i=0;i<21;i++)publicLobby.queue=joinRaceQueue(publicLobby.queue,publicEntry(i));
+for(let i=0;i<20;i++)publicLobby.queue=joinRaceQueue(publicLobby.queue,publicEntry(i));
 assert.throws(()=>callNextRace(publicLobby.queue),/coordinator time/);
 let called=callNextRace(publicLobby.queue,{nowMs:1000});
 const calledId=called.active.matchId;
@@ -102,14 +103,14 @@ const cancelled=expireQueuedLaneChoice(called,{nowMs:16000});
 assert.deepEqual(cancelled.cancellations.map(d=>[d.accountId,d.missedCall]),[['pub-0',false],['pub-1',true]]);
 assert.deepEqual(quotedMissedCallStreetCred({drivers:cancelled.cancellations.map(d=>({...d,rating:d.accountId==='pub-0'?10:100}))}).map(d=>d.change),[0,-2]);
 assert.equal(cancelled.queue.active,null);
-assert.equal(cancelled.queue.waiting.length,19);
+assert.equal(cancelled.queue.waiting.length,18);
 assert.equal(raceLobbyRoomView(publicLobby.room,cancelled.queue,'pub-0').position,null);
 assert.equal(raceLobbyRoomView(publicLobby.room,cancelled.queue,'pub-0').callCancelled.missedCall,false);
 assert.equal(raceLobbyRoomView(publicLobby.room,cancelled.queue,'pub-1').callCancelled.missedCall,true);
 assert.equal(raceLobbyRoomView(publicLobby.room,cancelled.queue,'pub-2').callCancelled,null);
 assert.equal(expireQueuedLaneChoice(cancelled.queue,{nowMs:16001}).cancellations.length,0);
 let rejoined=joinRaceQueue(cancelled.queue,{...publicEntry(0),entryId:'requeue-a'});
-assert.equal(raceLobbyRoomView(publicLobby.room,rejoined,'pub-0').position,20);
+assert.equal(raceLobbyRoomView(publicLobby.room,rejoined,'pub-0').position,19);
 assert.equal(raceLobbyRoomView(publicLobby.room,rejoined,'pub-0').callCancelled,null);
 const nextCall=callNextRace(rejoined,{nowMs:16001});
 assert.deepEqual(nextCall.active.entries.map(e=>e.accountId),['pub-2','pub-3']);
@@ -119,7 +120,7 @@ let bothReady=chooseQueuedLane(called,{matchId:calledId,accountId:'pub-1',choice
 assert.equal(expireQueuedLaneChoice(bothReady,{nowMs:16000}).queue,bothReady);
 bothReady=resolveQueuedLanes(bothReady,{matchId:calledId});
 assert.equal(bothReady.active.status,'spawning');
-console.log('Public room: 21 entrants FIFO; 15-second call, both requeue, missed-driver-only SC candidate, no duplicate cancellation.');
+console.log('Public room: 20 entrants FIFO; 15-second call, both requeue, missed-driver-only SC candidate, no duplicate cancellation.');
 
 // Wagers are optional, exact equal stakes, still one public FIFO-ready room.
 let wagerQueue=initialRaceQueue({...track,requiresScrutineering:true},{allowedFormats:['heads-up'],laneChoiceWindowMs:15000});

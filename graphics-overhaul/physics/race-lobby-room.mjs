@@ -7,14 +7,15 @@ import {driverAvatarKey} from './driver-avatar.mjs';
 import {assertAllowedLobbyChat} from './chat-moderation.mjs';
 import {TRACK_RULES_VERSION,acceptedTrackRules,validTrackRulesVersion} from '../../pwa/track-rules-v1.3.29.mjs';
 import {cleanDriverName} from '../../pwa/scrutineering-v1.3.28.mjs';
-// Only one public official heads-up room in the first release. The
-// expected initial population is around 20 concurrent players, not a cap.
+// A public heads-up room holds twenty drivers. The server directory creates
+// overflow rooms and routes new joiners to the fullest available room.
 export const PUBLIC_TRACK_ROOM_ID='quarter-heads-up';
+export const PUBLIC_TRACK_ROOM_CAPACITY=20;
 export const PUBLIC_LANE_CHOICE_WINDOW_MS=15000;
-export function initialPublicTrackLobby(track){
+export function initialPublicTrackLobby(track,{roomId=PUBLIC_TRACK_ROOM_ID}={}){
  if(track?.requiresScrutineering!==true)throw new RangeError('Public racetrack lobby requires the configured tech policy');
  const allowedFormats=['heads-up'];
- return {room:initialRaceLobbyRoom(PUBLIC_TRACK_ROOM_ID,{requiresScrutineering:true,allowedFormats,requiredRulesVersion:TRACK_RULES_VERSION}),queue:initialRaceQueue(track,{allowedFormats,laneChoiceWindowMs:PUBLIC_LANE_CHOICE_WINDOW_MS,challengeOnly:true})};
+ return {room:initialRaceLobbyRoom(roomId,{requiresScrutineering:true,allowedFormats,requiredRulesVersion:TRACK_RULES_VERSION,capacity:PUBLIC_TRACK_ROOM_CAPACITY}),queue:initialRaceQueue(track,{allowedFormats,laneChoiceWindowMs:PUBLIC_LANE_CHOICE_WINDOW_MS,challengeOnly:true})};
 }
 export const LOBBY_CHAT_MAX_LENGTH=240;
 export const LOBBY_CHAT_MIN_SC=10;
@@ -52,11 +53,12 @@ export function raceEntryDestination({checkIn,format,requiresScrutineering=true}
  if(mode==='multiplayer'&&['heads-up','bracket'].includes(format))return 'multiplayer-lobby';
  throw new RangeError(mode==='singleplayer'?'Guest check-in permits solo passes only':'Driver check-in enables multiplayer; recheck as guest for solo practice');
 }
-export function initialRaceLobbyRoom(roomId,{requiresScrutineering=true,allowedFormats=['heads-up','bracket'],requiredRulesVersion=null}={}){
+export function initialRaceLobbyRoom(roomId,{requiresScrutineering=true,allowedFormats=['heads-up','bracket'],requiredRulesVersion=null,capacity=null}={}){
  if(typeof requiresScrutineering!=='boolean')throw new RangeError('Invalid venue tech policy');
+ if(capacity!==null&&(!Number.isSafeInteger(capacity)||capacity<=0))throw new RangeError('Invalid room capacity');
  if(!Array.isArray(allowedFormats)||!allowedFormats.length||allowedFormats.some(f=>!['heads-up','bracket'].includes(f))||new Set(allowedFormats).size!==allowedFormats.length)throw new RangeError('Invalid lobby race formats');
  if(requiredRulesVersion!==null&&!validTrackRulesVersion(requiredRulesVersion))throw new RangeError('Invalid required rules version');
- return {roomId:nonempty(roomId,'room'),requiresScrutineering,requiredRulesVersion,allowedFormats:[...allowedFormats],members:[],messages:[],nextMessage:0,lastChatMs:0};
+ return {roomId:nonempty(roomId,'room'),requiresScrutineering,requiredRulesVersion,capacity,allowedFormats:[...allowedFormats],members:[],messages:[],nextMessage:0,lastChatMs:0};
 }
 export function enterRaceLobby(room,{accountId,driverName,checkIn,avatarKey=null,verifiedRulesAcceptance=null}){
  accountId=nonempty(accountId,'account');
@@ -67,6 +69,7 @@ export function enterRaceLobby(room,{accountId,driverName,checkIn,avatarKey=null
  if(room.members.some(m=>m.accountId===accountId&&m.driverName===driverName))return room;
  if(room.members.some(m=>m.accountId===accountId))throw new RangeError('Driver name cannot change during a lobby visit');
  if(room.members.some(m=>m.driverName.toLowerCase()===driverName.toLowerCase()))throw new RangeError('Driver name already present');
+ if(room.capacity!=null&&room.members.length>=room.capacity)throw new RangeError('Race lobby full');
  return {...room,members:[...room.members,{accountId,driverName,avatarKey:driverAvatarKey(avatarKey)}]};
 }
 // Trusted coordinator updates only the authenticated member after a verified upload.
