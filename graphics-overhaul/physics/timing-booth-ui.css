@@ -1,0 +1,27 @@
+/* MMC timing content in the existing shared shell, not a new header design. */
+.mmc-timing-booth{box-sizing:border-box;width:100%;padding:10px;color:#edf2f7;background:#111923;font:14px system-ui,sans-serif;min-width:0}
+.mmc-timing-booth [hidden]{display:none!important}
+.mmc-timing-top{display:flex;justify-content:space-between;align-items:center;gap:8px;margin-bottom:10px}
+.mmc-timing-title{font-size:20px;margin:0}
+.mmc-timing-distance{font-weight:700;color:#c0d0df}
+.mmc-timing-tabs{display:flex;gap:6px;margin-bottom:10px}
+.mmc-timing-tab,.mmc-timing-model-button{border:1px solid #8f9eaf;border-radius:4px;background:linear-gradient(#35485b,#192632);color:#f4f6f8;font:inherit;padding:8px 12px;cursor:pointer}
+.mmc-timing-tab[aria-pressed=true],.mmc-timing-model-button[aria-pressed=true]{border-color:#e7be71;background:#433d32;color:#ffdf9b}
+.mmc-timing-tab:focus-visible,.mmc-timing-model-button:focus-visible{outline:2px solid #ffda84;outline-offset:2px}
+.mmc-timing-overview{display:grid;grid-template-columns:minmax(0,1.3fr) minmax(0,1fr);gap:10px}
+.mmc-timing-panel{border:1px solid #6e8092;border-radius:5px;background:#1c2a37;overflow:hidden;min-width:0}
+.mmc-timing-heading{margin:0;padding:8px 10px;background:linear-gradient(115deg,#354a5f,#223142);font-size:15px;line-height:1.25}
+.mmc-timing-table{border-collapse:collapse;width:100%;table-layout:fixed}
+.mmc-timing-table th,.mmc-timing-table td{border-bottom:1px solid #5c70804f;text-align:right;padding:7px 5px;font-variant-numeric:tabular-nums}
+.mmc-timing-table th{font-size:11px;color:#b6c7d7}
+.mmc-timing-table th:first-child{width:10%;text-align:center}.mmc-timing-table th:nth-child(2){width:46%;text-align:left}.mmc-timing-table th:nth-child(3){width:22%}
+.mmc-timing-table .mmc-timing-rank{text-align:center}.mmc-timing-table .mmc-timing-driver{text-align:left;overflow-wrap:anywhere}
+.mmc-timing-model{display:block;font-size:11px;color:#b0c1d0;margin-top:2px}
+.mmc-timing-et{font-weight:700}.mmc-record-first .mmc-timing-et,.mmc-record-first .mmc-timing-rank{color:#ffd98c}
+.mmc-timing-empty{color:#b3c3d1;margin:15px 10px}
+.mmc-timing-model-page{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.25fr);gap:10px;align-items:start}
+.mmc-timing-model-list{display:grid;gap:6px;max-height:60vh;overflow:auto}
+.mmc-timing-model-button{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:3px 8px;text-align:left;min-width:0}
+.mmc-timing-model-button strong{grid-column:1/-1;overflow-wrap:anywhere}
+.mmc-timing-model-holder{font-size:12px;color:#bcd0e0;overflow-wrap:anywhere}.mmc-timing-model-et{font-variant-numeric:tabular-nums;font-weight:700;white-space:nowrap}
+@media(max-width:620px) and (orientation:portrait){.mmc-timing-overview,.mmc-timing-model-page{grid-template-columns:minmax(0,1fr)}.mmc-timing-model-list{max-height:35vh}}

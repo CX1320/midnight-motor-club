@@ -70,6 +70,11 @@ This directory is **not loaded by the live V1.3.28 game**. It deliberately start
 - `race-call-audio.mjs`: original short retro digital bell/chirp notification synthesized from scratch (no other game's sound asset or melody). Play once when own race is called, respect saved menu audio and master volume, unlock on a real user gesture. Visual call works without audio.
 - `race-spectator.mjs`: public read-only projection of the active meeting's actual car pose, wheel rotations, body movement, tree, finish tint/times and winner state. Lobby can pass the frame to a spectator renderer while waiting, with no private tuning details or in-progress bracket dial-ins. Provisional spectator camera begins with left lane and switches only once tracked car stops. Own race call leaves spectating, shows lane selection, and plays original call cue. Network broadcast, renderer mounting, interpolation, bandwidth and live device playtesting remain open; no separate fake spectator race.
 
+## Timing booth (development)
+
+- `timing-booth.mjs`: rank the best verified multiplayer ET per driver, with top five world-wide from a rolling 24 hours and top three all-time; individual car-model world record holders and standings. All variants map to explicit canonical car-model IDs in the trusted catalog (gearbox conversions do not split the board). Legal losing passes count; singleplayer, guest, incomplete, red-lighted/DQ, crashes, safety equipment breaches and (provisionally) bracket breakouts do not. Independently recheck actual ET/MPH against fitted cage/chute eligibility. Use the actual finish timestamp, verified coordinator clock and measured ET at thousandth-second precision; ties go to earliest pass recorded. Filter by exact race distance, with quarter-mile default and separate future eighth-mile records. Public projection exposes driver name, car, ET, RT, trap MPH, track ID and timestamp, not account IDs or tunes. Journal is a small in-memory fixture; in production an authenticated coordinator must validate and persist the final results exactly once under globally unique race/lane IDs. It is not client authorization or a live database. No new Firestore rules or publishing.
+- `timing-booth-ui.mjs` / CSS: original MMC-style main leaderboard and car model records screen, including no-record states, per-model selection and responsive layout under the shared shell. Browser visual test and live backend/mounting pending; DOM interaction fixture only.
+
 ## Technical source notes
 
 - Holden VX Executive V6: [RedBook](https://www.redbook.com.au/cars/details/2001-holden-commodore-executive-vx-auto/SPOT-ITM-231936/) published peak power, torque, tyre and engine capacity; [GMH VX service information](https://holden.wiki/docs/gmh_sip1/service%20information/vxcomm/sect0/0a/0a.html) 3.08 final drive for V6; [Australian Car Reviews](https://australiancar.reviews/review-holden-vx-commodore-2000-02/) model/gearbox pairings; GMH [Getrag 260 manual service data](https://holden.wiki/docs/pdf/gmh_sip1/service%20information/vy%20commodore/Section%207/VY7B1.pdf) and [4L60-E service data](https://holden.wiki/docs/pdf/gmh_sip1/service%20information/vy%20commodore/SECTION%207/VY7C5.pdf) ratios for these gearbox types.
@@ -117,6 +122,8 @@ node graphics-overhaul/physics/drag-timing.test.mjs
 node graphics-overhaul/physics/race-call-audio.test.mjs
 node graphics-overhaul/physics/race-lobby-room.test.mjs
 node graphics-overhaul/physics/race-lobby-ui.test.mjs
+node graphics-overhaul/physics/timing-booth.test.mjs
+node graphics-overhaul/physics/timing-booth-ui.test.mjs
 node pwa/race-service-dev.test.mjs
 node pwa/upgrade-catalog-dev.test.mjs
 node pwa/test.mjs
