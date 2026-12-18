@@ -158,6 +158,115 @@ service cloud.firestore {
         && pairedOilFill();
       allow create, delete: if false;
     }
+    // Service items are registered to the permanent plate. The initial
+    // full/clean factory state exists implicitly until the first service.
+    function serviceKind(kind) { return kind in ['coolant','filter','plug']; }
+    function conditionValid(v) { return v is int && v >= 0 && v <= 100; }
+    function plugAppearance(v) {
+      return v in ['normal','carbon-fouled','oil-fouled','overheated','worn','ash-fouled'];
+    }
+    function servicePartValid(d,kind,model) {
+      return d.keys().hasAll(['kind','name','quantity','condition','appearance','modelId'])
+        && d.keys().hasOnly(['kind','name','quantity','condition','appearance','modelId'])
+        && d.kind == kind && d.name is string && d.name.size() > 0 && d.name.size() <= 100
+        && d.quantity is int && d.quantity >= 0 && conditionValid(d.condition)
+        && ((kind == 'coolant' && d.modelId == 'any' && d.condition == 100 && d.appearance == '')
+          || (kind == 'filter' && d.modelId == model && d.appearance == '')
+          || (kind == 'plug' && d.modelId == model && plugAppearance(d.appearance)));
+    }
+    function starterModel(uid) {
+      return get(/databases/$(database)/documents/starterVehicles/$(uid)).data.modelId;
+    }
+    match /vehicleService/{plate}/items/{kind} {
+      function validComponent() {
+        let d = request.resource.data;
+        return serviceKind(kind)
+          && d.keys().hasAll(['installed','condition','appearance','action','stockId','updatedAt'])
+          && d.keys().hasOnly(['installed','condition','appearance','action','stockId','updatedAt'])
+          && d.installed is bool && conditionValid(d.condition)
+          && d.stockId is string && d.updatedAt == request.time;
+      }
+      function drained() {
+        let d = request.resource.data;
+        return kind == 'coolant' && d.action == 'drain' && !d.installed
+          && d.condition == 0 && d.appearance == '' && d.stockId == '';
+      }
+      function fitted() {
+        let d = request.resource.data;
+        let uid = request.auth.uid;
+        let path = /databases/$(database)/documents/serviceStock/$(uid)/items/$(d.stockId);
+        let before = get(path).data;
+        let after = getAfter(path).data;
+        return validOilStockId(d.stockId) && d.installed
+          && ((kind == 'coolant' && d.action == 'fill') || (kind in ['filter','plug'] && d.action == 'fit'))
+          && servicePartValid(before,kind,starterModel(uid)) && before.quantity >= 1
+          && d.condition == before.condition && d.appearance == before.appearance
+          && after.quantity == before.quantity - 1;
+      }
+      function removed(oldCondition) {
+        let d = request.resource.data;
+        let uid = request.auth.uid;
+        let path = /databases/$(database)/documents/serviceStock/$(uid)/items/$(d.stockId);
+        let returned = getAfter(path).data;
+        return kind == 'filter' && d.action == 'remove' && !d.installed
+          && d.condition == 0 && d.appearance == '' && validOilStockId(d.stockId)
+          && !exists(path) && servicePartValid(returned,'filter',starterModel(uid))
+          && returned.quantity == 1 && returned.condition == oldCondition
+          && returned.name == 'Removed air filter';
+      }
+      function cleaned() {
+        let d = request.resource.data;
+        return kind == 'plug' && resource.data.installed
+          && resource.data.appearance in ['carbon-fouled','oil-fouled','ash-fouled']
+          && d.action == 'clean' && d.installed && d.condition == resource.data.condition
+          && d.appearance == 'normal' && d.stockId == '';
+      }
+      allow get: if ownsOilVehicle(plate) && serviceKind(kind);
+      allow create: if ownsOilVehicle(plate) && validComponent()
+        && (drained() || removed(100) || (kind in ['filter','plug'] && fitted()));
+      allow update: if ownsOilVehicle(plate) && validComponent()
+        && ((kind == 'coolant' && resource.data.condition > 0 && drained())
+          || (kind == 'coolant' && resource.data.condition == 0 && fitted())
+          || (kind == 'filter' && resource.data.installed && removed(resource.data.condition))
+          || (kind in ['filter','plug'] && fitted()) || cleaned());
+      allow list, delete: if false;
+    }
+    match /serviceStock/{uid}/items/{id} {
+      function starterPlate() {
+        return get(/databases/$(database)/documents/starterVehicles/$(uid)).data.plate;
+      }
+      function pairedReturn() {
+        let plate = starterPlate();
+        let path = /databases/$(database)/documents/vehicleService/$(plate)/items/filter;
+        let after = getAfter(path).data;
+        let oldCondition = exists(path) ? get(path).data.condition : 100;
+        let oldInstalled = !exists(path) || get(path).data.installed;
+        let d = request.resource.data;
+        return validPlate(plate) && oldInstalled && servicePartValid(d,'filter',starterModel(uid))
+          && d.name == 'Removed air filter' && d.quantity == 1 && d.condition == oldCondition
+          && after.action == 'remove' && !after.installed && after.stockId == id
+          && after.updatedAt == request.time;
+      }
+      function pairedFit() {
+        let plate = starterPlate();
+        let d = resource.data;
+        let path = /databases/$(database)/documents/vehicleService/$(plate)/items/$(d.kind);
+        let after = getAfter(path).data;
+        return validPlate(plate) && serviceKind(d.kind) && servicePartValid(d,d.kind,starterModel(uid))
+          && d.quantity >= 1 && after.installed && after.stockId == id
+          && after.condition == d.condition && after.appearance == d.appearance
+          && after.action == (d.kind == 'coolant' ? 'fill' : 'fit')
+          && after.updatedAt == request.time;
+      }
+      allow get, list: if verifiedGoogle() && request.auth.uid == uid;
+      allow create: if verifiedGoogle() && request.auth.uid == uid && validOilStockId(id) && pairedReturn();
+      allow update: if verifiedGoogle() && request.auth.uid == uid && validOilStockId(id)
+        && request.resource.data.quantity is int
+        && request.resource.data.quantity == resource.data.quantity - 1
+        && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['quantity'])
+        && pairedFit();
+      allow delete: if false;
+    }
     match /{document=**} { allow read, write: if false; }
   }
 }
