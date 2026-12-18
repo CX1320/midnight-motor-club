@@ -58,3 +58,64 @@ export function brakeThermalStep(spec,previous,{heatJ,ambientC,damageEnabled=tru
  const wear=damageEnabled===false?priorWear:clamp(priorWear+heatJ*finite(spec.wearPerJ,'brake wear calibration',0)*(1+fade),0,1);
  return {temperatureC,frictionMultiplier,wear};
 }
+
+// Optional fitted four-wheel brake system: temperature and wear from
+// actual rotor energy; fitted ABS modulates SERVICE pressure independently
+// of the handbrake. No universal ABS setting for stock and race cars.
+const wheelIds=['frontLeft','frontRight','rearLeft','rearRight'];
+export function defineBrakeSystem(raw){
+ const hardware={...raw.hardware};
+ brakeCapacities(hardware,{footBrake:1,handbrake:1});
+ const wheels={};
+ for(const k of wheelIds){
+  const s={...raw.wheels?.[k]};
+  brakeThermalStep(s,{temperatureC:20,wear:0},{heatJ:0,ambientC:20},0);
+  if(!Number.isFinite(s.wearEndCapacityFactor)||s.wearEndCapacityFactor<0||s.wearEndCapacityFactor>1)throw new RangeError('Invalid worn brake capacity');
+  wheels[k]=Object.freeze(s);
+ }
+ let abs=null;
+ if(raw.abs){
+  const a=raw.abs;
+  abs=Object.freeze({releaseSlip:finite(a.releaseSlip,'ABS release slip',0,1),restoreSlip:finite(a.restoreSlip,'ABS restore slip',0,1),
+   releaseRatePerS:finite(a.releaseRatePerS,'ABS release rate',.001),restoreRatePerS:finite(a.restoreRatePerS,'ABS restore rate',.001),
+   minimumSpeedMps:finite(a.minimumSpeedMps,'ABS minimum speed',.001)});
+  if(abs.restoreSlip>=abs.releaseSlip)throw new RangeError('ABS hysteresis invalid');
+ }
+ return Object.freeze({hardware:Object.freeze(hardware),wheels:Object.freeze(wheels),abs});
+}
+export function initialBrakeSystem(spec,states){
+ return Object.fromEntries(wheelIds.map(k=>{
+  const s=states?.[k],temperatureC=finite(s?.temperatureC,'initial brake temperature',-100,1500),wear=finite(s?.wear,'initial brake wear',0,1);
+  const computed=brakeThermalStep(spec.wheels[k],{temperatureC,wear},{heatJ:0,ambientC:temperatureC},0);
+  return [k,{...computed,servicePressure:1}];
+ }));
+}
+export function brakeSystemCommands(spec,state,controls,contactInfo,dt){
+ finite(dt,'brake controller step',1e-8,.05);
+ const foot=finite(controls.footBrake,'foot brake',0,1),hand=finite(controls.handbrake,'handbrake',0,1);
+ const service=brakeCapacities(spec.hardware,{footBrake:foot,handbrake:0}),parking=brakeCapacities(spec.hardware,{footBrake:0,handbrake:hand});
+ const capacities={},pressures={};
+ for(const k of wheelIds){
+  const r=contactInfo[k],v=finite(r.vehicleSpeedMps,'local forward speed'),slip=finite(r.slipRatio,'tyre slip');
+  const old=state[k],s=spec.wheels[k];
+  let pressure=finite(old.servicePressure,'ABS pressure',0,1);
+  if(spec.abs&&foot>0&&Math.abs(v)>=spec.abs.minimumSpeedMps){
+   const lockingSlip=Math.max(0,-slip*Math.sign(v));
+   if(lockingSlip>spec.abs.releaseSlip)pressure=Math.max(0,pressure-spec.abs.releaseRatePerS*dt);
+   else if(lockingSlip<spec.abs.restoreSlip)pressure=Math.min(1,pressure+spec.abs.restoreRatePerS*dt);
+  }else pressure=1;
+  pressures[k]=pressure;
+  const serviceNm=service[k]*pressure,parkingNm=parking[k];
+  const force=spec.hardware.independentParkingHardware?serviceNm+parkingNm:Math.max(serviceNm,parkingNm);
+  // Linear interpolation between calibrated new/end-of-wear capacities;
+  // thermal fade affects the shared physical assembly. The independent
+  // parking option presently shares its thermal-equivalent state.
+  const wearFactor=1-(1-s.wearEndCapacityFactor)*old.wear;
+  capacities[k]=force*wearFactor*old.frictionMultiplier;
+ }
+ return {capacities,pressures};
+}
+export function advanceBrakeSystem(spec,previous,{heatJ,pressures,ambientC,damageEnabled},dt){
+ return Object.fromEntries(wheelIds.map(k=>[k,{
+  ...brakeThermalStep(spec.wheels[k],previous[k],{heatJ:heatJ[k],ambientC,damageEnabled},dt),servicePressure:pressures[k]}]));
+}

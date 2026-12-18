@@ -1,9 +1,12 @@
 import assert from 'node:assert/strict';
 import {WHEELS,tyreTorsionalFactors} from './tyre.mjs';
-import {GRAVITY_MPS2 as g} from './vehicle-config.mjs';
+import {GRAVITY_MPS2 as g,defineTrack} from './vehicle-config.mjs';
 import {definePlanarChassis} from './chassis-planar.mjs';
 import {defineSuspension} from './suspension.mjs';
 import {defineAeroPackage} from './aerodynamics.mjs';
+import {defineParachuteSystem} from './parachute.mjs';
+import {defineBrakeSystem} from './brakes-and-controls.mjs';
+import {defineShutdownCourse} from './shutdown.mjs';
 import {defineCoupledLaunch,initialCoupledLaunch,stepCoupledLaunch} from './coupled-launch.mjs';
 // Synthetic calibration used only to verify the solver contract; no
 // production tyre or car claims. Driver torque is introduced at the diff.
@@ -15,11 +18,11 @@ const vertical={unsprungMassKg:35,staticNormalN:285*g,springRateNPerM:30000,spri
  compressionDamperNsPerM:900,reboundDamperNsPerM:1100,damperMotionRatio:1,bumpTravelM:.12,droopTravelM:.12,bumpStopRateNPerM:150000,droopStopRateNPerM:150000,
  verticalTyreRateNPerM:180000,verticalTyreDampingNsPerM:120};
 const diff={type:'open',nominalShareA:.5,carrierInertiaKgM2:.25,designTransferNm:1e4,designOutputNm:1e4};
-const config=(drive='rear',rigid=true,slope=.25,stiff=5000,damping=5,maxStepS=.0005,aero=null)=>{
+const config=(drive='rear',rigid=true,slope=.25,stiff=5000,damping=5,maxStepS=.0005,aero=null,extras={})=>{
  const axle=a=>({layout:rigid&&a==='rear'?(a===drive?'live-axle':'rigid-undriven'):'independent',driven:a===drive,...(rigid&&a==='rear'?{axleRollInertiaKgM2:20}:{})});
  const suspension=defineSuspension({sprungMassKg:1000,pitchInertiaKgM2:1400,rollInertiaKgM2:600,antiRollFrontNPerM:8000,antiRollRearNPerM:6000,
  corners:per(k=>({...vertical,...geom[k]})),axleLayouts:{front:axle('front'),rear:axle('rear')}});
- return defineCoupledLaunch({chassis,suspension,cgHeightM:.5,maxStepS,aero,wheels:per(k=>({rimInertiaKgM2:.9,beltInertiaKgM2:.5,carcassStiffnessNmPerRad:stiff,carcassDampingNmPerRadS:damping,
+ return defineCoupledLaunch({chassis,suspension,cgHeightM:.5,maxStepS,aero,...extras,wheels:per(k=>({rimInertiaKgM2:.9,beltInertiaKgM2:.5,carcassStiffnessNmPerRad:stiff,carcassDampingNmPerRadS:damping,
  hubPathSlope:k.startsWith(drive)?slope:0,shaft:{stiffnessNmPerRad:5000,dampingNmPerRadS:4,lashRad:0,designTorqueNm:1e4},outputInertiaKgM2:.4})),axles:{[drive]:{differential:diff}}});
 };
 const same=[[0,1],[1e6,1]],profile={rollingRadiusM:.3,rollingResistanceCoefficient:.01,driveMu:[[0,0],[.13,1],[.25,.85],[1,.55],[10,.50]],
@@ -29,7 +32,7 @@ const vprofile={referenceVerticalRateNPerM:180000,verticalDampingNsPerM:120,unlo
  stiffnessPressureFactor:[[100000,.65],[200000,1]],stiffnessLoadFactor:same,stiffnessTemperatureFactor:same,
  contactStressByPressure:[[100000,130000],[200000,220000]],contactStressLoadFactor:same,patchWidthByPressure:[[100000,.19],[200000,.17]],patchWidthLoadFactor:same};
 const torsion={stiffnessPressureFactor:[[100000,.6],[200000,1]],stiffnessLoadFactor:same,stiffnessTemperatureFactor:same,dampingPressureFactor:same,dampingLoadFactor:same,dampingTemperatureFactor:same};
-const tyreSpec={torsionalProfiles:{intact:torsion,exposed:torsion,failed:torsion},reinforcement:'steel',minimumReferenceSpeedMps:.2,surfaces:{dry:{intact:profile,exposed:profile,failed:profile}},
+const tyreSpec={torsionalProfiles:{intact:torsion,exposed:torsion,failed:torsion},reinforcement:'steel',minimumReferenceSpeedMps:.2,surfaces:{dry:{intact:profile,exposed:profile,failed:profile},sand:{intact:profile,exposed:profile,failed:profile}},
  verticalProfiles:{intact:vprofile,exposed:vprofile,failed:{...vprofile,unloadedRadiusM:.24}}};
 const input=(drive='rear',torque=0,pressure=200000)=>({externalForceXN:0,externalForceYN:0,externalYawMomentNm:0,verticalForceN:0,pitchMomentNm:0,rollMomentNm:0,
  road:per(()=>({heightM:0,velocityMps:0})),brakeCapacityNm:per(()=>0),
@@ -112,4 +115,33 @@ assert.ok(initialWind.aero.forceYN>0&&initialWind.state.planar.lateralVelocityMp
 assert.ok(initialWind.aero.yawMomentNm<0);
 assert.ok(Math.abs(windy.s.planar.lateralVelocityMps-withAero.s.planar.lateralVelocityMps)>.01);
 assert.ok(Math.abs(windy.s.planar.yawRad)>Math.abs(withAero.s.planar.yawRad));
+// Complete reduced post-finish coast with fitted chute, brake controller
+// and terminal sand segment. The simulation retains the actual speed.
+const chutePart={id:'fixture',mountM:{xM:-1.5,yM:0,zM:.5},dragAreaM2:2.5,releaseDelayS:.02,lineStretchDistanceM:3,inflationDistanceM:8,
+ inflationForceByProgress:[[0,0],[1,1]],strengthByCondition:[[0,0],[1,1]],minimumInflationAirSpeedMps:5,minimumSustainAirSpeedMps:2,
+ tetherElevationRad:0,canopyUltimateLoadN:50000,mountUltimateLoadN:50000,calibrationSource:'synthetic fixture'};
+const parachutes=defineParachuteSystem({chutes:[chutePart],autoRelease:{partId:'test-auto',minimumGroundSpeedMps:10,delayAfterFinishS:0}},{xM:0,yM:0,zM:.5});
+const brakeSystem=defineBrakeSystem({hardware:{frontServiceNmPerWheel:1000,rearServiceNmPerWheel:800,rearParkingNmPerWheel:500},
+ wheels:per(()=>({thermalCapacityJPerC:1000,coolingWPerC:15,fadeStartC:200,fadeEndC:400,minimumFadeFactor:.3,wearPerJ:1e-7,wearEndCapacityFactor:0}))});
+const track=defineTrack({id:'tiny-fixture',revision:'v1',timedLengthM:402.336,shutdownLengthM:402.336,endM:864.672,
+ lanes:[{id:'left',leftM:-4,rightM:0}],segments:[{fromM:0,toM:402.336,zone:'race',surfaceId:'dry',gradeRad:0},{fromM:402.336,toM:804.672,zone:'shutdown',surfaceId:'dry',gradeRad:0},
+ {fromM:804.672,toM:864.672,zone:'trap',surfaceId:'sand',gradeRad:0}]});
+const shutdownCourse=defineShutdownCourse({track,finishSensorXFromCgM:1.2,sandBeds:{sand:{depthM:1,bulkDensityKgM3:1600,quasiStaticResistanceCoefficient:.25,inertialDragCoefficient:.5,
+ sinkageByContactStressPa:[[0,0],[250000,.1]],calibrationSource:'synthetic fixture'}},stopSpeedMps:.15,stopYawRateRadS:.1,stopDwellS:.15});
+const shutSpec=config('rear',true,.25,5000,5,.0005,aero,{parachutes,brakeSystem,shutdownCourse});
+const init={...highSpeed,distanceM:402.336,lateralM:-2,chuteConditions:{fixture:1},brakeStates:per(()=>({temperatureC:20,wear:0}))};
+const post={...input('rear',0),weather,laneId:'left',mode:'driver',chuteControls:{active:true,autoArmed:true},brakeControls:{footBrake:1,handbrake:0}};
+const after=run(shutSpec,post,.6,init);
+assert.equal(after.s.parachutes.releaseSource,'automatic');
+assert.equal(after.s.parachutes.canopies.fixture.phase,'open');
+assert.ok(after.s.planar.forwardSpeedMps<60&&after.s.brakes.frontLeft.temperatureC>20&&after.s.brakes.frontLeft.wear>0);
+assert.equal(after.s.shutdown.finished,true);assert.equal(after.s.shutdown.stopped,false);
+const guestStop=run(shutSpec,{...post,mode:'guest'},.3,init);
+assert.equal(guestStop.s.brakes.frontLeft.wear,0);assert.ok(guestStop.s.brakes.frontLeft.temperatureC>20);
+const sandStart={...init,distanceM:803.9};
+const throughSand=run(shutSpec,{...post,chuteControls:{active:true,autoArmed:false},brakeControls:{footBrake:0,handbrake:0}},.2,sandStart);
+assert.equal(throughSand.s.shutdown.trapEntered,true);
+assert.ok(throughSand.s.shutdown.trapWorkJ>0&&throughSand.s.planar.forwardSpeedMps<60);
+assert.ok(throughSand.s.shutdown.peakTrapForceN>0);
+assert.equal(throughSand.s.shutdown.stopped,false);
 console.log('Coupled launch: equilibrium, real shaft & carcass twist, load feedback, pressure, airborne traction loss, RWD/FWD layouts, animated physical wheel rotation.');

@@ -3,6 +3,7 @@
 // wheel normal loads and the driveline/brakes' free wheel speeds. QTE is
 // a separate, explicit arcade stability intervention, not altered grip.
 import {WHEELS,tyreCombinedForce} from './tyre.mjs';
+import {sandBedResistance} from './shutdown.mjs';
 const finite=(x,label,min=-Infinity,max=Infinity)=>{if(!Number.isFinite(x)||x<min||x>max)throw new RangeError('Invalid '+label);return x;};
 const cross=(ax,ay,bx,by)=>ax*by-ay*bx;
 const rotate=(x,y,a)=>[x*Math.cos(a)-y*Math.sin(a),x*Math.sin(a)+y*Math.cos(a)];
@@ -43,6 +44,19 @@ function roadAt(chassis,s,key,contact){
 // one wheel's spin. Clamp desired force impulse along its own direction
 // to avoid numerically creating energy or overshooting the contact's
 // dissipative optimum. Other contacts observe the updated velocities.
+function applySandResistance(chassis,s,key,contact,dt){
+ if(!contact.sandBed)return {worldX:0,worldY:0,angular:0,alongWheel:0,sandEnergyJ:0,sandForceN:0,sinkageM:0};
+ const k=wheelContactKinematics(chassis,s,key,contact.headingOffsetRad);
+ const vx=k.vehicleSpeedMps*k.ex+k.lateralVelocityMps*k.nx,vy=k.vehicleSpeedMps*k.ey+k.lateralVelocityMps*k.ny;
+ const speed=Math.hypot(vx,vy);
+ const f=sandBedResistance(contact.sandBed,{normalLoadN:contact.normalLoadN,contactAreaM2:contact.sandFootprint.areaM2,
+   patchWidthM:contact.sandFootprint.effectiveWidthM,speedMps:speed});
+ if(speed===0)return {worldX:0,worldY:0,angular:0,alongWheel:0,sandEnergyJ:0,sandForceN:0,sinkageM:f.sinkageM};
+ const ex=vx/speed,ey=vy/speed,arm=cross(k.rx,k.ry,ex,ey),inv=1/chassis.massKg+arm*arm/chassis.yawInertiaKgM2;
+ const j=Math.min(f.forceN*dt,speed/inv),worldX=-j*ex,worldY=-j*ey,angular=-j*arm;
+ s.forwardSpeedMps+=worldX/chassis.massKg;s.lateralVelocityMps+=worldY/chassis.massKg;s.yawRateRadS+=angular/chassis.yawInertiaKgM2;
+ return {worldX,worldY,angular,alongWheel:worldX*k.ex+worldY*k.ey,sandEnergyJ:Math.max(0,j*speed-.5*j*j*inv),sandForceN:j/dt,sinkageM:f.sinkageM};
+}
 function applyContact(chassis,s,key,contact,dt){
  const c=chassis.corners[key],mass=chassis.massKg,I=chassis.yawInertiaKgM2,Iw=c.wheelInertiaKgM2;
  let {k,road}=roadAt(chassis,s,key,contact);
@@ -65,8 +79,10 @@ function applyContact(chassis,s,key,contact,dt){
  s.forwardSpeedMps+=worldX/mass;s.lateralVelocityMps+=worldY/mass;s.yawRateRadS+=angular/I;
  s.wheelOmega[key]-=r*jx/Iw;
  const frictionEnergyJ=Math.max(0,jx*sx+jy*sy-.5*(xx*jx*jx+2*xy*jx*jy+yy*jy*jy));
- return {...road,longitudinalImpulseNs:jx,impulseX:worldX,impulseY:worldY,angularImpulseNmS:angular,wheelReactionImpulseNmS:-r*jx,
-  rollingLossJ,frictionEnergyJ};
+ const sand=applySandResistance(chassis,s,key,contact,dt);
+ return {...road,longitudinalImpulseNs:jx+sand.alongWheel,impulseX:worldX+sand.worldX,impulseY:worldY+sand.worldY,
+  angularImpulseNmS:angular+sand.angular,wheelReactionImpulseNmS:-r*jx,
+  rollingLossJ,frictionEnergyJ,sandEnergyJ:sand.sandEnergyJ,sandForceN:sand.sandForceN,sinkageM:sand.sinkageM};
 }
 // Wheel speeds supplied as free (after drive/brake coupling) on every
 // step. No additional torque injection here. Symmetric half passes reduce
@@ -87,7 +103,7 @@ export function stepPlanarChassis(chassis,previous,input,dt){
  for(const order of [first,second])for(const key of order){
   const current=applyContact(chassis,s,key,input.contacts[key],dt/2);
   const old=results[key];
-  results[key]=old?{...current,...Object.fromEntries(['longitudinalImpulseNs','impulseX','impulseY','angularImpulseNmS','wheelReactionImpulseNmS','rollingLossJ','frictionEnergyJ'].map(k=>[k,current[k]+old[k]]))}:current;
+  results[key]=old?{...current,...Object.fromEntries(['longitudinalImpulseNs','impulseX','impulseY','angularImpulseNmS','wheelReactionImpulseNmS','rollingLossJ','frictionEnergyJ','sandEnergyJ'].map(k=>[k,current[k]+old[k]])),sandForceN:Math.max(old.sandForceN,current.sandForceN),sinkageM:Math.max(old.sinkageM,current.sinkageM)}:current;
  }
  // Retain world velocity and unwrapped yaw; body pose and tyre slip are
  // calculated from the actual state without adding random movement.

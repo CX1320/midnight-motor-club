@@ -3,7 +3,7 @@
 // a QTE. Centre line crossing is DQ, wall or grass is a crash (MMC rules).
 const finite=(x,label,min=-Infinity,max=Infinity)=>{if(!Number.isFinite(x)||x<min||x>max)throw new RangeError('Invalid '+label);return x;};
 const kinds=['wall','grass'];
-export function defineRaceBoundaries({left,right,centerlineM=null,assignedSide=null}){
+export function defineRaceBoundaries({left,right,centerlineM=null,assignedSide=null,endArrestorM=null}){
  const edge=(x)=>{if(!kinds.includes(x?.kind))throw new RangeError('Missing outer boundary kind');return Object.freeze({kind:x.kind,lateralM:finite(x.lateralM,'boundary position')});};
  const l=edge(left),r=edge(right);
  if(r.lateralM<=l.lateralM)throw new RangeError('Invalid course edges');
@@ -11,7 +11,8 @@ export function defineRaceBoundaries({left,right,centerlineM=null,assignedSide=n
   finite(centerlineM,'centre line',l.lateralM,r.lateralM);
   if(centerlineM===l.lateralM||centerlineM===r.lateralM||!['left','right'].includes(assignedSide))throw new RangeError('Invalid assigned lane');
  }else if(assignedSide!==null)throw new RangeError('No centre line for assigned lane');
- return Object.freeze({left:l,right:r,centerlineM,assignedSide});
+ if(endArrestorM!==null)finite(endArrestorM,'end arrestor position',.001);
+ return Object.freeze({left:l,right:r,centerlineM,assignedSide,endArrestorM});
 }
 export function warningLane(boundaries){
  return {leftM:boundaries.assignedSide==='right'?boundaries.centerlineM:boundaries.left.lateralM,
@@ -92,6 +93,18 @@ export function evaluateRaceBoundaries(boundaries,spec,previous,next,outcome,dt,
  if(!outcome.crashed)for(const side of ['left','right']){
   const edge=boundaries[side],hit=firstEdge(edge.kind==='wall'?body:tyres,previous,next,edge.lateralM,side,false);
   if(hit)events.push(eventAt(hit,previous,next,edge.kind,side,dt));
+ }
+ if(!outcome.crashed&&boundaries.endArrestorM!=null){
+  // Reuse continuous swept-body solver on the downtrack coordinate:
+  // x*cos(yaw)-y*sin(yaw) = x*sin(yaw+pi/2)+y*cos(yaw+pi/2).
+  const transform=p=>({...p,lateralM:p.distanceM,yawRad:p.yawRad+Math.PI/2});
+  const hit=firstEdge(body,transform(previous),transform(next),boundaries.endArrestorM,'right',false);
+  if(hit){
+   const f=hit.fraction,blend=k=>previous[k]+(next[k]-previous[k])*f,yaw=blend('yawRad');
+   const arm=-hit.point.xM*Math.sin(yaw)-hit.point.yM*Math.cos(yaw);
+   events.push({kind:'end-arrestor',side:'end',fraction:f,timeWithinStepS:f*dt,distanceM:blend('distanceM'),
+    forwardSpeedMps:blend('forwardSpeedMps'),normalImpactSpeedMps:Math.max(0,blend('forwardSpeedMps')+arm*blend('yawRateRadS'))});
+  }
  }
  events.sort((a,b)=>a.fraction-b.fraction);
  const state={...outcome};
