@@ -15,7 +15,7 @@ export const LOBBY_IDLE_MS=600000;
 export const PING_WARNING_MS=200; // provisional warning threshold, never a race gate
 const PING_INTERVAL_MS=5000,PING_EXPIRES_MS=10000;
 const clone=structuredClone;
-export function createLobbyDirectory({track,loadProfile,findDriverByName,loadOwnedCars,races,stageBeamHeightM,approachGapM,now=()=>performance.now()}){
+export function createLobbyDirectory({track,loadProfile,findDriverByName,loadOwnedCars,races,stageBeamHeightM,approachGapM,socialStorage=null,now=()=>performance.now(),wallNow=()=>Date.now()}){
  if([loadProfile,findDriverByName,loadOwnedCars].some(fn=>typeof fn!=='function')||!races)throw new RangeError('Trusted lobby repositories required');
  const venue=clone(track),rooms=new Map(),connections=new Map(),byUid=new Map(),activeRacers=new Map();
  let nextRoom=1,lastClock=0;
@@ -76,7 +76,7 @@ export function createLobbyDirectory({track,loadProfile,findDriverByName,loadOwn
   }else for(const item of out.cancelled)if(item.refundCandidates.length)races.cancelBeforeStart(item.challengeId);
   r.board=out.board;r.queue=out.queue;r.room=out.room;c.roomId=null;c.notice=reason;c.lastActivity=t;c.personalResult=null;prune(r);
  }
- const social=createLobbySocial({profile,findByName:findDriverByName,online:uid=>byUid.has(uid),roomFor:uid=>byUid.get(uid)?.roomId??null});
+ const social=createLobbySocial({profile,findByName:findDriverByName,online:uid=>byUid.has(uid),roomFor:uid=>byUid.get(uid)?.roomId??null,storage:socialStorage});
  function updateRoom(r,t){
   r.board=expireRaceChallenges(r.board,{nowMs:t});
   if(r.raceId){
@@ -140,7 +140,7 @@ export function createLobbyDirectory({track,loadProfile,findDriverByName,loadOwn
   isRoomMember(roomId,uid){return byUid.get(uid)?.roomId===roomId&&rooms.get(roomId)?.room.members.some(m=>m.accountId===uid)===true;},
   connectAuthenticated(uid){
    if(typeof uid!=='string'||!uid||byUid.has(uid))throw new RangeError('Account already has a connection');
-   profile(uid);const t=time(),handle=randomUUID(),c={uid,roomId:null,lastActivity:t,notice:null,personalResult:null,ping:null,pingMs:null,lastPingAt:null};connections.set(handle,c);byUid.set(uid,c);return handle;
+   profile(uid);const t=time(),handle=randomUUID(),c={uid,roomId:null,lastActivity:t,notice:null,personalResult:null,chatNonce:randomUUID(),chatSequence:-1,ping:null,pingMs:null,lastPingAt:null};connections.set(handle,c);byUid.set(uid,c);return handle;
   },
   disconnectConfirmed(handle){const c=connection(handle),t=time();depart(c,'disconnected',t);connections.delete(handle);byUid.delete(c.uid);social.expire(t);},
   join(handle){return act(handle,(c,t)=>join(c,null,t));},
@@ -162,6 +162,14 @@ export function createLobbyDirectory({track,loadProfile,findDriverByName,loadOwn
    const c=connection(handle),t=time();
    if(!c.ping||nonce!==c.ping.nonce||t-c.ping.at>PING_EXPIRES_MS)throw new RangeError('Invalid or expired ping');
    c.pingMs=t-c.ping.at;c.ping=null;return {pingMs:c.pingMs,warning:c.pingMs>=PING_WARNING_MS};
+  },
+  sendChat(handle,{sequence,text}){
+   return act(handle,c=>{
+    const r=memberRoom(c);
+    if(!Number.isSafeInteger(sequence)||sequence<0||sequence<c.chatSequence)throw new RangeError('Stale chat attempt');
+    const result=races.chatAttempt(r.room,{accountId:c.uid,attemptId:c.chatNonce+'-'+sequence,text,nowMs:Math.floor(wallNow())});
+    c.chatSequence=sequence;r.room=result.room;return result.outcome;
+   });
   },
   challengeCars(handle,driverName){const c=connection(handle),r=memberRoom(c);return ownedChallengeCars(r.room,cars(r),c.uid,targetInRoom(r,driverName,c.uid));},
   challenge(handle,{driverName,ownPlate,opponentPlate,stakeCash}){

@@ -8,7 +8,7 @@ import {defineFirstTrackTiming} from '../../graphics-overhaul/physics/track-race
 import {initialDragMeeting,advanceDragMeeting,disconnectDragDriver,dragMeetingResult,meetingLaneView,finalMeetingSlip} from '../../graphics-overhaul/physics/drag-meeting.mjs';
 import {beginQueuedRace} from '../../graphics-overhaul/physics/race-queue.mjs';
 import {spectatorFrame} from '../../graphics-overhaul/physics/race-spectator.mjs';
-import {appendTimingRuns,verifiedMultiplayerRuns} from '../../graphics-overhaul/physics/timing-booth.mjs';
+import {verifiedMultiplayerRuns} from '../../graphics-overhaul/physics/timing-booth.mjs';
 import {normalizeRaceInput,initialInputState,acceptRaceInput,controlsAtServerTime,INPUT_STALE_MS} from './authoritative-input.mjs';
 import {createRaceEscrow} from './race-escrow.mjs';
 
@@ -16,11 +16,11 @@ const MAX_SERVER_BACKLOG_MS=1000;
 const clone=structuredClone;
 const trustedClock=v=>{if(!Number.isFinite(v)||v<0)throw new RangeError('Invalid server monotonic clock');return v;};
 const wallClock=v=>{if(!Number.isSafeInteger(v)||v<0)throw new RangeError('Invalid server wall clock');return v;};
-export function createOfficialRaceServer({accounts,loadLockedParticipant,isRoomMember,modelCatalog,
+export function createOfficialRaceServer({accounts,loadLockedParticipant,isRoomMember,modelCatalog,storage=null,
  now=()=>performance.now(),wallNow=()=>Date.now()}){
  if(typeof loadLockedParticipant!=='function'||typeof isRoomMember!=='function'||typeof modelCatalog?.modelForVariant!=='function')throw new RangeError('Trusted server repository and timing catalog required');
- const escrow=createRaceEscrow(accounts),sessions=new Map(),roomRaces=new Map();
- let journal=[];
+ const escrow=createRaceEscrow(accounts,{storage}),sessions=new Map(),roomRaces=new Map();
+
  function session(raceId){
   const s=sessions.get(raceId);if(!s)throw new RangeError('Unknown race');return s;
  }
@@ -36,11 +36,10 @@ export function createOfficialRaceServer({accounts,loadLockedParticipant,isRoomM
   // Official result never comes from a client payload.
   const report=finalMeetingSlip(s.meeting);
   const newRows=verifiedMultiplayerRuns({queue:s.queue,matchId:s.queue.active.matchId,meeting:s.meeting,raceId:s.raceId,raceStartedAtMs:s.startedAtMs,verifiedAtMs:Math.max(s.startedAtMs+Math.ceil(s.meeting.clockS*1000),wallClock(wallNow())),modelCatalog});
-  const nextJournal=appendTimingRuns(journal,newRows);
   const events=Object.fromEntries(Object.entries(s.meeting.lanes).map(([k,l])=>[k,l.car.stability.streetCredEvents]));
-  s.receipt=escrow.settle(s.challengeId,s.raceId,s.queue.active.assignments,result,events);
+  s.receipt=escrow.settle(s.challengeId,s.raceId,s.queue.active.assignments,result,events,{timingRows:newRows,vehicleReports:report.vehicleReports});
   s.finalReport=report;
-  journal=nextJournal;roomRaces.delete(s.roomId);
+  roomRaces.delete(s.roomId);
  }
  function advance(s,target){
   if(s.fault)throw new RangeError('Race paused for server recovery');
@@ -131,6 +130,9 @@ export function createOfficialRaceServer({accounts,loadLockedParticipant,isRoomM
   snapshot(raceId,authenticatedUid){return snapshot(session(raceId),authenticatedUid);},
   // Private internal settlement/repair integration; not a public network method.
   finalReport(raceId){return clone(session(raceId).finalReport);},
-  timingJournal(){return clone(journal);}
+  timingJournal(){return escrow.timingJournal();},
+  chatAttempt(room,attempt){return escrow.chatAttempt(room,attempt);},
+  pendingRecovery(){return escrow.pendingRecovery();},
+  refundInterrupted(challengeId){if([...sessions.values()].some(s=>s.challengeId===challengeId&&!s.receipt))throw new RangeError('Active local race cannot be recovered');return escrow.refundInterrupted(challengeId);}
  });
 }
