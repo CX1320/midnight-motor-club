@@ -2,8 +2,8 @@ import { firebaseConfig } from './firebase-config.js';
 const $ = id => document.getElementById(id);
 const gate = $('account-gate'), game = $('game'), login = $('google-login'), logout = $('sign-out');
 const retry = $('retry-activity'), status = $('login-status'), accountStatus = $('account-status');
-const VERSION = '1.1.2', HEARTBEAT_MS = 5 * 60 * 1000;
-let auth, db, user = null, sdk, lastSeen = 0, pending = false, loaded = false, attempt = 0;
+const VERSION = '1.1.3', HEARTBEAT_MS = 5 * 60 * 1000;
+let auth, db, user = null, sdk, lastSeen = 0, pending = false, loaded = false, attempt = 0, relogTarget = null, relogNavigating = false;
 function showGate(message) {
   gate.hidden = false; game.hidden = true; window.MMCMenu.setScene('login'); status.textContent = message;
 }
@@ -89,7 +89,7 @@ async function boot() {
     retry.addEventListener('click',()=>{if(auth.currentUser)unlock(auth.currentUser);});
     sdk.onAuthStateChanged(auth,current=>{
       ++attempt;
-      if(loaded && (!current || current.uid!==user?.uid)){game.hidden=true;location.reload();return;}
+      if(loaded && (!current || current.uid!==user?.uid)){game.hidden=true;if(relogTarget)navigateRelog();else location.reload();return;}
       user=current;
       if(!current){logout.hidden=true;login.disabled=false;retry.hidden=true;accountStatus.textContent='Not signed in';showGate('');return;}
       if(!current.providerData.some(p=>p.providerId==='google.com') || !current.emailVerified){login.disabled=true;
@@ -105,4 +105,18 @@ async function boot() {
     console.warn('MMC authentication startup failed:',error?.code||error?.message);
   }
 }
+function navigateRelog(){
+  if(relogNavigating || !relogTarget)return;
+  relogNavigating=true;location.replace(relogTarget);
+}
+window.MMCAccount={
+  async relogForUpdate(url){
+    if(!auth?.currentUser || !sdk)throw Error('Signed-in account unavailable');
+    const target=new URL(url,location.href);
+    if(target.origin!==location.origin||target.pathname!==new URL('index.html',location.href).pathname)throw Error('Invalid update address');
+    relogTarget=target.href;
+    try{await sdk.signOut(auth);navigateRelog();}
+    catch(error){relogTarget=null;relogNavigating=false;throw error;}
+  }
+};
 boot();

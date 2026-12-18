@@ -33,3 +33,15 @@ body{display:flex;flex-direction:column;align-items:center;justify-content:cente
 .account-panel details[open] p{margin-top:6px;line-height:1.4}
 .account-panel summary{cursor:pointer;width:max-content;margin:auto}
 @media (max-height:370px){#account-gate{min-height:0;padding:12px}.account-panel{gap:6px}}
+
+/* Temporary custom confirmation until MMC's final popup artwork is approved. */
+#major-update-dialog{width:min(90vw,360px);padding:20px;color:#f4f6fa;border:1px solid #8b98a4;border-radius:8px;background:linear-gradient(#303b47,#131c26);box-shadow:0 8px 30px #0009}
+#major-update-dialog::backdrop{background:#030609a6}
+#major-update-dialog h2{font-size:20px;margin:0 0 12px}
+#major-update-dialog p{font-size:14px;line-height:1.4;margin:0 0 12px}
+#major-update-status:empty{display:none}
+#major-update-status{color:#ffcf7c}
+.major-update-actions{display:flex;gap:8px;justify-content:flex-end}
+.major-update-actions button{min-height:42px;border:1px solid #788592;border-radius:5px;padding:8px 14px;background:linear-gradient(#43505d,#24303b);font-weight:700;color:#fff}
+#major-update-relog{border-color:#d6a849;background:linear-gradient(#e4bf67,#b0802f);color:#14181d}
+.major-update-actions button:disabled{opacity:.5;cursor:default}
