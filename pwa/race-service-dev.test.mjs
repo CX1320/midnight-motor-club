@@ -1,0 +1,14 @@
+import assert from 'node:assert/strict';
+import {loadRaceServiceSnapshot} from './race-service-dev.mjs';
+let read=0,plate='TST-001',auth={currentUser:{uid:'fixture'}},saved={installed:true,condition:47,appearance:'carbon-fouled',action:'wear',stockId:''};
+let inspection={oilPercent:100,oilCondition:10,coolantPercent:100,filter:{installed:true,condition:80},sparkPlug:{installed:true,appearance:'carbon-fouled'}};
+const account={ensureStarterVehicle:async()=>({plate,modelId:'01'}),loadOilService:async()=>{},loadServiceComponents:async()=>{},loadPlugSettings:async()=>({gap:100,heatRange:5}),loadTiming:async()=>0,getVehicleInspection:()=>inspection};
+const sdk={doc:(_db,...p)=>p.join('/'),getDocFromServer:async path=>{read++;assert.equal(path,'vehicleService/TST-001/items/plug');return {exists:()=>saved!==null,data:()=>saved};}};
+const params={account,sdk,db:{},auth};
+const service=await loadRaceServiceSnapshot(params);
+assert.equal(service.sparkPlug.condition,.47);assert.equal(service.oilQuality,.1);assert.equal(service.oilLevel,1);assert.equal(service.needsWearData,false);
+saved=null;await assert.rejects(loadRaceServiceSnapshot(params),/Service changed/);
+inspection={...inspection,sparkPlug:{installed:true,appearance:'normal'}};
+assert.equal((await loadRaceServiceSnapshot(params)).sparkPlug.condition,1);assert.equal(read,3);
+auth.currentUser=null;await assert.rejects(loadRaceServiceSnapshot(params),/Account required/);
+console.log('Race service snapshot: actual persisted plug condition, confirmed absent original part, fluid condition/quantity and auth guards checked.');
