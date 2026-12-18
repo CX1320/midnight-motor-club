@@ -50,3 +50,14 @@
  .mmc-lobby-main,.mmc-lobby-sidebar{display:contents}
  .mmc-lobby-watch{order:0}.mmc-lobby-queue{order:1}.mmc-lobby-chat{order:2}.mmc-lobby-roster{order:3}
 }
+
+.mmc-wager-label{display:flex;align-items:center;gap:.45rem;flex-wrap:wrap;color:#e8edf2;font-size:.82rem}
+.mmc-wager-label[hidden]{display:none}
+.mmc-lobby-wager{width:7.4rem;max-width:100%;padding:.36rem;border:1px solid #70849b;background:#142336;color:#f5f7fa;border-radius:.2rem;font:inherit}
+
+.mmc-driver-name:is(button){font:inherit;text-align:left;color:inherit;border:0;background:transparent;cursor:pointer;padding:.3rem 0;text-decoration:underline}
+.mmc-challenge-panel,.mmc-pending-challenge{border:1px solid #70849b;background:#20374b;padding:.65rem;margin-top:.5rem;border-radius:.35rem}
+.mmc-challenge-panel[hidden],.mmc-challenge-form[hidden]{display:none}
+.mmc-challenge-form{display:grid;gap:.45rem;margin:.4rem 0}
+.mmc-challenge-form label{display:grid;gap:.2rem;font-size:.82rem}
+.mmc-challenge-form select{font:inherit;background:#142336;color:#f5f7fa;padding:.4rem;border:1px solid #70849b}

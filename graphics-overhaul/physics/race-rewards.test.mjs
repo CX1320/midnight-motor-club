@@ -1,0 +1,14 @@
+import assert from 'node:assert/strict';
+import {quoteTrackRaceRewards,quoteCancelledChallengeRefund} from './race-rewards.mjs';
+const drivers=[{accountId:'a',stakeCash:25,laneId:'left'},{accountId:'b',stakeCash:25,laneId:'right'}];
+const result={finalSlipReady:true,winnerLaneId:'left',wagerWinnerLaneId:'left',rewardCandidate:true,slips:[{laneId:'left',dq:false,finished:true},{laneId:'right',dq:false,finished:true}]};
+assert.deepEqual(quoteTrackRaceRewards({mode:'driver',drivers,result}).map(d=>[d.netCashChange,d.exp]),[[225,0],[-25,0]]);
+assert.deepEqual(quoteTrackRaceRewards({mode:'driver',drivers:drivers.map(d=>({...d,stakeCash:0})),result}).map(d=>d.netCashChange),[200,0]);
+const bothDQ={...result,winnerLaneId:null,wagerWinnerLaneId:'right',rewardCandidate:false,slips:result.slips.map(s=>({...s,dq:true}))};
+assert.deepEqual(quoteTrackRaceRewards({mode:'driver',drivers,result:bothDQ}).map(d=>[d.netCashChange,d.trackPrizeCash]),[[-25,0],[25,0]]);
+assert.deepEqual(quoteTrackRaceRewards({mode:'driver',drivers,result:{...bothDQ,wagerWinnerLaneId:null}}).map(d=>d.netCashChange),[0,0]);
+assert.deepEqual(quoteCancelledChallengeRefund(drivers).map(d=>d.refundCash),[25,25]);
+assert.deepEqual(quoteTrackRaceRewards({mode:'guest'}),[]);
+assert.throws(()=>quoteTrackRaceRewards({mode:'driver',drivers,result:{...result,finalSlipReady:false}}),/Final official/);
+assert.throws(()=>quoteCancelledChallengeRefund([drivers[0],{...drivers[1],stakeCash:50}]),/equal race wager/);
+console.log('Track $200 prize and no EXP, wager pot/net cash, double DQ wager only, tie and cancellation refunds, guest isolation verified.');

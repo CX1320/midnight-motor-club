@@ -183,6 +183,14 @@ export function dragMeetingResult(meeting){
    if(Math.abs(d)>EPS)winner=d<0?a.laneId:b.laneId;
   }
  }
+ // First DQ is worse when both lanes foul: the later DQ takes the
+ // agreed cash wager only. A simultaneous or unverified timestamp is a
+ // wager tie. Neither receives official win rewards or a timing record.
+ let wagerWinner=winner;
+ if(decided&&ids.length===2&&slips.every(l=>l.dq)){
+  const times=ids.map(id=>Math.min(...timing.lanes[id].fouls.map(f=>Number.isFinite(f.timeS)?f.timeS:NaN)));
+  if(times.every(Number.isFinite)&&Math.abs(times[0]-times[1])>EPS)wagerWinner=times[0]>times[1]?ids[0]:ids[1];
+ }
  const finalSlipReady=decided&&ids.every(id=>{
   const lane=meeting.lanes[id],t=timing.lanes[id];
   if(lane.car.phase==='impact')return false;
@@ -193,7 +201,7 @@ export function dragMeetingResult(meeting){
  const driverOutcomes=Object.fromEntries(slips.map(l=>[l.laneId,finalSlipReady&&timing.mode==='driver'&&ids.length===2?
   {outcome:l.dq?'loss':winner===l.laneId?'win':winner!==null?'loss':'tie',requiresRecheck:l.kickOut===true,revokeMultiplayer:l.kickOut===true,
    rewardsCandidate:winner===l.laneId&&!l.dq}:null]));
- return {decided,winnerLaneId:decided?winner:null,slips,finalSlipReady,driverOutcomes,
+ return {decided,winnerLaneId:decided?winner:null,wagerWinnerLaneId:decided?wagerWinner:null,slips,finalSlipReady,driverOutcomes,
   // Never grant money or EXP on this untrusted simulator. A validated
   // paired official win is merely eligible for the future backend.
   rewardCandidate:finalSlipReady&&timing.mode==='driver'&&winner!==null,

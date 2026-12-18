@@ -114,3 +114,10 @@ safetyMeeting.lanes.left.safetyOutcome={dq:true,kickOut:true,flag:{etHundredths:
 const safetyResult=dragMeetingResult(safetyMeeting);
 assert.deepEqual(safetyResult.driverOutcomes.left,{outcome:'loss',requiresRecheck:true,revokeMultiplayer:true,rewardsCandidate:false});
 assert.equal(safetyResult.driverOutcomes.right.outcome,'win');
+
+const firstWorse=dragMeetingResult(syntheticMeeting('heads-up',{etS:10,clockS:11,fouls:[{reason:'red-light',timeS:1.1}]},{etS:10.2,clockS:11.2,fouls:[{reason:'centerline',timeS:4}]}));
+assert.equal(firstWorse.winnerLaneId,null);
+assert.equal(firstWorse.wagerWinnerLaneId,'right');
+assert.equal(firstWorse.rewardCandidate,false);
+const simultaneously=dragMeetingResult(syntheticMeeting('heads-up',{etS:10,clockS:11,fouls:[{reason:'red-light',timeS:1.1}]},{etS:10.2,clockS:11.2,fouls:[{reason:'red-light',timeS:1.1}]}));
+assert.equal(simultaneously.wagerWinnerLaneId,null);

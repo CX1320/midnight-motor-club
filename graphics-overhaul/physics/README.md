@@ -157,3 +157,8 @@ available rating. A missed call uses the same loss stake but grants no SC
 to the other driver. The curve is a tunable design decision, not a verified
 account settlement. A trusted coordinator must apply pre-match rating
 snapshots and exactly-once debits/credits before official online progression.
+
+- `race-challenge.mjs`: private challenge offers and 15s expiry, public model/plate car projection, mutual consent, exact-pair queue and wager identity; public heads-up room is challenge-only. Verified car ownership, checked-in driver visit and DQ lockouts are coordinator inputs. Alternate owned cars do not require a separate tech pass unless a known safety lock requires repair/retech. No transport or account writes. Generic queue remains usable by future other modes.
+- `race-rewards.mjs`: virtual cash-only quotes for a $200 track win prize, zero EXP, equal agreed wager with escrow return/award and no-show refund. On double DQ, first foul loses the wager; later foul earns no official track prize or record. Simultaneous or unverified DQ ordering produces a wager tie/refund. All cash writes must be authoritative.
+- `street-cred.mjs`: owner-approved driving-event percentages great .5, normal 1, miss 2, DQ 5, crash 10, perfect 0. Aggregate deduction from pre-race rating and combine with match result; minimum one point for any positive rating and nonperfect event, round aggregate once, zero floor.
+- `driver-conduct.mjs`: separate verified incident ledger and reviewed suspension interval, not based on race losses or SC. This only models a moderation decision; no production ban system or automatic strike escalations.

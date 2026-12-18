@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict';
-import {initialStreetCredRun,recordStreetCredEvent,streetCredLoss,streetCredStake,quotedStreetCredMatch,quotedMissedCallStreetCred,STREET_CRED_START} from './street-cred.mjs';
+import {initialStreetCredRun,recordStreetCredEvent,streetCredLoss,streetCredStake,quotedStreetCredMatch,quotedMissedCallStreetCred,STREET_CRED_START,streetCredPercentageLoss,quotedStreetCredSettlement} from './street-cred.mjs';
 // Arbitrary test amounts ONLY. The owner has not set production deductions.
 const penalties={great:1,normal:2,miss:3,dq:5,crash:10};
 const empty=initialStreetCredRun();
@@ -47,3 +47,24 @@ assert.throws(()=>missed(false,false),/Invalid missed call/);
 assert.throws(()=>streetCredStake(-1,100),/Invalid SC/);
 assert.throws(()=>streetCredStake(100,100,{basePercent:90}),/Invalid SC stake/);
 console.log('Percentage SC: equal stakes, relative underdog/favourite, own-balance cap, zero starting rating, missed call loss with no opponent reward, guest unaffected.');
+
+const event=(id,kind)=>({id,kind});
+assert.equal(streetCredPercentageLoss([event('qte:0','perfect')],10000),0);
+assert.equal(streetCredPercentageLoss([event('qte:0','great')],10000),50);
+assert.equal(streetCredPercentageLoss([event('qte:0','normal')],10000),100);
+assert.equal(streetCredPercentageLoss([event('qte:0','miss')],10000),200);
+assert.equal(streetCredPercentageLoss([event('dq','dq')],10000),500);
+assert.equal(streetCredPercentageLoss([event('crash','crash')],10000),1000);
+const driving=[event('qte:0','great'),event('qte:1','normal'),event('qte:2','miss'),event('dq','dq'),event('crash','crash')];
+assert.equal(streetCredPercentageLoss(driving,10000),1850);
+assert.equal(streetCredPercentageLoss([...driving,...driving],10000),1850);
+assert.equal(streetCredPercentageLoss(driving,0),0);
+assert.equal(streetCredPercentageLoss([event('qte:0','great')],1),1);
+assert.equal(streetCredPercentageLoss(Array.from({length:101},(_,i)=>event('qte:'+i,'miss')),10000),10000);
+assert.throws(()=>streetCredPercentageLoss([event('qte:1','miss'),event('qte:1','perfect')],100),/Conflicting/);
+const settlement=quotedStreetCredSettlement({mode:'driver',drivers:pair(10000,10000,'win','loss').map((d,i)=>({...d,events:i===0?[event('qte:0','great')]:[event('dq','dq')]}))});
+assert.deepEqual(settlement.map(d=>[d.matchChange,d.drivingPenalty,d.after]),[[100,50,10050],[-100,500,9400]]);
+assert.equal(quotedStreetCredSettlement({mode:'guest',drivers:[{accountId:'g',rating:10,events:driving}]}).at(0).after,10);
+assert.equal(quotedStreetCredSettlement({mode:'driver',drivers:pair(0,0,'win','loss').map(d=>({...d,events:[event('qte:0','great')]}))}).at(0).after,1);
+assert.equal(quotedStreetCredSettlement({mode:'driver',drivers:pair(1,1,'loss','win').map(d=>({...d,events:driving}))}).at(0).after,0);
+console.log('Owner driving SC percentages, perfect free, aggregate rounding, guest isolation, duplicate prevention, match plus driving adjustments and zero floor verified.');

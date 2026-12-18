@@ -2,6 +2,7 @@
 // a trusted authenticated coordinator in production, not client requests.
 // No transport, Firestore access, authorization or moderation service here.
 import {initialRaceQueue,raceQueueView} from './race-queue.mjs';
+import {challengeView} from './race-challenge.mjs';
 import {cleanDriverName} from '../../pwa/scrutineering-v1.3.28.mjs';
 // Only one public official heads-up room in the first release. The
 // expected initial population is around 20 concurrent players, not a cap.
@@ -10,7 +11,7 @@ export const PUBLIC_LANE_CHOICE_WINDOW_MS=15000;
 export function initialPublicTrackLobby(track){
  if(track?.requiresScrutineering!==true)throw new RangeError('Public racetrack lobby requires the configured tech policy');
  const allowedFormats=['heads-up'];
- return {room:initialRaceLobbyRoom(PUBLIC_TRACK_ROOM_ID,{requiresScrutineering:true,allowedFormats}),queue:initialRaceQueue(track,{allowedFormats,laneChoiceWindowMs:PUBLIC_LANE_CHOICE_WINDOW_MS})};
+ return {room:initialRaceLobbyRoom(PUBLIC_TRACK_ROOM_ID,{requiresScrutineering:true,allowedFormats}),queue:initialRaceQueue(track,{allowedFormats,laneChoiceWindowMs:PUBLIC_LANE_CHOICE_WINDOW_MS,challengeOnly:true})};
 }
 export const LOBBY_CHAT_MAX_LENGTH=240;
 export const LOBBY_CHAT_HISTORY=100;
@@ -100,5 +101,5 @@ export function raceLobbyRoomView(room,queue,accountId,options={}){
  }).sort((a,b)=>a.driverName.localeCompare(b.driverName));
  // Do not expose the account IDs, email addresses, private lane choices,
  // car builds or server-side rate-limiting state to other users.
- return {...view,roomId:room.roomId,roster,chat:room.messages.map(m=>({...m})),canChat:true};
+ return {...view,roomId:room.roomId,roster,chat:room.messages.map(m=>({...m})),canChat:true,allowedFormats:[...room.allowedFormats],challenges:options.challengeBoard?challengeView(options.challengeBoard,accountId,options):[]};
 }

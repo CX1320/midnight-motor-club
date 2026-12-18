@@ -89,3 +89,37 @@ export function quotedMissedCallStreetCred({drivers,basePercent=STREET_CRED_BASE
   return {accountId:d.accountId,before:d.rating,change,after:checkedRating(d.rating+change)};
  });
 }
+
+// Owner-approved driving penalties, applied to the pre-race SC and kept
+// separate from the result stake. Use half-percent increments exactly as
+// numbers; round the combined debit once, not each individual arrow.
+export const STREET_CRED_DRIVING_PERCENT=Object.freeze({great:.5,normal:1,miss:2,dq:5,crash:10});
+export function streetCredPercentageLoss(events,startingRating,percentages=STREET_CRED_DRIVING_PERCENT){
+ checkedRating(startingRating);
+ if(!Array.isArray(events))throw new RangeError('Invalid SC events');
+ for(const kind of penaltyKinds){
+  if(!Number.isFinite(percentages?.[kind])||percentages[kind]<=0||percentages[kind]>100)throw new RangeError('Missing valid SC percentage: '+kind);
+ }
+ const seen=new Map();let percent=0;
+ for(const event of events){
+  if(!event||typeof event.id!=='string'||!event.id||(!penaltyKinds.includes(event.kind)&&event.kind!=='perfect'))throw new RangeError('Invalid SC event');
+  if(seen.has(event.id)){
+   if(seen.get(event.id)!==event.kind)throw new RangeError('Conflicting SC event');
+   continue;
+  }
+  seen.set(event.id,event.kind);
+  if(event.kind!=='perfect')percent=Math.min(100,percent+percentages[event.kind]);
+ }
+ if(startingRating===0||percent===0)return 0;
+ return Math.min(startingRating,Math.max(1,Math.round(startingRating*(percent/100))));
+}
+// Settlement quote only: apply the result and the driving deduction in
+// one transaction with the original confirmed rating, no negative SC.
+// Guests are entirely exempt; they never contribute SC events or gain.
+export function quotedStreetCredSettlement({mode,drivers,basePercent=STREET_CRED_BASE_PERCENT,percentages=STREET_CRED_DRIVING_PERCENT}){
+ const match=quotedStreetCredMatch({mode,drivers,basePercent});
+ return match.map((q,i)=>{
+  const drivingPenalty=mode==='guest'?0:Math.min(q.after,streetCredPercentageLoss(drivers[i].events,q.before,percentages));
+  return {...q,matchChange:q.change,drivingPenalty,change:(q.after-drivingPenalty)-q.before,after:q.after-drivingPenalty};
+ });
+}

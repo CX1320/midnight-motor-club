@@ -75,13 +75,17 @@ assert.throws(()=>raceLobbyRoomView(streetRoom,queue,'private-a'),/venue policy 
 const publicLobby=initialPublicTrackLobby({...track,requiresScrutineering:true});
 assert.equal(publicLobby.room.roomId,'quarter-heads-up');
 assert.deepEqual(publicLobby.room.allowedFormats,['heads-up']);
-assert.throws(()=>joinRaceQueue(publicLobby.queue,join('a','Alice','TST-001','bracket')),/not enabled/);
-assert.throws(()=>joinRaceQueue(publicLobby.queue,join('a','Alice','TST-001','solo','guest')),/not enabled/);
+assert.throws(()=>joinRaceQueue(publicLobby.queue,join('a','Alice','TST-001','bracket')),/accepted challenge/);
+assert.throws(()=>joinRaceQueue(publicLobby.queue,join('a','Alice','TST-001','solo','guest')),/accepted challenge/);
+assert.equal(publicLobby.queue.challengeOnly,true);
 assert.throws(()=>initialPublicTrackLobby({...track,requiresScrutineering:false}),/tech policy/);
 for(let i=0;i<21;i++)publicLobby.room=enter(publicLobby.room,'pub-'+i,'Driver'+i,'AAA-'+String(i+100));
 assert.equal(raceLobbyRoomView(publicLobby.room,publicLobby.queue,'pub-0').roster.length,21);
 
 const publicEntry=i=>({accountId:'pub-'+i,entryId:'pub-e'+i,driverName:'Driver'+i,plate:'AAA-'+String(i+100),mode:'driver',format:'heads-up'});
+// The generic queue still supports prior FIFO regression fixtures; the actual
+// public queue is challenge-only and tested using accepted pairs separately.
+publicLobby.queue=initialRaceQueue({...track,requiresScrutineering:true},{allowedFormats:['heads-up'],laneChoiceWindowMs:15000});
 for(let i=0;i<21;i++)publicLobby.queue=joinRaceQueue(publicLobby.queue,publicEntry(i));
 assert.throws(()=>callNextRace(publicLobby.queue),/coordinator time/);
 let called=callNextRace(publicLobby.queue,{nowMs:1000});
@@ -114,3 +118,21 @@ assert.equal(expireQueuedLaneChoice(bothReady,{nowMs:16000}).queue,bothReady);
 bothReady=resolveQueuedLanes(bothReady,{matchId:calledId});
 assert.equal(bothReady.active.status,'spawning');
 console.log('Public room: 21 entrants FIFO; 15-second call, both requeue, missed-driver-only SC candidate, no duplicate cancellation.');
+
+// Wagers are optional, exact equal stakes, still one public FIFO-ready room.
+let wagerQueue=initialRaceQueue({...track,requiresScrutineering:true},{allowedFormats:['heads-up'],laneChoiceWindowMs:15000});
+for(const [i,stakeCash] of [25,0,50,25,0,50].entries())wagerQueue=joinRaceQueue(wagerQueue,{...publicEntry(i),stakeCash});
+assert.equal(raceLobbyRoomView(publicLobby.room,wagerQueue,'pub-0').ownStakeCash,25);
+assert.deepEqual(wagerQueue.waiting.map(e=>e.stakeCash),[25,0,50,25,0,50]);
+assert.throws(()=>joinRaceQueue(wagerQueue,{...publicEntry(8),stakeCash:-1}),/Invalid race cash wager/);
+assert.throws(()=>joinRaceQueue(wagerQueue,{...publicEntry(8),stakeCash:1.5}),/Invalid race cash wager/);
+assert.throws(()=>joinRaceQueue(initialRaceQueue(track),{...publicEntry(8),mode:'guest',format:'solo',stakeCash:10}),/Invalid race cash wager/);
+let calledWagers=callNextRace(wagerQueue,{nowMs:50000});
+assert.deepEqual(calledWagers.active.entries.map(e=>e.accountId),['pub-0','pub-3']);
+assert.equal(raceLobbyRoomView(publicLobby.room,calledWagers,'pub-0',{nowMs:50000}).ownStakeCash,25);
+const expiredWagers=expireQueuedLaneChoice(calledWagers,{nowMs:65000});
+assert.deepEqual(expiredWagers.cancellations.map(e=>e.stakeCash),[25,25]);
+calledWagers=callNextRace(expiredWagers.queue,{nowMs:65000});
+assert.deepEqual(calledWagers.active.entries.map(e=>e.accountId),['pub-1','pub-4']);
+assert.deepEqual(calledWagers.active.entries.map(e=>e.stakeCash),[0,0]);
+console.log('Exact equal cash-wager pairing, $0 entries, invalid stake rejection, oldest ready pair and cancelled-bet refund metadata verified.');
