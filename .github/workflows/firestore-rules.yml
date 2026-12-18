@@ -1,11 +1,13 @@
 name: MMC Firestore rules
 
-# Setup verification only: this workflow cannot publish any rules.
 on:
   push:
     branches: [main]
     paths:
       - '.github/workflows/firestore-rules.yml'
+      - '.github/scripts/mmc_firestore_rules.py'
+      - '.github/scripts/test_mmc_firestore_rules.py'
+      - '.github/firestore-ship.json'
       - 'firestore.rules'
 
 permissions:
@@ -17,15 +19,18 @@ concurrency:
   cancel-in-progress: false
 
 jobs:
-  verify:
-    name: Verify Firebase connection (read only)
+  rules:
+    name: Verify or publish explicitly approved Firestore rules
     runs-on: ubuntu-latest
     timeout-minutes: 5
     steps:
-      - name: Checkout exact commit
+      - name: Checkout exact commit and first parent
         uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5.1.0
         with:
           persist-credentials: false
+          fetch-depth: 2
+      - name: Run release safety tests (no network)
+        run: python3 .github/scripts/test_mmc_firestore_rules.py
       - name: Authenticate to MMC
         id: auth
         uses: google-github-actions/auth@7c6bc770dae815cd3e89ee6cdf493a5fab2cc093 # v3.0.0
@@ -38,45 +43,7 @@ jobs:
           access_token_scopes: https://www.googleapis.com/auth/cloud-platform
           create_credentials_file: false
           export_environment_variables: false
-      - name: Inspect current rules release without modifying it
+      - name: Check rules or publish approved SHIP receipt
         env:
           ACCESS_TOKEN: ${{ steps.auth.outputs.access_token }}
-        shell: bash
-        run: |
-          python3 - <<'PY'
-          import hashlib
-          import json
-          import os
-          import pathlib
-          import re
-          import urllib.request
-
-          base = "https://firebaserules.googleapis.com/v1/"
-          def read(path):
-              req = urllib.request.Request(base + path, headers={
-                  "Authorization": "Bearer " + os.environ["ACCESS_TOKEN"],
-                  "Accept": "application/json",
-              }, method="GET")
-              with urllib.request.urlopen(req, timeout=30) as resp:
-                  return json.load(resp)
-
-          release = read("projects/midnight-motor-club/releases/cloud.firestore")
-          ruleset_name = release["rulesetName"]
-          if not re.fullmatch(r"projects/(?:midnight-motor-club|693911683571)/rulesets/[A-Za-z0-9_-]+", ruleset_name):
-              raise SystemExit("Unexpected ruleset resource name.")
-          ruleset = read(ruleset_name)
-          files = ruleset["source"]["files"]
-          print("Firebase authentication and read access verified.")
-          print("Current release:", ruleset_name)
-          print("Source file count:", len(files))
-          local = pathlib.Path("firestore.rules").read_bytes()
-          if len(files) == 1:
-              live = files[0]["content"].encode("utf-8")
-              print("Live source SHA-256:", hashlib.sha256(live).hexdigest())
-              print("Repository source SHA-256:", hashlib.sha256(local).hexdigest())
-              print("Exact source comparison:", "MATCH" if live == local else "DIFFERENT")
-              print("Normalized line endings comparison:", "MATCH" if live.replace(b"\r\n", b"\n").rstrip(b"\n") == local.replace(b"\r\n", b"\n").rstrip(b"\n") else "DIFFERENT")
-          else:
-              print("Multiple source files: manual comparison required.")
-          print("Read-only verification completed; no rules were written or published.")
-          PY
+        run: python3 .github/scripts/mmc_firestore_rules.py
