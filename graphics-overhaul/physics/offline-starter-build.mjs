@@ -54,8 +54,9 @@ export const OFFLINE_CALIBRATION_NOTICE='Offline test calibration: published sto
 export const OFFLINE_TRACK=defineTrack({id:'mmc-quarter',revision:'offline-r1',requiresScrutineering:true,timedLengthM:FIRST_TRACK_TIMED_M,shutdownLengthM:FIRST_TRACK_SHUTDOWN_M,endM:FIRST_TRACK_TIMED_M+FIRST_TRACK_SHUTDOWN_M+55,lanes:[{id:'left',leftM:-4,rightM:0},{id:'right',leftM:0,rightM:4}],
  segments:[{fromM:0,toM:FIRST_TRACK_TIMED_M,zone:'race',surfaceId:'prepped',gradeRad:0},{fromM:FIRST_TRACK_TIMED_M,toM:FIRST_TRACK_TIMED_M+FIRST_TRACK_SHUTDOWN_M,zone:'shutdown',surfaceId:'dry',gradeRad:0},{fromM:FIRST_TRACK_TIMED_M+FIRST_TRACK_SHUTDOWN_M,toM:FIRST_TRACK_TIMED_M+FIRST_TRACK_SHUTDOWN_M+55,zone:'trap',surfaceId:'sand',gradeRad:0}]});
 export const CASH_DAYS_TRACK=defineTrack({...OFFLINE_TRACK,id:'cash-days',requiresScrutineering:false,segments:OFFLINE_TRACK.segments.map(seg=>seg.zone==='race'?{...seg,surfaceId:'dry'}:seg)});
+export const MACCAS_TRACK=defineTrack({...CASH_DAYS_TRACK,id:'maccas'});
 export function offlineTiming(randomUnit,track=OFFLINE_TRACK){
- if(track.id==='cash-days')return defineDragTiming(track,{treeType:'pro',stageBeamHeightM:.05,approachGapM:.30,stageHoldS:1+randomUnit*2,allowPreTreeRestage:true,reactionOffsetS:0,initialMovementTimeoutS:10});
+ if(track.id==='cash-days'||track.id==='maccas')return defineDragTiming(track,{treeType:'pro',stageBeamHeightM:.05,approachGapM:.30,stageHoldS:1+randomUnit*2,allowPreTreeRestage:true,reactionOffsetS:0,initialMovementTimeoutS:10});
  return defineFirstTrackTiming(track,{stageBeamHeightM:.05,approachGapM:.30,randomUnit});
 }
 const material={restitution:.12,friction:.4,vehicleEnergyFraction:.8};

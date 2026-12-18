@@ -1,7 +1,8 @@
 // Local-only practice / NPC challenge coordinator. It has no account, cash,
 // SC, public journal, network or multiplayer settlement methods.
-import {buildOfflineStarter,offlineTiming,OFFLINE_TRACK,CASH_DAYS_TRACK,OFFLINE_CALIBRATION_NOTICE} from './offline-starter-build.mjs';
+import {buildOfflineStarter,offlineTiming,OFFLINE_TRACK,CASH_DAYS_TRACK,MACCAS_TRACK,OFFLINE_CALIBRATION_NOTICE} from './offline-starter-build.mjs';
 import {initialDragMeeting,advanceDragMeeting,dragMeetingResult,meetingLaneView} from './drag-meeting.mjs';
+import {MACCAS_NPCS,isStreetVenue} from './maccas.mjs';
 import {CASH_DAYS_NPCS} from './cash-days.mjs';
 import {omegaToRpm} from './engine.mjs';
 export const OFFLINE_NPCS=Object.freeze([
@@ -67,9 +68,9 @@ export function npcControls(meeting,id,reactionS){
   heldDirections:car.stability.cue&&Math.abs(meeting.clockS-car.stability.cue.targetS)<.03?{[car.stability.cue.direction]:true}:{}};
 }
 export function createOfflineRace({player,opponentId=null,laneChoice='left',coinBit=0,randomUnit=.5,mode='driver',venue='strip'}){
- const street=venue==='cash-days',track=street?CASH_DAYS_TRACK:OFFLINE_TRACK,roster=street?CASH_DAYS_NPCS:OFFLINE_NPCS;
- if(street&&mode!=='driver')throw new RangeError('Cash Days needs two entrants');
- if(!['strip','cash-days'].includes(venue)||!['driver','guest'].includes(mode)||!['left','right','coin'].includes(laneChoice)||![0,1].includes(coinBit)||!player)throw new RangeError('Invalid offline race');
+ const street=isStreetVenue(venue),track=venue==='maccas'?MACCAS_TRACK:street?CASH_DAYS_TRACK:OFFLINE_TRACK,roster=venue==='maccas'?MACCAS_NPCS:street?CASH_DAYS_NPCS:OFFLINE_NPCS;
+ if(street&&mode!=='driver')throw new RangeError('Street racing needs two entrants');
+ if(!['strip','cash-days','maccas'].includes(venue)||!['driver','guest'].includes(mode)||!['left','right','coin'].includes(laneChoice)||![0,1].includes(coinBit)||!player)throw new RangeError('Invalid offline race');
  if(mode==='driver'&&!roster.some(x=>x.id===opponentId))throw new RangeError('Choose an offline opponent');
  if(mode==='guest'&&opponentId!==null)throw new RangeError('Guest runs are solo');
  const myLane=laneChoice==='coin'?(coinBit?'right':'left'):laneChoice,otherLane=myLane==='left'?'right':'left';
