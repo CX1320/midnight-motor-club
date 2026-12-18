@@ -383,49 +383,78 @@ for(const car of garageCars){
 assert.match(game,/image:renderAngledTyre\(crop\(im/);
 console.log('Rounded tyre barrel, real projected width, tread geometry, recessed original wheel face and unchanged wheel fit checked for all starters.');
 
-// Shelf storage browser: nine slots with one assigned test tote. No fake
-// player inventory; exercise a large owned-parts fixture offline.
-const partModel=vm.runInNewContext(game.slice(game.indexOf('const PART_TYPES='),game.indexOf('function show(name)'))+'\n({TOTE_SLOTS,ACTIVE_TOTES,PART_TYPES,indexOwnedParts,filterOwnedParts,partsPage,getPartTypes,ownedSpareParts})',{window:{MMCAccount:{}}});
+// Nine fixed tote categories, automatic visibility based on stock and
+// one permanent, non-tradeable starter service entitlement per profile.
+const partSource=game.slice(game.indexOf('const PART_TYPES='),game.indexOf('function show(name)'));
+const partModelContext={state:{id:'01',cash:500,rep:0},window:{MMCAccount:{}}};
+const partModel=vm.runInNewContext(partSource+'\n({TOTE_SLOTS,ACTIVE_TOTES,PART_TYPES,DADS_OLD_OIL,stockedTotes,indexOwnedParts,filterOwnedParts,partsPage,getPartTypes,ownedSpareParts})',partModelContext);
 assert.equal(partModel.TOTE_SLOTS.length,9);
 assert.equal(new Set(partModel.TOTE_SLOTS.map(p=>p.x+','+p.y)).size,9);
-assert.equal(partModel.ACTIVE_TOTES.length,1);assert.equal(partModel.ACTIVE_TOTES[0].category,'Consumables');
+assert.equal(partModel.ACTIVE_TOTES.length,9);assert.equal(new Set(partModel.ACTIVE_TOTES.map(t=>t.slot)).size,9);
+assert.equal(new Set(partModel.ACTIVE_TOTES.map(t=>t.category)).size,9);
+assert.equal(Object.keys(partModel.PART_TYPES).length,9);
+assert.ok(partModel.ACTIVE_TOTES.every(t=>Object.hasOwn(partModel.PART_TYPES,t.category)));
 assert.ok(partModel.PART_TYPES.Consumables.includes('Engine oil'));assert.ok(partModel.PART_TYPES.Consumables.includes('Oil filters'));assert.ok(partModel.PART_TYPES.Consumables.includes('Air filters'));
-assert.equal(partModel.ownedSpareParts().length,0);
+let entitlement=partModel.ownedSpareParts();
+assert.equal(entitlement.length,1);
+assert.equal(entitlement[0].name,"Dad's old oil");assert.equal(entitlement[0].volumeLitres,5);
+assert.equal(entitlement[0].unlimited,true);assert.equal(entitlement[0].price,0);assert.equal(entitlement[0].canSell,false);assert.equal(entitlement[0].canTrade,false);
+assert.equal(partModel.stockedTotes(entitlement).length,1);
+assert.equal(partModel.stockedTotes(entitlement)[0].category,'Consumables');
+// Every starter profile receives the same entitlement independently, never
+// an accumulating duplicate (even if a future inventory supplies the same ID).
+for(const id of ['01','02','03']){
+ partModelContext.state={id,cash:500,rep:0};
+ partModelContext.window.MMCAccount.getOwnedSpareParts=()=>[{id:entitlement[0].id,name:'Spoofed oil',category:'Engine',type:'Blocks'}];
+ const oil=partModel.ownedSpareParts();assert.equal(oil.length,1);assert.equal(oil[0].name,"Dad's old oil");assert.equal(oil[0].unlimited,true);
+}
+partModelContext.state=null;assert.equal(partModel.ownedSpareParts().length,0);
 const fixture=Array.from({length:1000},(_,i)=>({id:'test-'+i,name:'Filter '+String(i).padStart(4,'0'),category:'Consumables',type:i%2?'Oil filters':'Air filters',condition:100-i%40}));
-const indexed=partModel.indexOwnedParts([...fixture,fixture[0],null,{id:'invalid'}]);
+const indexed=partModel.indexOwnedParts([...fixture,fixture[0],null,{id:'invalid'},{id:'zero',name:'No stock',category:'Engine',type:'Blocks',quantity:0}]);
 assert.equal(indexed.length,1000);
 const filtered=partModel.filterOwnedParts(indexed,'Consumables','Oil filters');
 assert.equal(filtered.length,500);
 const page1=partModel.partsPage(filtered,0),page15=partModel.partsPage(filtered,100);
 assert.equal(page1.rows.length,35);assert.equal(page1.pages,15);assert.equal(page15.current,14);assert.equal(page15.rows.length,10);
 assert.equal(new Set(Array.from({length:15},(_,i)=>partModel.partsPage(filtered,i).rows).flat().map(p=>p.id)).size,500);
-cg.busy=false;cg.scene='garage';callbacks['shelves:click']();
-assert.equal(cg.scene,'parts');assert.equal(cg.$('parts').hidden,false);assert.equal(cg.bg.hidden,true);assert.equal(cg.car.hidden,true);assert.equal(cg.shelves.hidden,true);assert.equal(cg.$('options-toggle').disabled,true);
-assert.equal(cg.$('parts-total').textContent,'0 stored');assert.equal(cg.$('parts-title').textContent,'Consumables');assert.equal(cg.$('parts-browser').hidden,true);assert.equal(cg.$('parts-empty-state').hidden,false);assert.equal(cg.$('parts-details').hidden,true);assert.equal(cg.$('part-types').children.length,0);
-callbacks['parts-back:click']();assert.equal(cg.scene,'garage');assert.equal(cg.$('parts').hidden,true);assert.equal(cg.shelves.hidden,false);
-vm.runInNewContext('renderGarageTotes()',cg);assert.equal(cg.$('tote-slots').children.length,1);
-cg.$('tote-slots').children[0].onclick();assert.equal(cg.scene,'parts');
-assert.equal(cg.$('parts-title').textContent,'Consumables');
-assert.equal(cg.$('part-types').children.length,0);
-callbacks['parts-back:click']();
-// Mixed stock: other totes (including another category with a matching type)
-// must never leak into this tote. Empty types disappear, details appear only
-// when a real owned instance is selected.
-cg.window.MMCAccount.getOwnedSpareParts=()=>[...fixture,{id:'other-1',name:'Turbo',category:'Intake & boost',type:'Turbochargers'},{id:'other-2',name:'Performance filter',category:'Intake & boost',type:'Air filters'}];
+const aliases=partModel.indexOwnedParts([{id:'a',name:'Radiator',category:'Cooling',type:'Radiators'},{id:'b',name:'Nitrous kit',category:'Nitrous',type:'Kits'},{id:'c',name:'Rotor',category:'Brakes',type:'Rotors'}]);
+assert.equal(aliases.find(p=>p.id==='a').category,'Exhaust & cooling');assert.equal(aliases.find(p=>p.id==='b').type,'Nitrous kits');assert.equal(aliases.find(p=>p.id==='c').category,'Suspension & brakes');
+cg.busy=false;cg.scene='garage';vm.runInNewContext("show('garage')",cg);
+assert.equal(cg.shelves.hidden,true);assert.equal(cg.$('tote-slots').children.length,1);
+callbacks['shelves:click']();assert.equal(cg.scene,'garage');
+vm.runInNewContext("openShelf('Engine')",cg);assert.equal(cg.scene,'garage'); // no invisible empty-tote access
 cg.$('tote-slots').children[0].onclick();
-assert.equal(cg.$('parts-total').textContent,'1000 stored');
+assert.equal(cg.scene,'parts');assert.equal(cg.$('parts').hidden,false);assert.equal(cg.bg.hidden,true);assert.equal(cg.car.hidden,true);assert.equal(cg.shelves.hidden,true);assert.equal(cg.$('options-toggle').disabled,true);
+assert.equal(cg.$('parts-total').textContent,'1 stored');assert.equal(cg.$('parts-title').textContent,'Consumables');
 assert.equal(cg.$('parts-browser').hidden,false);assert.equal(cg.$('parts-empty-state').hidden,true);
+assert.equal(cg.$('part-types').children.length,1);assert.equal(cg.$('part-types').children[0].children[0].textContent,'Engine oil');
+assert.equal(cg.$('part-items').children[0].children[0].textContent,"Dad's old oil");assert.equal(cg.$('part-items').children[0].children[1].textContent,'∞');
+cg.$('part-items').children[0].onclick();assert.match(cg.$('part-info').textContent,/5 L · Unlimited use/);
+callbacks['parts-back:click']();assert.equal(cg.scene,'garage');assert.equal(cg.$('parts').hidden,true);assert.equal(cg.$('tote-slots').children.length,1);
+// Mixed stock: only occupied totes render; a shared type name must not
+// leak another tote's inventory. All three visible totes open their own list.
+cg.window.MMCAccount.getOwnedSpareParts=()=>[...fixture,{id:'other-1',name:'Turbo',category:'Intake & boost',type:'Turbochargers'},{id:'other-2',name:'Performance filter',category:'Intake & boost',type:'Air filters'},{id:'other-3',name:'Used head',category:'Engine',type:'Cylinder heads'}];
+vm.runInNewContext("show('garage')",cg);
+assert.equal(cg.$('tote-slots').children.length,3);
+cg.$('tote-slots').children.find(n=>n.dataset.category==='Engine').onclick();
+assert.equal(cg.$('parts-title').textContent,'Engine');assert.equal(cg.$('parts-total').textContent,'1 stored');assert.equal(cg.$('part-items').children[0].children[0].textContent,'Used head');
+callbacks['parts-back:click']();cg.$('tote-slots').children.find(n=>n.dataset.category==='Consumables').onclick();
+assert.equal(cg.$('parts-total').textContent,'1001 stored');
 const activeTypes=cg.$('part-types').children;
-assert.deepEqual(activeTypes.map(n=>n.children[0].textContent),['Oil filters','Air filters']);
+assert.deepEqual(activeTypes.map(n=>n.children[0].textContent),['Engine oil','Oil filters','Air filters']);
 assert.equal(activeTypes[0]['aria-pressed'],'true');
-assert.equal(cg.$('part-items').children.length,35);
+activeTypes[1].onclick();assert.equal(cg.$('part-items').children.length,35);
 assert.ok(cg.$('part-items').children.every(n=>n.children[0].textContent.startsWith('Filter ')));
-activeTypes[1].onclick();assert.ok(cg.$('part-items').children.every(n=>n.children[0].textContent!=='Performance filter'));
+cg.$('part-types').children[2].onclick();assert.ok(cg.$('part-items').children.every(n=>n.children[0].textContent!=='Performance filter'));
 cg.$('part-items').children[0].onclick();assert.equal(cg.$('parts-details').hidden,false);
 assert.match(cg.$('part-info').textContent,/Condition:/);
 callbacks['parts-next:click']();assert.equal(cg.$('parts-details').hidden,true);
 assert.equal(cg.$('parts-page-count').textContent,'2 / 15');
-callbacks['parts-back:click']();cg.busy=true;callbacks['shelves:click']();assert.equal(cg.scene,'garage');
+callbacks['parts-back:click']();cg.window.MMCAccount.getOwnedSpareParts=()=>[];
+vm.runInNewContext("show('garage')",cg);assert.equal(cg.$('tote-slots').children.length,1);
+assert.equal(cg.$('tote-slots').children[0].dataset.category,'Consumables');
+vm.runInNewContext("requestedPartCategory='Engine';show('parts')",cg);assert.equal(cg.scene,'garage');
+cg.busy=true;cg.$('tote-slots').children[0].onclick();assert.equal(cg.scene,'garage');
 assert.match(input,/scene==='parts'\)return activate\(\$\('parts-back'\)\)/);
 assert.match(input,/\[data-parts-scroll\]/);
 assert.doesNotMatch(html,/id="part-categories"/);
@@ -433,4 +462,4 @@ assert.match(html,/id="parts-empty-state" hidden>This tote is empty/);
 assert.match(html,/id="part-types" class="parts-list" data-parts-scroll/);
 assert.match(html,/id="part-items" class="parts-list" data-parts-scroll/);
 assert.match(html,/grid-template-columns:minmax\(0,38fr\) minmax\(0,62fr\)/);
-console.log('Nine tote positions, tote-only stock, nonempty types, clean empty state, mixed-category isolation, 1000 owned parts pagination, and controller scrolling checked.');
+console.log('All nine tote categories, stock-only visibility, hidden empty totes, permanent Dad’s oil entitlement, category isolation, and large-inventory paging checked.');

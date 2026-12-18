@@ -223,34 +223,54 @@ function renderCollection(){
 // Shared hierarchical parts browser: categories -> types -> owned instances.
 // No catalogue entries are granted to the player by opening the shelves.
 const PART_TYPES=Object.freeze({
- 'Consumables':['Engine oil','Oil filters','Air filters','Fuel filters','Spark plugs','Coolant','Brake fluid','Gear oil','Other service items'],
+ 'Consumables':['Engine oil','Oil filters','Air filters','Fuel filters','Spark plugs','Coolant','Brake fluid','Gear oil','Other service items','Fluids','Oils'],
  'Engine':['Complete engines','Blocks','Cylinder heads','Pistons','Connecting rods','Crankshafts','Camshafts','Valvetrain','Gaskets'],
- 'Intake & boost':['Air filters','Intake manifolds','Throttle bodies','Turbochargers','Superchargers','Intercoolers','Boost control'],
- 'Fuel system':['Fuel pumps','Injectors','Fuel rails','Regulators','Carburettors','Fuel tanks'],
- 'Ignition & electronics':['ECUs','Ignition coils','Spark plugs','Wiring','Gauges','Sensors'],
- 'Exhaust':['Headers','Manifolds','Downpipes','Catalytic converters','Mufflers','Piping'],
- 'Cooling':['Radiators','Fans','Oil coolers','Water pumps','Hoses'],
+ 'Intake & boost':['Air filters','Intake manifolds','Throttle bodies','Turbochargers','Superchargers','Intercoolers','Boost control','Nitrous kits','Nitrous bottles','Nitrous jets','Nitrous solenoids'],
+ 'Fuel & ignition':['Fuel pumps','Injectors','Fuel rails','Regulators','Carburettors','Fuel tanks','ECUs','Ignition coils','Spark plugs','Wiring','Gauges','Sensors'],
+ 'Exhaust & cooling':['Headers','Manifolds','Downpipes','Catalytic converters','Mufflers','Piping','Radiators','Fans','Oil coolers','Water pumps','Hoses'],
  'Drivetrain':['Clutches','Gearboxes','Torque converters','Differentials','Axles','Driveshafts','Flywheels'],
- 'Suspension & steering':['Springs','Dampers','Coilovers','Sway bars','Bushes','Steering'],
+ 'Suspension & brakes':['Springs','Dampers','Coilovers','Sway bars','Bushes','Steering','Rotors','Calipers','Pads','Brake lines','Master cylinders'],
  'Wheels & tyres':['Wheels','Street tyres','Drag tyres','Other tyres'],
- 'Brakes':['Rotors','Calipers','Pads','Brake lines','Master cylinders'],
- 'Body & interior':['Body panels','Body kits','Seats','Interior trim','Accessories'],
- 'Nitrous':['Kits','Bottles','Jets','Solenoids'],
- 'Safety':['Roll cages','Harnesses','Fire systems'],
- 'Fluids & other':['Oils','Coolant','Fluids','Other']
+ 'Body & safety':['Body panels','Body kits','Seats','Interior trim','Accessories','Roll cages','Harnesses','Fire systems','Other']
 });
-// Nine physical positions: three levels, three totes per level. Only the
-// first position is assigned for now; further categories are design decisions.
+const PART_CATEGORY_ALIASES=Object.freeze({
+ 'Fuel system':'Fuel & ignition','Ignition & electronics':'Fuel & ignition',
+ 'Exhaust':'Exhaust & cooling','Cooling':'Exhaust & cooling',
+ 'Suspension & steering':'Suspension & brakes','Brakes':'Suspension & brakes',
+ 'Body & interior':'Body & safety','Safety':'Body & safety','Nitrous':'Intake & boost',
+ 'Fluids & other':'Consumables'
+});
+// All nine physical positions are permanently assigned. Only a tote with
+// actual stock is rendered or available to click.
 const TOTE_SLOTS=Object.freeze(Array.from({length:9},(_,i)=>({id:i+1,x:73.5+(i%3)*7.1,y:39.5+Math.floor(i/3)*10.65})));
-const ACTIVE_TOTES=Object.freeze([{slot:1,category:'Consumables',label:'SERVICE'}]);
+const ACTIVE_TOTES=Object.freeze([
+ {slot:1,category:'Consumables',label:'SERVICE'},
+ {slot:2,category:'Engine',label:'ENGINE'},
+ {slot:3,category:'Intake & boost',label:'BOOST'},
+ {slot:4,category:'Fuel & ignition',label:'FUEL/ELEC'},
+ {slot:5,category:'Exhaust & cooling',label:'EXH/COOL'},
+ {slot:6,category:'Drivetrain',label:'DRIVELINE'},
+ {slot:7,category:'Suspension & brakes',label:'CHASSIS'},
+ {slot:8,category:'Wheels & tyres',label:'WHEELS'},
+ {slot:9,category:'Body & safety',label:'BODY'}
+].map(Object.freeze));
+const DADS_OLD_OIL=Object.freeze({
+ id:'garage-entitlement:dad-oil',name:"Dad's old oil",category:'Consumables',type:'Engine oil',
+ volumeLitres:5,unlimited:true,price:0,canSell:false,canTrade:false,
+ source:'garage-entitlement',notes:'Dad lets you use his old oil for free.'
+});
+function stockedTotes(items){
+ const categories=new Set(items.map(p=>p.category));
+ return ACTIVE_TOTES.filter(t=>categories.has(t.category));
+}
 let requestedPartCategory='';
-function openShelf(category=ACTIVE_TOTES[0]?.category){
- if(scene!=='garage'||busy||!state||buttonTimer||!ACTIVE_TOTES.some(t=>t.category===category))return;
+function openShelf(category){
+ if(scene!=='garage'||busy||!state||buttonTimer||!stockedTotes(ownedSpareParts()).some(t=>t.category===category))return;
  requestedPartCategory=category;show('parts');
 }
 function renderGarageTotes(){
  const layer=$('tote-slots');layer.replaceChildren();
- for(const tote of ACTIVE_TOTES){
+ for(const tote of stockedTotes(ownedSpareParts())){
   const slot=TOTE_SLOTS.find(s=>s.id===tote.slot);if(!slot)continue;
   const button=document.createElement('button');button.type='button';button.className='shelf-tote';
   button.style.left=slot.x+'%';button.style.top=slot.y+'%';button.dataset.category=tote.category;
@@ -263,9 +283,11 @@ const PARTS_PER_PAGE=35;
 function indexOwnedParts(records){
  const result=[],ids=new Set();
  for(const record of Array.isArray(records)?records:[]){
-  if(!record||typeof record.id!=='string'||!record.id||ids.has(record.id)||typeof record.name!=='string'||!record.name.trim())continue;
-  const category=Object.hasOwn(PART_TYPES,record.category)?record.category:'Fluids & other';
-  const type=PART_TYPES[category].includes(record.type)?record.type:'Other';
+  if(!record||typeof record.id!=='string'||!record.id||ids.has(record.id)||typeof record.name!=='string'||!record.name.trim()||(typeof record.quantity==='number'&&(!Number.isFinite(record.quantity)||record.quantity<=0)))continue;
+  const alias=Object.hasOwn(PART_CATEGORY_ALIASES,record.category)?PART_CATEGORY_ALIASES[record.category]:record.category;
+  const category=Object.hasOwn(PART_TYPES,alias)?alias:'Body & safety';
+  const candidate=record.category==='Nitrous'&&typeof record.type==='string'?'Nitrous '+record.type.toLowerCase():record.type;
+  const type=PART_TYPES[category].includes(candidate)?candidate:category==='Consumables'?'Other service items':'Other';
   ids.add(record.id);result.push({...record,category,type});
  }
  return result.sort((a,b)=>a.name.localeCompare(b.name)||a.id.localeCompare(b.id));
@@ -281,9 +303,14 @@ function partsPage(items,page){
  const pages=Math.max(1,Math.ceil(items.length/PARTS_PER_PAGE)),current=Math.max(0,Math.min(pages-1,Number.isInteger(page)?page:0));
  return {rows:items.slice(current*PARTS_PER_PAGE,(current+1)*PARTS_PER_PAGE),current,pages};
 }
-// Account-owned inventory adapter. Current profiles have no spare-part
-// acquisition source yet. Future server-owned inventory plugs in here.
-function ownedSpareParts(){return indexOwnedParts(window.MMCAccount.getOwnedSpareParts?.()??[]);}
+// The garage entitlement is derived from each verified existing or newly
+// created profile, independently of purchased stock. It cannot be depleted,
+// duplicated or traded; a future service action must respect unlimited=true.
+function ownedSpareParts(){
+ if(!state)return [];
+ const records=window.MMCAccount.getOwnedSpareParts?.();
+ return indexOwnedParts([DADS_OLD_OIL,...(Array.isArray(records)?records:[])]);
+}
 let partsStock=[],partCategory='',partType='',partSelection=null,partPage=0;
 function partRow(label,count,pressed,action){
  const row=document.createElement('button');row.type='button';row.className='parts-row';row.setAttribute('aria-pressed',String(pressed));
@@ -297,6 +324,8 @@ function renderPartDetails(){
  $('part-name').textContent=part?part.name:'';
  const info=[];
  if(part){
+  if(Number.isFinite(part.volumeLitres))info.push(part.volumeLitres+' L');
+  if(part.unlimited)info.push('Unlimited use');
   if(Number.isFinite(part.condition))info.push('Condition: '+Math.max(0,Math.min(100,Math.round(part.condition)))+'%');
   if(typeof part.compatibility==='string'&&part.compatibility)info.push(part.compatibility);
   if(typeof part.notes==='string'&&part.notes)info.push(part.notes);
@@ -316,7 +345,7 @@ function renderPartItems(){
  const list=$('part-items');list.replaceChildren();
  const shown=partsPage(filterOwnedParts(partsStock,partCategory,partType),partPage);partPage=shown.current;
  if(!shown.rows.length){const empty=document.createElement('p');empty.className='parts-empty';empty.textContent='No spare parts stored here.';list.append(empty);}
- else for(const part of shown.rows)list.append(partRow(part.name,null,part.id===partSelection,()=>{
+ else for(const part of shown.rows)list.append(partRow(part.name,part.unlimited?'∞':null,part.id===partSelection,()=>{
   partSelection=part.id;
   for(let i=0;i<shown.rows.length;i++)list.children[i].setAttribute('aria-pressed',String(shown.rows[i].id===partSelection));
   renderPartDetails();
@@ -326,11 +355,12 @@ function renderPartItems(){
  $('parts-pagination').hidden=shown.pages<=1;list.scrollTop=0;renderPartDetails();
 }
 function openParts(){
- // Resolve the physical tote before indexing its contents; no "all parts"
- // route is exposed from a tote. The first tote is the sole shelf shortcut.
- const tote=ACTIVE_TOTES.find(t=>t.category===requestedPartCategory)||ACTIVE_TOTES[0];
- requestedPartCategory='';partCategory=tote?.category||'';
- partsStock=partCategory?filterOwnedParts(ownedSpareParts(),partCategory,''):[];
+ // Only a stocked tote may open. A specific tote that became empty
+ // during reload returns to the garage, never another tote's contents.
+ const inventory=ownedSpareParts(),visible=stockedTotes(inventory);
+ const tote=requestedPartCategory?visible.find(t=>t.category===requestedPartCategory):visible[0];
+ requestedPartCategory='';if(!tote){show('garage');return;}partCategory=tote.category;
+ partsStock=partCategory?filterOwnedParts(inventory,partCategory,''):[];
  partType=getPartTypes(partsStock,partCategory)[0]||'';partPage=0;partSelection=null;
  $('parts-title').textContent=partCategory||'Spare parts';
  $('parts-total').textContent=partsStock.length+' stored';
@@ -347,16 +377,17 @@ function show(name){
  game.style.setProperty('--aspect',name==='map'?'1.333333':'1.5');
  $('choose').hidden=name!=='choose';$('collection').hidden=name!=='collection';$('parts').hidden=name!=='parts';
  bg.hidden=!inGarage&&name!=='map';car.hidden=!inGarage;home.hidden=name!=='map';
- keys.hidden=!inGarage;keys.disabled=name==='collection'||busy;sky.hidden=name!=='garage';shelves.hidden=name!=='garage'||ACTIVE_TOTES.length!==1;shelves.disabled=name!=='garage'||busy||ACTIVE_TOTES.length!==1;$('tote-slots').hidden=name!=='garage';
+ keys.hidden=!inGarage;keys.disabled=name==='collection'||busy;sky.hidden=name!=='garage';shelves.hidden=true;shelves.disabled=true;$('tote-slots').hidden=name!=='garage';
  $('options-toggle').disabled=name==='collection'||name==='parts';
  if(inGarage){bg.src=L+'mum-and-dads-garage/garage.png';parkGarage(selected);status('');}
+ if(name==='garage')renderGarageTotes();
  if(name==='map'){bg.src=L+'town-map/town-map.png';homeImage.src=H+'home-idle.png';home.dataset.down='false';status('');}
  if(name==='collection'){
   renderCollection();status('');void refreshPlate();
   const first=$('owned-cars').querySelector('button[aria-pressed="true"]');(first||collectionBack).focus({preventScroll:true});
  }else if(name==='parts'){status('');openParts();}
  else if(wasCollection&&name==='garage')keys.focus({preventScroll:true});
- else if(wasParts&&name==='garage'){const tote=Array.from($('tote-slots').children).find(b=>b.dataset.category===partCategory);(tote||shelves).focus({preventScroll:true});}
+ else if(wasParts&&name==='garage'){const tote=Array.from($('tote-slots').children).find(b=>b.dataset.category===partCategory);(tote||keys).focus({preventScroll:true});}
  hud();
 }
 async function pick(c){
@@ -367,10 +398,10 @@ async function pick(c){
  catch(e){status('Could not save your starter car. Check your connection and retry.');console.warn('Profile creation deferred:',e);}
  finally{busy=false;choices.forEach(b=>b.disabled=false);}
 }
-function drive(from,to,done){busy=true;keys.disabled=true;sky.disabled=true;shelves.disabled=true;home.disabled=true;car.style.left=from+'%';drawGarage(canvas,selected);const start=performance.now();function frame(now){let t=Math.min(1,(now-start)/700);let x=from+(to-from)*t;car.style.left=x+'%';drawGarage(canvas,selected,(x-from)*.22);if(t<1)requestAnimationFrame(frame);else{busy=false;keys.disabled=false;sky.disabled=false;shelves.disabled=false;home.disabled=false;done();}}requestAnimationFrame(frame);}
+function drive(from,to,done){busy=true;keys.disabled=true;sky.disabled=true;shelves.disabled=true;home.disabled=true;car.style.left=from+'%';drawGarage(canvas,selected);const start=performance.now();function frame(now){let t=Math.min(1,(now-start)/700);let x=from+(to-from)*t;car.style.left=x+'%';drawGarage(canvas,selected,(x-from)*.22);if(t<1)requestAnimationFrame(frame);else{busy=false;keys.disabled=false;sky.disabled=false;shelves.disabled=true;home.disabled=false;done();}}requestAnimationFrame(frame);}
 keys.addEventListener('click',()=>{if(scene!=='garage'||busy||!state||buttonTimer)return;show('collection');});
 sky.addEventListener('click',()=>{if(scene!=='garage'||busy||!state||buttonTimer)return;drive(GARAGE.parkX,GARAGE.offscreenX,()=>show('map'));});
-shelves.addEventListener('click',()=>openShelf());
+shelves.addEventListener('click',()=>{});
 $('parts-back').addEventListener('click',()=>{if(scene==='parts'&&!busy&&state)show('garage');});
 $('parts-prev').addEventListener('click',()=>{if(scene!=='parts'||partPage===0)return;partPage--;partSelection=null;renderPartItems();});
 $('parts-next').addEventListener('click',()=>{if(scene!=='parts'||$('parts-next').disabled)return;partPage++;partSelection=null;renderPartItems();});
@@ -379,7 +410,7 @@ collectionSelect.addEventListener('click',()=>selectOwnedCar(highlighted));
 $('plate-retry').addEventListener('click',()=>{void refreshPlate();});
 function press(on){if(scene!=='map'||busy)return;home.dataset.down=String(on);homeImage.src=H+(on?'home-pressed.png':'home-idle.png');}
 home.addEventListener('pointerdown',()=>press(true));home.addEventListener('pointercancel',()=>press(false));home.addEventListener('pointerleave',()=>{if(!buttonTimer)press(false)});home.addEventListener('pointerenter',e=>{if(e.pointerType==='mouse'&&!busy)homeImage.src=H+'home-hover.png';});home.addEventListener('pointerup',()=>{if(!buttonTimer)press(false)});home.addEventListener('click',()=>{if(scene!=='map'||busy||buttonTimer)return;press(true);buttonTimer=setTimeout(()=>{buttonTimer=0;press(false);show('garage');drive(GARAGE.offscreenX,GARAGE.parkX,()=>status(''));},140);});
-async function init(){try{state=read();renderGarageTotes();await Promise.all([loadImage(L+'mum-and-dads-garage/garage.png'),loadImage(L+'town-map/town-map.png'),...['idle','hover','pressed'].map(n=>loadImage(H+'home-'+n+'.png')),...cars.map(async c=>{let im=await loadImage(C+c.file);c.body=crop(im,0,0,635,280,c.checker);c.tire=crop(im,...c.wheel,c.checker);prepareFrontPose(c,im);})]);if(!state)for(const c of cars)$('choices').append(makeCarCard(c,'Choose',()=>pick(c)));if(state){selected=cars.find(c=>c.id===state.id);show('garage')}else{show('choose');status('')}}catch(e){status(e.message+' — refresh to retry.');console.error(e)}}
+async function init(){try{state=read();await Promise.all([loadImage(L+'mum-and-dads-garage/garage.png'),loadImage(L+'town-map/town-map.png'),...['idle','hover','pressed'].map(n=>loadImage(H+'home-'+n+'.png')),...cars.map(async c=>{let im=await loadImage(C+c.file);c.body=crop(im,0,0,635,280,c.checker);c.tire=crop(im,...c.wheel,c.checker);prepareFrontPose(c,im);})]);if(!state)for(const c of cars)$('choices').append(makeCarCard(c,'Choose',()=>pick(c)));if(state){selected=cars.find(c=>c.id===state.id);show('garage')}else{show('choose');status('')}}catch(e){status(e.message+' — refresh to retry.');console.error(e)}}
 
 /* Auto-update: fetch only a tiny release manifest every five seconds in safe menus.
    Download the new entry point/script only after detecting a newer version.
