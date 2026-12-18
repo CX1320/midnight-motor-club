@@ -92,3 +92,9 @@ body{display:flex;flex-direction:column;align-items:center;justify-content:cente
 
 /* Keep the standard neutral backdrop for the spare-parts menu in landscape. */
 #scene-frame #parts.mmc-menu-screen{background:var(--mmc-menu-backdrop)}
+
+/* Device-local master volume; native touch, mouse and keyboard range. */
+#volume-control{display:grid;grid-template-columns:1fr auto;align-items:center;gap:3px 8px;background:#1a2430;border:1px solid #718094;border-radius:7px;padding:8px 10px;color:#f0f4f8;font-size:13px;font-weight:700}
+#volume-value{font-variant-numeric:tabular-nums;color:#d2dce7}
+#volume-slider{grid-column:1/-1;width:100%;min-width:0;height:26px;margin:0;accent-color:#d43838;cursor:pointer;touch-action:pan-y}
+#volume-slider:focus-visible{outline:2px solid #ffca42;outline-offset:2px}

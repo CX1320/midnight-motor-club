@@ -1,14 +1,17 @@
 (() => {
   'use strict';
-  const key='mmc-menu-sound', shell=document.getElementById('mmc-shell');
-  const toggle=document.getElementById('menu-sound-toggle');
+  const key='mmc-menu-sound',volumeKey='mmc-volume', shell=document.getElementById('mmc-shell');
+  const toggle=document.getElementById('menu-sound-toggle'),slider=document.getElementById('volume-slider'),volumeLabel=document.getElementById('volume-value');
   const Audio=window.AudioContext||window.webkitAudioContext;
-  let enabled=true, context=null, buffer=null;
-  try{enabled=localStorage.getItem(key)!=='off';}catch{}
+  let enabled=true,volume=100,context=null,buffer=null,master=null;
+  const clampVolume=value=>Math.max(0,Math.min(100,Math.round(Number(value))));
+  try{enabled=localStorage.getItem(key)!=='off';const saved=localStorage.getItem(volumeKey);if(saved!==null&&saved.trim()&&Number.isFinite(Number(saved)))volume=clampVolume(saved);}catch{}
   const isMenu=()=>!['race','racing'].includes(shell.dataset.scene);
   function sync(){
     toggle.textContent='Menu sound: '+(enabled?'On':'Off');
     toggle.setAttribute('aria-pressed',String(enabled));
+    slider.value=String(volume);volumeLabel.textContent=volume+'%';
+    if(master)master.gain.value=volume/100;
   }
   // One quiet, original mechanical transient, synthesized once on-device.
   // No network requests, looping audio, timers or external sound assets.
@@ -28,9 +31,9 @@
     return result;
   }
   function getAudio(){
-    if(!Audio||!enabled||!isMenu())return null;
+    if(!Audio||!enabled||volume===0||!isMenu())return null;
     try{
-      if(!context||context.state==='closed'){context=new Audio();buffer=null;}
+      if(!context||context.state==='closed'){context=new Audio();buffer=null;master=context.createGain();master.gain.value=volume/100;master.connect(context.destination);}
       return context;
     }catch{return null;}
   }
@@ -40,11 +43,11 @@
     if(ctx&&ctx.state==='suspended')try{Promise.resolve(ctx.resume()).catch(()=>{});}catch{}
   }
   function play(ctx){
-    if(!enabled||!isMenu()||ctx.state!=='running')return;
+    if(!enabled||volume===0||!isMenu()||ctx.state!=='running')return;
     try{
       if(!buffer)buffer=makeClick(ctx);
       const source=ctx.createBufferSource();source.buffer=buffer;
-      source.connect(ctx.destination);source.onended=()=>{try{source.disconnect();}catch{}};
+      source.connect(master);source.onended=()=>{try{source.disconnect();}catch{}};
       source.start();
     }catch{} // Sound must never interfere with the button action.
   }
@@ -66,6 +69,12 @@
     sync();
     if(enabled)clickSound(event);
   });
+  slider.addEventListener('input',()=>{
+    const next=Number(slider.value);if(!Number.isFinite(next))return;
+    volume=clampVolume(next);try{localStorage.setItem(volumeKey,String(volume));}catch{}sync();
+  });
+  slider.addEventListener('change',event=>clickSound(event));
+  window.MMCAudioSettings=Object.freeze({getVolume:()=>volume/100});
   document.addEventListener('pointerdown',unlock,{passive:true,capture:true});
   document.addEventListener('keydown',unlock,true);
   document.addEventListener('click',handleClick,true);

@@ -164,6 +164,8 @@ pad.buttons[0].value=0;tick();pad.buttons[0].value=1;tick();assert.equal(clicks,
 shellNode.dataset.scene='race';pad.buttons[0].value=0;tick();pad.buttons[0].value=1;tick();assert.equal(clicks,2);assert.equal(pointer.hidden,true);
 shellNode.dataset.scene='garage';pad.axes=[0,0,1,0];tick();assert.equal(pointer.hidden,false);
 inputHandlers.pointermove({isTrusted:true,clientX:100,clientY:120});assert.equal(pointer.hidden,true);
+// Controller A on the volume range sets the corresponding value, not a button click.
+ix.Event=class{constructor(type){this.type=type;}};const rangeEvents=[];hit.type='range';hit.min='0';hit.max='100';hit.step='1';hit.value='0';hit.getBoundingClientRect=()=>({left:50,width:100});hit.dispatchEvent=e=>rangeEvents.push(e.type);pad.axes=[0,0,0,0];pad.buttons[0].value=0;tick();pad.buttons[0].value=1;tick();assert.equal(hit.value,'50');assert.deepEqual(rangeEvents,['input','change']);assert.equal(clicks,2);
 pad=null;winHandlers.gamepaddisconnected();assert.equal(ix.window.MMCInput.getState().controller.index,null);assert.equal(pointer.hidden,true);
 console.log('Simulated gamepad movement, single click per press, race isolation and mouse takeover passed.');
 
@@ -471,26 +473,28 @@ console.log('Consumable fluids grouped under Fluid; specific fluid kind retained
 
 // Menu click audio: native and controller clicks share the same short cached
 // waveform. Unlock through a real interaction, respect mute and race gating.
-function soundEnv(preference=null){
- const listeners={},toggleEvents={},stats={starts:0,buffers:0,resumes:0,contexts:0,disconnects:0},prefs=new Map();
- if(preference!==null)prefs.set('mmc-menu-sound',preference);
+function soundEnv(preference=null,volumePreference=null){
+ const listeners={},toggleEvents={},sliderEvents={},stats={starts:0,buffers:0,resumes:0,contexts:0,disconnects:0},prefs=new Map();
+ if(preference!==null)prefs.set('mmc-menu-sound',preference);if(volumePreference!==null)prefs.set('mmc-volume',volumePreference);
  const shell={dataset:{scene:'garage'}};
  const toggle={textContent:'',setAttribute(k,v){this[k]=v;},addEventListener(n,f){toggleEvents[n]=f;}};
+ const slider={value:'100',addEventListener(n,f){sliderEvents[n]=f;}},volumeLabel={textContent:''};const soundWindow={};
  class Audio{
   constructor(){stats.contexts++;this.state='suspended';this.sampleRate=48000;this.destination={};}
   async resume(){stats.resumes++;this.state='running';}
+  createGain(){const node={gain:{value:1},connect(){}};stats.master=node;return node;}
   createBuffer(ch,length,rate){stats.buffers++;assert.equal(ch,1);assert.equal(rate,48000);assert.ok(length<=rate*.04);const data=new Float32Array(length);stats.waveform=data;return {getChannelData:()=>data};}
   createBufferSource(){return {connect(){},disconnect(){stats.disconnects++;},start(){stats.starts++;this.onended();}};}
  }
  vm.runInNewContext(read('pwa/sound-v1.3.6.js'),{
-  window:{AudioContext:Audio},document:{getElementById:id=>id==='mmc-shell'?shell:toggle,addEventListener:(n,f)=>listeners[n]=f},
+  window:Object.assign(soundWindow,{AudioContext:Audio}),document:{getElementById:id=>({'mmc-shell':shell,'menu-sound-toggle':toggle,'volume-slider':slider,'volume-value':volumeLabel}[id]),addEventListener:(n,f)=>listeners[n]=f},
   localStorage:{getItem:k=>prefs.get(k)??null,setItem:(k,v)=>prefs.set(k,v)}
  });
  const fire=(opts={})=>{
   const el={disabled:!!opts.disabled,getAttribute:()=>opts.ariaDisabled?'true':null,closest:()=>opts.hidden?{}:null};
   listeners.click({isTrusted:opts.trusted!==false,target:{closest:()=>opts.nonButton?null:el}});
  };
- return {listeners,toggleEvents,toggle,stats,prefs,shell,fire};
+ return {listeners,toggleEvents,toggle,sliderEvents,slider,volumeLabel,soundWindow,stats,prefs,shell,fire};
 }
 const sound=soundEnv();
 assert.equal(sound.toggle.textContent,'Menu sound: On');
@@ -507,5 +511,13 @@ sound.fire();assert.equal(sound.stats.starts,2);
 sound.toggleEvents.click({isTrusted:true});assert.equal(sound.toggle.textContent,'Menu sound: On');assert.equal(sound.stats.starts,3);assert.equal(sound.stats.buffers,1);assert.equal(sound.stats.disconnects,3);
 const muted=soundEnv('off');muted.listeners.pointerdown({isTrusted:true});muted.fire();assert.equal(muted.stats.contexts,0);assert.equal(muted.toggle.textContent,'Menu sound: Off');
 const firstTouch=soundEnv();firstTouch.fire();await new Promise(resolve=>setImmediate(resolve));assert.equal(firstTouch.stats.starts,1);
+const adjusted=soundEnv(null,'35');assert.equal(adjusted.slider.value,'35');assert.equal(adjusted.volumeLabel.textContent,'35%');
+adjusted.listeners.pointerdown({isTrusted:true});adjusted.fire();assert.equal(adjusted.stats.master.gain.value,.35);
+adjusted.slider.value='62';adjusted.sliderEvents.input();assert.equal(adjusted.volumeLabel.textContent,'62%');assert.equal(adjusted.prefs.get('mmc-volume'),'62');assert.equal(adjusted.stats.master.gain.value,.62);assert.equal(adjusted.soundWindow.MMCAudioSettings.getVolume(),.62);
+adjusted.sliderEvents.change({isTrusted:true});assert.equal(adjusted.stats.starts,2);
+adjusted.slider.value='0';adjusted.sliderEvents.input();adjusted.fire();assert.equal(adjusted.stats.starts,2);assert.equal(adjusted.stats.master.gain.value,0);
+adjusted.slider.value='150';adjusted.sliderEvents.input();assert.equal(adjusted.slider.value,'100');assert.equal(adjusted.stats.master.gain.value,1);
+const clamped=soundEnv(null,'-30');assert.equal(clamped.slider.value,'0');const invalid=soundEnv(null,'oops');assert.equal(invalid.slider.value,'100');
+assert.match(html,/id="volume-slider" type="range" min="0" max="100"/);
 assert.match(html,/id="menu-sound-toggle"/);assert.match(html,/pwa\/sound-v1\.3\.6\.js/);
-console.log('Menu sound waveform, one sound per button click, controller activation, autoplay unlock, mute persistence and racing isolation checked.');
+console.log('Menu sound waveform, one sound per button click, controller activation, autoplay unlock, mute/volume persistence, controller slider support and racing isolation checked.');

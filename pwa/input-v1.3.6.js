@@ -18,7 +18,7 @@
   function hidePointer(){mouseMode=false;cursor.hidden=true;clearHover();}
   function usable(el){return !!el&&!el.disabled&&el.getAttribute('aria-disabled')!=='true'&&!el.closest('[hidden]')&&el.getClientRects().length>0&&getComputedStyle(el).visibility!=='hidden';}
   function targetAtPoint(){
-    const target=document.elementFromPoint(x,y)?.closest('button,summary,a[href],[role="button"]');
+    const target=document.elementFromPoint(x,y)?.closest('button,summary,a[href],[role="button"],input[type="range"]');
     const dialog=modal();
     return usable(target)&&(!dialog||dialog.contains(target))?target:null;
   }
@@ -32,7 +32,21 @@
     const next=targetAtPoint();
     if(next!==hover){clearHover();hover=next;hover?.classList.add('mmc-controller-hover');}
   }
-  function activate(target){if(!usable(target))return false;target.focus({preventScroll:true});target.click();return true;}
+  function pointerRangeValue(target,position){
+    const bounds=target.getBoundingClientRect(),min=Number(target.min||0),max=Number(target.max||100);
+    const step=Number(target.step)||1;
+    if(!bounds.width||max<=min)return min;
+    return clamp(min+Math.round((max-min)*clamp((position-bounds.left)/bounds.width,0,1)/step)*step,min,max);
+  }
+  function activate(target){
+    if(!usable(target))return false;target.focus({preventScroll:true});
+    if(target.type==='range'){
+      const next=String(pointerRangeValue(target,x));
+      if(target.value!==next){target.value=next;target.dispatchEvent(new Event('input',{bubbles:true}));target.dispatchEvent(new Event('change',{bubbles:true}));}
+      return true;
+    }
+    target.click();return true;
+  }
   function back(){
     const dialog=modal();
     if(dialog===controls){controls.close();return true;}
@@ -51,7 +65,7 @@
   controls.addEventListener('close',()=>{if(mouseMode)redraw();else $('options-toggle').focus({preventScroll:true});});
   function keyboardTargets(){
     const root=modal()||(['collection','parts'].includes(shell.dataset.scene)?$(shell.dataset.scene):window.MMCMenu?.isOpen()?$('options-panel'):shell);
-    return [...root.querySelectorAll('button,summary,a[href],[role="button"]')].filter(usable);
+    return [...root.querySelectorAll('button,summary,a[href],[role="button"],input[type="range"]')].filter(usable);
   }
   function primaryTarget(targets){
     const id={login:'google-login',garage:'keys',map:'home',collection:'collection-select',parts:'parts-back'}[shell.dataset.scene];
@@ -73,14 +87,15 @@
   function editable(el){return !!el?.closest('input,textarea,select,[contenteditable="true"]');}
   document.addEventListener('keydown',event=>{
     keys.add(event.code||event.key);if(event.isTrusted)hidePointer();
-    if(racing()||editable(event.target)||event.altKey||event.ctrlKey||event.metaKey)return;
+    if(racing()||event.altKey||event.ctrlKey||event.metaKey)return;
     if(event.key==='Escape'&&!event.repeat&&back()){event.preventDefault();event.stopImmediatePropagation();return;}
+    if(editable(event.target))return;
     if(event.key==='Tab'&&['collection','parts'].includes(shell.dataset.scene)&&!modal()){
       const targets=keyboardTargets();if(targets.length){const i=targets.indexOf(document.activeElement),next=i<0?(event.shiftKey?targets.length-1:0):(i+(event.shiftKey?-1:1)+targets.length)%targets.length;targets[next].focus({preventScroll:true});if(shell.dataset.scene==='parts')targets[next].scrollIntoView?.({block:'nearest',inline:'nearest'});event.preventDefault();return;}
     }
     if(['ArrowLeft','ArrowRight','ArrowUp','ArrowDown'].includes(event.key)&&navigate(event.key)){event.preventDefault();return;}
     // Native keyboard activation remains intact for focused controls, including Google's popup.
-    if((event.key==='Enter'||event.key===' ')&&!event.repeat&&(!document.activeElement?.matches('button,summary,a[href],[role="button"]')||!usable(document.activeElement))){
+    if((event.key==='Enter'||event.key===' ')&&!event.repeat&&(!document.activeElement?.matches('button,summary,a[href],[role="button"],input[type="range"]')||!usable(document.activeElement))){
       const target=primaryTarget(keyboardTargets());if(target){target.focus({preventScroll:true});target.click();event.preventDefault();}
     }
   },true);
