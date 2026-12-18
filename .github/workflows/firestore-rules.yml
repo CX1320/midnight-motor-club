@@ -9,6 +9,7 @@ on:
       - '.github/scripts/test_mmc_firestore_rules.py'
       - '.github/firestore-ship.json'
       - 'firestore.rules'
+      - '.github/firestore-candidate.rules'
 
 permissions:
   contents: read
@@ -43,6 +44,20 @@ jobs:
           access_token_scopes: https://www.googleapis.com/auth/cloud-platform
           create_credentials_file: false
           export_environment_variables: false
+      - name: Compile separately staged candidate only (never publish)
+        env:
+          ACCESS_TOKEN: ${{ steps.auth.outputs.access_token }}
+        run: |
+          if git diff --name-only HEAD^ HEAD -- .github/firestore-candidate.rules | grep -qx '.github/firestore-candidate.rules' && test -f .github/firestore-candidate.rules; then
+            python3 - <<'PYCODE'
+          import pathlib, sys
+          sys.path.insert(0, ".github/scripts")
+          from mmc_firestore_rules import validate
+          source = {"files": [{"name": "firestore.rules", "content": pathlib.Path(".github/firestore-candidate.rules").read_text()}]}
+          validate(source)
+          print("STAGED CANDIDATE COMPILED — no rule created or published.")
+          PYCODE
+          fi
       - name: Check rules or publish approved SHIP receipt
         env:
           ACCESS_TOKEN: ${{ steps.auth.outputs.access_token }}

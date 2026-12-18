@@ -81,8 +81,19 @@ def verify_isolation(token):
 def changed_receipt():
     if os.environ.get("GITHUB_EVENT_NAME")!="push" or os.environ.get("GITHUB_REF")!="refs/heads/main" or os.environ.get("GITHUB_REPOSITORY")!=REPO:
         fail("Publishing is only permitted from MMC main push runs.")
-    changed=subprocess.check_output(["git","diff","--name-only","HEAD^","HEAD","--",str(RECEIPT)],text=True).strip()
-    return changed==str(RECEIPT)
+    def git(*args): return subprocess.check_output(["git",*args],text=True).strip()
+    head=git("rev-parse","HEAD")
+    parent=git("rev-parse","HEAD^1")
+    event=json.loads(Path(os.environ["GITHUB_EVENT_PATH"]).read_text())
+    if event.get("after")!=head or event.get("ref")!="refs/heads/main" or head!=os.environ.get("GITHUB_SHA"):
+        fail("Trigger metadata does not match checked-out commit.")
+    changed=git("diff","--name-only",parent,head,"--",str(RECEIPT))==str(RECEIPT)
+    if not changed: return False
+    if not git("log","-1","--format=%s").startswith("SHIP:") or event.get("before")!=parent:
+        fail("Catalogue receipt changed without a direct SHIP commit.")
+    if not RECEIPT.is_file() or RECEIPT.is_symlink() or not MANIFEST.is_file() or MANIFEST.is_symlink():
+        fail("Invalid catalogue manifest or receipt file.")
+    return True
 
 def integer(x,minval,maxval): return type(x) is int and minval<=x<=maxval
 
