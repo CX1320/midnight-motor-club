@@ -46,6 +46,8 @@ service cloud.firestore {
         && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['transmission'])
         && validTransmission(request.resource.data.transmission);
       allow update: if isGoogleOwner() && validShopPurchase();
+      allow update: if isGoogleOwner() && validPerformanceDebit(uid);
+      allow update: if isGoogleOwner() && validPitDebit(uid);
       function validShopPurchase() {
         let d = request.resource.data;
         let price = shopPrice(d.shopPurchase);
@@ -151,7 +153,7 @@ service cloud.firestore {
       return kinds.get(sku,'');
     }
     function shopPrice(sku) {
-      return sku == 'shop-pack' ? 120 : sku == 'pit-pack' ? 132 : 0;
+      return sku == 'shop-pack' ? 120 : 0;
     }
     function shopStockWritten(uid,collection,sku) {
       return getAfter(/databases/$(database)/documents/$(collection)/$(uid)/items/$(sku)).data.purchasedAt == request.time;
@@ -298,7 +300,7 @@ service cloud.firestore {
         && ((kind == 'coolant' && resource.data.condition > 0 && drained())
           || (kind == 'coolant' && resource.data.condition == 0 && fitted())
           || (kind == 'filter' && resource.data.installed && removed(resource.data.condition))
-          || (kind in ['filter','plug'] && fitted()) || cleaned());
+          || (kind in ['filter','plug'] && fitted()) || cleaned() || factoryPitReplacement(plate,kind));
       allow list, delete: if false;
     }
     match /serviceStock/{uid}/items/{id} {
@@ -433,6 +435,185 @@ service cloud.firestore {
         && request.resource.data.version == version
         && request.resource.data.acceptedAt == request.time;
       allow update, delete, list: if false;
+    }
+    // Read-only catalogue managed by the project owner. New models/parts
+    // can be added to it without hard-coding SKU names or prices in rules.
+    function performanceProfile(uid) {
+      return /databases/$(database)/documents/profiles/$(uid);
+    }
+    function performancePart(id) {
+      return /databases/$(database)/documents/partsCatalog/$(id);
+    }
+    function performanceStock(uid,id) {
+      return /databases/$(database)/documents/upgradeStock/$(uid)/items/$(id);
+    }
+    function buildSlot(plate,slotId) {
+      return /databases/$(database)/documents/vehicleBuilds/$(plate)/slots/$(slotId);
+    }
+    function slotIdValid(slotId) { return slotId.matches('^[A-Za-z0-9_-]{1,80}$'); }
+    function performanceId(id) { return id is string && id.matches('^[A-Za-z0-9_-]{16,80}$'); }
+    function catalogIdValid(id) { return id is string && id.matches('^[A-Za-z0-9_-]{1,100}$'); }
+    function ownedCatalogFits(uid,c) {
+      let p = get(performanceProfile(uid)).data;
+      return p.id in c.fitmentModelIds && p.transmission in c.fitmentTransmissions;
+    }
+    function validOffer(uid,c) {
+      return c.enabled == true && c.price is int && c.price > 0 && c.price <= 100000000
+        && c.initialCondition == 100 && ownedCatalogFits(uid,c);
+    }
+    function validPerformanceDebit(uid) {
+      let d = request.resource.data;
+      let id = d.upgradePurchaseId;
+      let stock = performanceStock(uid,id);
+      let item = getAfter(stock).data;
+      let c = get(performancePart(item.catalogId)).data;
+      return d.diff(resource.data).affectedKeys().hasOnly(['cash','upgradePurchaseId','upgradePurchaseAt'])
+        && performanceId(id) && !exists(stock) && d.upgradePurchaseAt == request.time
+        && validOffer(uid,c) && item.purchasedAt == request.time
+        && item.paidPrice == c.price && d.cash == resource.data.cash - c.price && d.cash >= 0;
+    }
+    function replacementPrice(kind) { return kind == 'filter' ? 33 : kind == 'plug' ? 44 : 0; }
+    function factoryPitDebit(uid,id,plate) {
+      let kind = id == 'factory-filter' ? 'filter' : id == 'factory-plug' ? 'plug' : '';
+      let path = /databases/$(database)/documents/vehicleService/$(plate)/items/$(kind);
+      let old = get(path).data;
+      let next = getAfter(path).data;
+      let price = replacementPrice(kind);
+      return price > 0 && old.installed == true && old.condition == 0
+        && next.installed == true && next.condition == 100 && next.action == 'pit-replace'
+        && next.updatedAt == request.time && request.resource.data.cash == resource.data.cash - price;
+    }
+    function performancePitDebit(uid,id,plate) {
+      let path = performanceStock(uid,id);
+      let old = get(path).data;
+      let next = getAfter(path).data;
+      let c = get(performancePart(old.catalogId)).data;
+      return performanceId(id) && old.fittedPlate == plate && old.fittedSlot == c.slot
+        && old.condition == 0 && next.condition == 100 && c.enabled == true
+        && c.pitPrice is int && c.pitPrice >= c.price
+        && c.pitPrice * 10 >= c.price * 11 && c.pitPrice * 10 < c.price * 11 + 10
+        && get(buildSlot(plate,c.slot)).data.instanceId == id
+        && request.resource.data.cash == resource.data.cash - c.pitPrice;
+    }
+    function validPitDebit(uid) {
+      let d = request.resource.data;
+      let plate = get(/databases/$(database)/documents/starterVehicles/$(uid)).data.plate;
+      return d.diff(resource.data).affectedKeys().hasOnly(['cash','pitReplacementId','pitReplacementAt'])
+        && d.pitReplacementId is string && d.pitReplacementAt == request.time && d.cash >= 0
+        && (d.pitReplacementId in ['factory-filter','factory-plug']
+          ? factoryPitDebit(uid,d.pitReplacementId,plate) : performancePitDebit(uid,d.pitReplacementId,plate));
+    }
+    function factoryPitReplacement(plate,kind) {
+      let uid = request.auth.uid;
+      let before = get(performanceProfile(uid)).data;
+      let after = getAfter(performanceProfile(uid)).data;
+      let d = request.resource.data;
+      return replacementPrice(kind) > 0 && resource.data.installed == true && resource.data.condition == 0
+        && d.installed == true && d.condition == 100 && d.action == 'pit-replace' && d.stockId == ''
+        && d.appearance == (kind == 'plug' ? 'normal' : '')
+        && after.pitReplacementAt == request.time && after.pitReplacementId == 'factory-' + kind
+        && after.cash == before.cash - replacementPrice(kind) && after.cash >= 0;
+    }
+    // Dedicated password-based CI identity, not a Google Cloud IAM data
+    // administrator. Existing revisions are immutable even to this identity.
+    function cataloguePublisher() {
+      return request.auth != null
+        && request.auth.uid == 'SunYaJPDDgRQ6gjIhZsXtAwk1GI3'
+        && request.auth.token.email == 'mmc-catalog-publisher@midnight-motor-club.invalid'
+        && request.auth.token.firebase.sign_in_provider == 'password';
+    }
+    function catalogueString(value) {
+      return value is string && value.size() >= 1 && value.size() <= 120;
+    }
+    function catalogueNewEntry(id) {
+      let d = request.resource.data;
+      let fields = ['partId','revision','enabled','brand','shopId','family','slot','name','category','type','price','pitPrice','initialCondition','minimumRep','fitmentModelIds','fitmentTransmissions','physics'];
+      return d.keys().hasAll(fields) && d.keys().hasOnly(fields)
+        && catalogIdValid(id) && d.partId == id
+        && catalogIdValid(d.revision) && catalogIdValid(d.shopId)
+        && catalogIdValid(d.family) && slotIdValid(d.slot)
+        && catalogueString(d.brand) && catalogueString(d.name)
+        && catalogueString(d.category) && catalogueString(d.type)
+        && d.enabled == true && d.price is int && d.price >= 1 && d.price <= 100000000
+        && d.pitPrice is int && d.pitPrice * 10 >= d.price * 11
+        && d.pitPrice * 10 < d.price * 11 + 10
+        && d.initialCondition == 100 && d.minimumRep == 0
+        && d.fitmentModelIds is list && d.fitmentModelIds.size() >= 1 && d.fitmentModelIds.size() <= 100
+        && d.fitmentTransmissions is list && d.fitmentTransmissions.size() >= 1
+        && d.fitmentTransmissions.size() <= 2
+        && d.fitmentTransmissions.hasOnly(['manual','automatic'])
+        && d.physics is map && d.physics.size() >= 1 && d.physics.size() <= 64;
+    }
+    match /partsCatalog/{id} {
+      allow get: if verifiedGoogle() || cataloguePublisher();
+      allow list: if verifiedGoogle();
+      allow create: if cataloguePublisher() && catalogueNewEntry(id);
+      allow update, delete: if false;
+    }
+    match /upgradeStock/{uid}/items/{id} {
+      function owner() { return verifiedGoogle() && request.auth.uid == uid; }
+      function purchase() {
+        let d = request.resource.data;
+        let c = get(performancePart(d.catalogId)).data;
+        let before = get(performanceProfile(uid)).data;
+        let after = getAfter(performanceProfile(uid)).data;
+        return performanceId(id) && catalogIdValid(d.catalogId)
+          && d.keys().hasOnly(['catalogId','condition','paidPrice','purchasedAt','fittedPlate','fittedSlot'])
+          && validOffer(uid,c) && d.condition == 100 && d.paidPrice == c.price
+          && d.purchasedAt == request.time && d.fittedPlate == '' && d.fittedSlot == ''
+          && after.upgradePurchaseId == id && after.upgradePurchaseAt == request.time
+          && after.cash == before.cash - c.price && after.cash >= 0;
+      }
+      function fit() {
+        let d = request.resource.data;
+        let c = get(performancePart(d.catalogId)).data;
+        return d.fittedPlate != '' && resource.data.fittedPlate == '' && resource.data.fittedSlot == ''
+          && resource.data.condition > 0 && ownedCatalogFits(uid,c)
+          && ownsOilVehicle(d.fittedPlate) && d.fittedSlot == c.slot && slotIdValid(c.slot)
+          && getAfter(buildSlot(d.fittedPlate,d.fittedSlot)).data.instanceId == id;
+      }
+      function remove() {
+        let old = resource.data;
+        let d = request.resource.data;
+        let path = buildSlot(old.fittedPlate,old.fittedSlot);
+        return old.fittedPlate != '' && d.fittedPlate == '' && ownsOilVehicle(old.fittedPlate) && d.fittedSlot == ''
+          && get(path).data.instanceId == id && getAfter(path).data.instanceId != id;
+      }
+      function pitReplace() {
+        let d = request.resource.data;
+        let old = resource.data;
+        let c = get(performancePart(old.catalogId)).data;
+        let before = get(performanceProfile(uid)).data;
+        let after = getAfter(performanceProfile(uid)).data;
+        return d.diff(old).affectedKeys().hasOnly(['condition']) && old.condition == 0 && d.condition == 100
+          && ownsOilVehicle(old.fittedPlate) && old.fittedSlot == c.slot && c.enabled == true
+          && get(buildSlot(old.fittedPlate,old.fittedSlot)).data.instanceId == id
+          && after.pitReplacementAt == request.time && after.pitReplacementId == id
+          && after.cash == before.cash - c.pitPrice && after.cash >= 0;
+      }
+      allow get,list: if owner();
+      allow create: if owner() && purchase();
+      allow update: if owner() && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['fittedPlate','fittedSlot']) && fit();
+      allow update: if owner() && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['fittedPlate','fittedSlot']) && remove();
+      allow update: if owner() && pitReplace();
+      allow delete: if false;
+    }
+    match /vehicleBuilds/{plate}/slots/{slotId} {
+      function slotWrite(oldId) {
+        let uid = request.auth.uid;
+        let id = request.resource.data.instanceId;
+        return slotIdValid(slotId) && request.resource.data.keys().hasOnly(['instanceId'])
+          && id is string && id != oldId
+          && (oldId == '' || (getAfter(performanceStock(uid,oldId)).data.fittedPlate == ''
+            && getAfter(performanceStock(uid,oldId)).data.fittedSlot == ''))
+          && (id == '' || (performanceId(id) && getAfter(performanceStock(uid,id)).data.fittedPlate == plate
+            && getAfter(performanceStock(uid,id)).data.fittedSlot == slotId
+            && get(performancePart(getAfter(performanceStock(uid,id)).data.catalogId)).data.slot == slotId));
+      }
+      allow get,list: if ownsOilVehicle(plate);
+      allow create: if ownsOilVehicle(plate) && slotWrite('');
+      allow update: if ownsOilVehicle(plate) && slotWrite(resource.data.instanceId);
+      allow delete: if false;
     }
     match /{document=**} { allow read, write: if false; }
   }
