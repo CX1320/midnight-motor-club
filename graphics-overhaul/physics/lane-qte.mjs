@@ -1,6 +1,6 @@
 // Development-only reaction assistance contract. No invisible wall,
-// scripted spin or QTE grip bonus. A perfect reaction is an explicit
-// owner-approved arcade exception: instant lateral/yaw stabilisation. The car dynamics solver
+// scripted spin or QTE grip bonus. Graded reaction recovery is an explicit
+// owner-approved arcade exception: lateral/yaw stabilisation. The car dynamics solver
 // supplies actual lateral position/velocity, yaw, yaw rate and acceleration.
 // Coordinates: positive lateral/yaw/steering = track right viewed downtrack.
 const finite=(x,label,min=-Infinity,max=Infinity)=>{
@@ -81,18 +81,26 @@ export function reactionDirection(seed,index){
  n=Math.imul(n^(n>>>16),0x21f0aaad);n=Math.imul(n^(n>>>15),0x735a2d97);n^=n>>>15;
  return REACTION_DIRECTIONS[(n>>>0)%4];
 }
-export function createReactionCue(prompt,{seed,index,nowS,minTravelS,maxTravelS,targetLeadS,hitWindowS,perfectWindowS}){
+// Provisional gameplay tuning, not physical tyre data. Keep these adjustable
+// independently of the measured physics and tune during Nick's playtests.
+export const DEFAULT_REACTION_SETTLE=Object.freeze({perfect:1,great:.75,normal:.35,miss:0});
+export function createReactionCue(prompt,{seed,index,nowS,minTravelS,maxTravelS,targetLeadS,hitWindowS,perfectWindowS,
+ greatWindowS=(perfectWindowS+hitWindowS)/2,greatRecoveryFraction=DEFAULT_REACTION_SETTLE.great,normalRecoveryFraction=DEFAULT_REACTION_SETTLE.normal}){
  if(!prompt)return null;
  finite(nowS,'race clock',0);finite(minTravelS,'minimum cue travel',.01);
  finite(maxTravelS,'maximum cue travel',minTravelS);
  finite(targetLeadS,'boundary lead time',0);
  finite(hitWindowS,'hit window',.001);finite(perfectWindowS,'perfect window',0,hitWindowS);
+ finite(greatWindowS,'great window',perfectWindowS,hitWindowS);
+ if(perfectWindowS>=greatWindowS||greatWindowS>=hitWindowS)throw new RangeError('Reaction timing grades must have distinct windows');
+ finite(normalRecoveryFraction,'normal settle amount',0,1);finite(greatRecoveryFraction,'great settle amount',0,1);
+ if(normalRecoveryFraction<=0||greatRecoveryFraction<=normalRecoveryFraction||greatRecoveryFraction>=1)throw new RangeError('Reaction recovery grades must increase below perfect');
  const available=finite(prompt.secondsToBoundary,'predicted boundary time',0)-targetLeadS;
  // The cue travels faster when the available reaction time falls. We do
  // not extend the car's real time-to-wall to guarantee a possible hit.
  const travelS=clamp(available,minTravelS,maxTravelS);
  return {index,direction:reactionDirection(seed,index),spawnS:nowS,targetS:nowS+travelS,
-  expiresS:nowS+travelS+hitWindowS,hitWindowS,perfectWindowS,status:'pending'};
+  expiresS:nowS+travelS+hitWindowS,hitWindowS,perfectWindowS,greatWindowS,greatRecoveryFraction,normalRecoveryFraction,status:'pending'};
 }
 // Rendering only: the cue moves toward a fixed target at progress=1.
 // Frame rate never decides the timing result, which uses the race clock.
@@ -100,7 +108,7 @@ export function reactionCueView(cue,nowS){
  if(!cue)return null;
  finite(nowS,'race clock',0);
  return {direction:cue.direction,progress:Math.max(0,(nowS-cue.spawnS)/(cue.targetS-cue.spawnS)),
-  status:cue.status,expired:nowS>cue.expiresS};
+  status:cue.status,grade:cue.status==='pending'?null:['perfect','great','normal'].includes(cue.status)?cue.status:'miss',expired:nowS>cue.expiresS};
 }
 export function settleReactionCue(cue,nowS){
  if(!cue||cue.status!=='pending')return cue;
@@ -115,35 +123,44 @@ export function reactionPresses(previous={},current={}){
 export function tapReactionCue(cue,{direction,nowS},latestPrompt){
  finite(nowS,'race clock',0);
  if(!REACTION_DIRECTIONS.includes(direction))throw new RangeError('Invalid cue direction');
- if(!cue||cue.status!=='pending'||nowS<cue.spawnS)return {cue,steering:0,instantRecovery:false,accepted:false};
+ if(!cue||cue.status!=='pending'||nowS<cue.spawnS)return {cue,grade:null,recoveryFraction:0,instantRecovery:false,accepted:false};
  const deltaS=nowS-cue.targetS;
  let status='missed';
  if(direction===cue.direction&&Math.abs(deltaS)<=cue.hitWindowS+1e-10)
-  status=Math.abs(deltaS)<=cue.perfectWindowS+1e-10?'perfect':'good';
+  status=Math.abs(deltaS)<=cue.perfectWindowS+1e-10?'perfect':Math.abs(deltaS)<=cue.greatWindowS+1e-10?'great':'normal';
  else if(direction!==cue.direction)status='wrong';
  else if(deltaS<0)status='early';
- // Recheck current danger at tap time. Normal good hits deliver a
- // limited physical steering command; the precisely timed perfect hit
- // requests instantaneous recovery instead. A stale cue is not a rescue.
- const accepted=status==='perfect'||status==='good';
+ // All successful grades settle present instability by different
+ // amounts. A miss never adds a punitive yaw impulse. Timing success
+ // cannot undo a recorded crash/DQ or fix the mechanical cause.
+ const accepted=['perfect','great','normal'].includes(status);
  const stillRecoverable=latestPrompt!=null&&latestPrompt.secondsToBoundary>0;
- const steering=status==='good'&&stillRecoverable?(latestPrompt.direction==='left'?-1:latestPrompt.direction==='right'?1:0):0;
- return {cue:{...cue,status,deltaS},steering,instantRecovery:status==='perfect'&&stillRecoverable,accepted};
+ const grade=accepted?status:'miss';
+ const fraction=grade==='perfect'?1:grade==='great'?cue.greatRecoveryFraction:grade==='normal'?cue.normalRecoveryFraction:0;
+ const recoveryFraction=stillRecoverable?fraction:0;
+ return {cue:{...cue,status,deltaS},grade,recoveryFraction,instantRecovery:recoveryFraction===1,accepted};
 }
-// Explicit arcade exception to the real-world physics: a perfect cue
-// instantly straightens the car and removes its sideways/angular motion,
-// but never changes down-track speed, lane position, damage, grip, tyre
-// condition, timing or an already-recorded crash/DQ. The race manager
-// must consume this once on the judged tick, after recording any existing
-// boundary event and recalculating the current footprint.
-export function applyPerfectReaction(track,vehicle,reaction,{active=false,collisionOccurred=false,disqualified=false}={}){
- if(!active||collisionOccurred||disqualified||reaction?.cue?.status!=='perfect'||reaction.instantRecovery!==true)
-  return {vehicle:{...vehicle},recovered:false};
+// One judged reaction reduces only the existing instability. No rewind,
+// forward-speed change, positional correction, repair, grip enhancement,
+// damage refund or reversal of a recorded boundary event. The caller
+// records the returned consumed cue index in the race state, and supplies
+// it on subsequent calls so repeated consumption cannot stack recovery.
+export function applyReactionRecovery(track,vehicle,reaction,{active=false,collisionOccurred=false,disqualified=false,lastConsumedCueIndex=-1}={}){
+ const result={vehicle:{...vehicle},recovered:false,consumedCueIndex:lastConsumedCueIndex};
+ const cue=reaction?.cue;
+ if(!cue||cue.status==='pending'||!Number.isInteger(cue.index)||cue.index<=lastConsumedCueIndex||!active)return result;
+ result.consumedCueIndex=cue.index;
+ if(collisionOccurred||disqualified||!reaction.accepted||!['perfect','great','normal'].includes(cue.status))return result;
+ const expected=cue.status==='perfect'?1:cue.status==='great'?cue.greatRecoveryFraction:cue.normalRecoveryFraction;
+ const fraction=finite(reaction.recoveryFraction,'settle amount',0,1);
+ if(fraction===0)return result;
+ if(fraction!==expected)throw new RangeError('Recovery must match cue grade');
  const clearance=laneClearances(track,vehicle);
- if(clearance.leftM<=0||clearance.rightM<=0)return {vehicle:{...vehicle},recovered:false};
- // Even the straightened footprint must still fit within the lane.
- const recovered={...vehicle,yawRad:0,yawRateRadS:0,lateralVelocityMps:0,lateralAccelerationMps2:0};
- const straightClearance=laneClearances(track,recovered);
- if(straightClearance.leftM<=0||straightClearance.rightM<=0)return {vehicle:{...vehicle},recovered:false};
- return {vehicle:recovered,recovered:true};
+ if(clearance.leftM<=0||clearance.rightM<=0)return result;
+ const remaining=1-fraction;
+ const recovered={...vehicle,yawRad:vehicle.yawRad*remaining,yawRateRadS:vehicle.yawRateRadS*remaining,
+  lateralVelocityMps:vehicle.lateralVelocityMps*remaining,lateralAccelerationMps2:vehicle.lateralAccelerationMps2*remaining};
+ const nextClearance=laneClearances(track,recovered);
+ if(nextClearance.leftM<=0||nextClearance.rightM<=0)return result;
+ return {vehicle:recovered,recovered:true,consumedCueIndex:cue.index};
 }
