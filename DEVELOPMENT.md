@@ -135,3 +135,7 @@ Persistent data: vehicleOil/{plate} is owned by the verified Google account with
 ### V1.3.20 — town-map button size
 - Discount Auto Parts in Torino uses the same responsive 8.5%-of-map-width hitbox as Home. The visible AP bubble and one-line nameplate match the Home asset's transparent artwork bounds; map location, hover/press effects and purchase flow remain unchanged.
 - CSS-only appearance change and versioned release assets. No Firestore rules, account records, shop economics or gameplay changes.
+
+### V1.3.21 — Race District racetrack entrance
+- New RACETRACK map destination uses an original checkered flag in the shared chrome map bubble, aligned above the Race District label and sized identically to Home and Discount Auto Parts. Mouse, touch, keyboard and controller can activate it.
+- Clicking opens a temporary MMC-themed "Track not open yet" dialog with Back to map. No racing screens, physics, opponents or fees are introduced. No database-rule or account changes.
