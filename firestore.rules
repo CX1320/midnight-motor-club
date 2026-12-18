@@ -291,6 +291,17 @@ service cloud.firestore {
           || request.resource.data.keys().hasAll(['heatRange']));
       allow list, delete: if false;
     }
+    match /vehicleTune/{plate} {
+      allow get: if ownsOilVehicle(plate);
+      allow create, update: if ownsOilVehicle(plate)
+        && request.resource.data.keys().hasAll(['ignitionTimingOffset','updatedAt'])
+        && request.resource.data.keys().hasOnly(['ignitionTimingOffset','updatedAt'])
+        && request.resource.data.ignitionTimingOffset is int
+        && request.resource.data.ignitionTimingOffset >= -20
+        && request.resource.data.ignitionTimingOffset <= 20
+        && request.resource.data.updatedAt == request.time;
+      allow list, delete: if false;
+    }
     match /{document=**} { allow read, write: if false; }
   }
 }

@@ -120,3 +120,8 @@ Persistent data: vehicleOil/{plate} is owned by the verified Google account with
 - Both spark gap and heat range save together in the plate's `vehiclePlugGap` document when Refit is pressed. Earlier gap-only records keep the gap and default to 5. Closing discards both unsaved drafts; Clean does not alter either setting.
 - Updated owner-only rules preserve compatibility for gap-only records before release and prevent older clients from deleting a saved heat range. Actual plug heat effects and part acquisition are deferred.
 - Syntax, HTML structure, UI simulation, save/restore, migration, invalid values, and cancellation tests passed. Live Firebase and player playtesting remain outstanding.
+
+### V1.3.18 — basic ignition timing
+- Click the car in Service & Repairs, then Tune. The MMC translucent popup provides ignition advance/retard as a signed offset from stock, −20° to +20° in one-degree steps. Reset timing returns the draft to stock (0°). Save tune persists the setting; closing discards unsaved adjustments.
+- This is a provisional in-game relative setting, not a real engine timing specification. No racing performance or engine damage effects are applied yet. It is independent of spark plug gap/heat and does not require spare parts or alter cash.
+- The owner-only `vehicleTune/{plate}` document keeps `ignitionTimingOffset` and timestamp. Absent record after successful server read means stock. Updated rules are required before release; simulated store and menu checks, including reset, bounds, failure and cross-account validation, passed. Live Firebase validation and playtesting remain outstanding.
