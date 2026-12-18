@@ -267,6 +267,21 @@ service cloud.firestore {
         && pairedFit();
       allow delete: if false;
     }
+    match /vehiclePlugGap/{plate} {
+      function plugsFitted() {
+        let plug = /databases/$(database)/documents/vehicleService/$(plate)/items/plug;
+        return !exists(plug) || get(plug).data.installed == true;
+      }
+      allow get: if ownsOilVehicle(plate);
+      allow create, update: if ownsOilVehicle(plate) && plugsFitted()
+        && request.resource.data.keys().hasAll(['gap','updatedAt'])
+        && request.resource.data.keys().hasOnly(['gap','updatedAt'])
+        && request.resource.data.gap is int
+        && request.resource.data.gap >= 40 && request.resource.data.gap <= 150
+        && request.resource.data.gap % 5 == 0
+        && request.resource.data.updatedAt == request.time;
+      allow list, delete: if false;
+    }
     match /{document=**} { allow read, write: if false; }
   }
 }
