@@ -149,6 +149,7 @@
     if(dialog?.id==='graphics-dialog')return activate($('graphics-close'));
     if(window.MMCMenu?.isOpen()){window.MMCMenu.close();$('options-toggle').focus();return true;}
     if(racing())return false;
+    if(shell.dataset.scene==='offline-lobby'){window.MMCOfflineTrack?.back();return true;}
     if(shell.dataset.scene==='map')return activate($('home'));
     if(shell.dataset.scene==='track-map')return activate($('track-exit'));
     if(shell.dataset.scene==='scrutineering')return activate($('scrutineering-back'));
@@ -169,7 +170,7 @@
   $('controls-close').addEventListener('click',()=>controls.close());
   controls.addEventListener('close',()=>{if(keybindDialog?.open)return;if(mouseMode)redraw();else $('options-toggle').focus({preventScroll:true});});
   function keyboardTargets(){
-    const root=modal()||(window.MMCMenu?.isOpen()?$('options-panel'):['collection','parts','service','shop','scrutineering'].includes(shell.dataset.scene)?$(shell.dataset.scene):shell);
+    const root=modal()||(window.MMCMenu?.isOpen()?$('options-panel'):shell.dataset.scene==='offline-lobby'?shell.querySelector('.mmc-offline-track')??shell:['collection','parts','service','shop','scrutineering'].includes(shell.dataset.scene)?$(shell.dataset.scene):shell);
     return [...root.querySelectorAll('button,summary,a[href],[role="button"],input[type="range"],input[type="checkbox"],input[type="number"],input[type="text"]')].filter(usable);
   }
   function primaryTarget(targets){

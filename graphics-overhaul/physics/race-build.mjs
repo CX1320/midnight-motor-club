@@ -86,7 +86,7 @@ export function assembleRaceBuild({vehicle,plate,parts,installed,recipe,shutdown
  const geometry=assembleRaceChassis(build,r);
  const launch=defineCoupledLaunch({...geometry,wheels:r.wheels,axles:r.axles,
   aero:resolveVehicleAerodynamics(build,aeroPackages,aeroSettings),parachutes:resolveVehicleParachutes(build),
-  brakeSystem:defineBrakeSystem(r.brakes),shutdownCourse,maxStepS:r.maxStepS});
+  brakeSystem:defineBrakeSystem(r.brakes),shutdownCourse,maxStepS:r.maxStepS,integrationSafety:r.integrationSafety});
  const engine=createEngineConfig(r.engine),environment=defineEngineEnvironment(r.engineEnvironment);
  return {build,plate,launch,engine,environment,powertrain:definePowertrain({engine,transmission:r.transmission,launch}),
   tyreDefinitions:r.tyreDefinitions,damageManifest:Object.freeze({...resolveDamageManifest(build,parts),vehicleId:plate,modelId:build.vehicleId}),damageBindings:r.damageBindings,

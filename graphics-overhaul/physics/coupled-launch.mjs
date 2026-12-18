@@ -19,8 +19,9 @@ const finite=(v,name,min=-Infinity,max=Infinity)=>{if(!Number.isFinite(v)||v<min
 const axleOf=k=>k.startsWith('front')?'front':'rear';
 const both=a=>[a+'Left',a+'Right'];
 const sum=(items)=>items.reduce((a,b)=>a+b,0);
-export function defineCoupledLaunch({chassis,suspension,cgHeightM,wheels,axles,aero=null,parachutes=null,brakeSystem=null,shutdownCourse=null,maxStepS=.0005}){
+export function defineCoupledLaunch({chassis,suspension,cgHeightM,wheels,axles,aero=null,parachutes=null,brakeSystem=null,shutdownCourse=null,maxStepS=.0005,integrationSafety=.08}){
  finite(cgHeightM,'total vehicle CG height',.001);
+ const safety=finite(integrationSafety,'integration safety factor',.08,.24);
  const totalMass=suspension.sprungMassKg+sum(WHEELS.map(k=>suspension.corners[k].unsprungMassKg));
  if(Math.abs(totalMass-chassis.massKg)>totalMass*.001)throw new RangeError('Chassis mass must include the same sprung and unsprung masses');
  let substep= Math.min(finite(maxStepS,'launch substep',1e-7,.002),suspension.maxStepS);
@@ -31,7 +32,7 @@ export function defineCoupledLaunch({chassis,suspension,cgHeightM,wheels,axles,a
   if(Math.abs(rim+belt-chassis.corners[k].wheelInertiaKgM2)>1e-8)throw new RangeError('Rim + belt must equal original wheel inertia');
   const stiffness=finite(x.carcassStiffnessNmPerRad,'sidewall torsional stiffness',1e-8),damping=finite(x.carcassDampingNmPerRadS,'sidewall torsional damping',0);
   const inv=1/rim+1/belt;
-  substep=Math.min(substep,.08/Math.sqrt(stiffness*inv),damping>0?.08/(damping*inv):Infinity);
+  substep=Math.min(substep,safety/Math.sqrt(stiffness*inv),damping>0?safety/(damping*inv):Infinity);
   // Signed derivative of hub fore-aft position w.r.t. suspension jounce.
   // Geometry at a local ride height; measured gradients required.
   const hubPathSlope=finite(x.hubPathSlope,'hub path longitudinal/jounce derivative',-5,5);
@@ -41,7 +42,7 @@ export function defineCoupledLaunch({chassis,suspension,cgHeightM,wheels,axles,a
    shaft={...x.shaft};axleShaftForces(shaft,{relativeAngleRad:0,relativeOmegaRadS:0});
    outputInertiaKgM2=finite(x.outputInertiaKgM2,'inboard shaft inertia',1e-8);
    const inverse=1/rim+1/outputInertiaKgM2;
-   substep=Math.min(substep,shaft.stiffnessNmPerRad>0?.08/Math.sqrt(shaft.stiffnessNmPerRad*inverse):Infinity,shaft.dampingNmPerRadS>0?.08/(shaft.dampingNmPerRadS*inverse):Infinity);
+   substep=Math.min(substep,shaft.stiffnessNmPerRad>0?safety/Math.sqrt(shaft.stiffnessNmPerRad*inverse):Infinity,shaft.dampingNmPerRadS>0?safety/(shaft.dampingNmPerRadS*inverse):Infinity);
   }
   defs[k]=Object.freeze({rimInertiaKgM2:rim,beltInertiaKgM2:belt,carcassStiffnessNmPerRad:stiffness,carcassDampingNmPerRadS:damping,
    hubPathSlope,shaft:shaft&&Object.freeze(shaft),outputInertiaKgM2,driven});
@@ -54,7 +55,7 @@ export function defineCoupledLaunch({chassis,suspension,cgHeightM,wheels,axles,a
    diff[a]=Object.freeze({...axles[a].differential});
   }else if(axles?.[a])throw new RangeError('Differential on undriven axle');
  }
- return Object.freeze({chassis:definePlanarChassis({...chassis,corners:beltCorners}),suspension,cgHeightM,aero,parachutes,brakeSystem,shutdownCourse,wheels:Object.freeze(defs),axles:Object.freeze(diff),maxStepS:substep});
+ return Object.freeze({chassis:definePlanarChassis({...chassis,corners:beltCorners}),suspension,cgHeightM,aero,parachutes,brakeSystem,shutdownCourse,wheels:Object.freeze(defs),axles:Object.freeze(diff),maxStepS:substep,integrationSafety:safety});
 }
 export function initialCoupledLaunch(spec,options={}){
  const planar=initialPlanarChassis(spec.chassis,options),vertical=initialSuspension();
@@ -158,7 +159,7 @@ export function stepCoupledLaunch(spec,previous,input,dt){
   const d=spec.wheels[k],t=tyreTorsionalFactors(x.tyreSpec,x.tyreState,{gaugePressurePa:x.gaugePressurePa,normalLoadN:previous.loadN[k]});
   const inv=1/d.rimInertiaKgM2+1/d.beltInertiaKgM2;
   const stiffness=d.carcassStiffnessNmPerRad*t.maxStiffnessFactor,damping=d.carcassDampingNmPerRadS*t.maxDampingFactor;
-  hMax=Math.min(hMax,.08/Math.sqrt(stiffness*inv),damping>0?.08/(damping*inv):Infinity);
+  hMax=Math.min(hMax,spec.integrationSafety/Math.sqrt(stiffness*inv),damping>0?spec.integrationSafety/(damping*inv):Infinity);
  }
  const count=Math.max(1,Math.ceil(dt/hMax));
  if(count>10000)throw new RangeError('Launch calibration too stiff');

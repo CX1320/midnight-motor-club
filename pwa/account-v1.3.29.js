@@ -1,3 +1,4 @@
+import {loadRaceServiceSnapshot} from './race-service-dev.mjs';
 import {TRACK_RULES_VERSION,TRACK_RULES} from './track-rules-v1.3.29.mjs';
 import { firebaseConfig } from './firebase-config.js';
 import { createProfileStore, validTransmission } from './profile-v1.3.29.mjs';
@@ -206,6 +207,7 @@ function navigateRelog(){
   relogNavigating=true;location.replace(relogTarget);
 }
 window.MMCAccount={
+  async loadOfflineRaceService(){return loadRaceServiceSnapshot({account:window.MMCAccount,sdk,db,auth});},
   getProfile(){
     if(!loaded||auth?.currentUser?.uid!==window.MMC_ACCOUNT_UID||accountProfile===undefined)throw Error('Profile has not been verified');
     return accountProfile?{...accountProfile}:null;

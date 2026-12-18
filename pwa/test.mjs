@@ -1390,7 +1390,7 @@ assert.equal(cg.$('track-map-layer').hidden,false);
 assert.equal(cg.bg.hidden,false);assert.equal(cg.bg.src,'locations/racetrack/track-map.webp');
 assert.equal(cg.home.hidden,true);assert.equal(cg.$('budget-shop-map').hidden,true);
 assert.equal(cg.$('options-toggle').disabled,false);
-for(const [key,title] of [['staging','Not checked in'],['timing','Timing']]){
+for(const [key,title] of [['staging','Not checked in'],['timing','Timing Booth']]){
  callbacks['track-'+key+':click']();
  assert.equal(cg.$('racetrack-dialog').open,true);assert.equal(cg.$('racetrack-title').textContent,title);if(key==='staging')assert.match(cg.$('racetrack-status').textContent,/haven't checked in/);
  assert.ok(cg.$('racetrack-status').textContent);assert.equal(cg.scene,'track-map');
@@ -1551,7 +1551,12 @@ assert.equal(cg.$('scrutineering').hidden,true);assert.equal(cg.$('track-map-lay
 callbacks['track-pits:click']();assert.equal(cg.scene,'service');assert.equal(cg.window.MMCTrack.isMultiplayerReady(),true);
 callbacks['pit-parts:click']();while(cg.busy)await flushTrack();assert.equal(cg.scene,'shop');assert.equal(cg.window.MMCTrack.isMultiplayerReady(),true);
 callbacks['shop-back:click']();callbacks['service-back:click']();assert.equal(cg.scene,'track-map');assert.equal(cg.window.MMCTrack.getCheckIn().signature,'Nick');assert.equal(closed,0);
-callbacks['track-staging:click']();assert.equal(cg.$('racetrack-title').textContent,'Staging');callbacks['racetrack-close:click']();callbacks['racetrack-dialog:close']();
+// VM has no canvas/module loader: verify the signed staging entry
+// reaches the real service read and fails closed if the service is unavailable.
+let offlineReads=0;
+cg.window.MMCAccount.loadOfflineRaceService=async()=>{offlineReads++;throw Error('Test race service unavailable');};
+cg.state.transmission='automatic';
+callbacks['track-staging:click']();await flushTrack();assert.equal(offlineReads,1);assert.equal(cg.$('racetrack-title').textContent,'Race unavailable');assert.match(cg.$('racetrack-status').textContent,/Test race service unavailable/);callbacks['racetrack-close:click']();callbacks['racetrack-dialog:close']();
 callbacks['track-scrutineering:click']();await flushTrack();assert.equal(cg.$('scrut-signature').textContent,'Nick');
 assert.equal(cg.window.MMCTrack.applySafetyDQ({plate:'ZZZ-999',dq:true,kickOut:true}),false);
 assert.equal(cg.window.MMCTrack.applySafetyDQ({plate:stock.plate,dq:true,kickOut:true}),true);
@@ -1576,14 +1581,14 @@ assert.equal(cg.$('scrut-result-cage').textContent,'EXEMPT');assert.equal(cg.$('
 assert.equal(cg.$('scrut-result-tyres').textContent,'FAIL');assert.equal(cg.window.MMCTrack.getCheckIn(),null);
 trackSpec=flagged;callbacks['scrut-sign:click']();await finishInspection();
 assert.equal(cg.window.MMCTrack.getCheckIn().mode,'guest');assert.equal(cg.window.MMCTrack.getCheckIn().rulesVersion,undefined);assert.equal(rulesWrites,1);assert.equal(cg.$('scrut-signature').textContent,'Guest');assert.equal(prepared,2);assert.equal(cg.window.MMCTrack.isMultiplayerReady(),false);
-callbacks['scrutineering-back:click']();callbacks['track-staging:click']();assert.match(cg.$('racetrack-status').textContent,/Guest check-in complete/);
+callbacks['scrutineering-back:click']();callbacks['track-staging:click']();await flushTrack();assert.equal(offlineReads,2);assert.match(cg.$('racetrack-status').textContent,/Test race service unavailable/);
 callbacks['racetrack-close:click']();callbacks['racetrack-dialog:close']();callbacks['track-exit:click']();callbacks['racetrack-map:click']();
 // No transport installed: a successful local inspection must NOT imply a
 // multiplayer connection. The green icon represents inspection only.
 delete cg.window.MMCMultiplayer;trackSpec=stock;rulesAccepted=true;
 callbacks['track-scrutineering:click']();await flushTrack();callbacks['scrut-sign:click']();await finishInspection();
 assert.equal(cg.window.MMCTrack.getCheckIn().mode,'driver');assert.equal(cg.window.MMCTrack.isMultiplayerReady(),false);
-assert.match(cg.$('scrut-connection').textContent,/not available/);
+assert.match(cg.$('scrut-connection').textContent,/offline NPC racing available/);
 callbacks['scrutineering-back:click']();callbacks['track-exit:click']();callbacks['racetrack-map:click']();
 failTrack=true;callbacks['track-scrutineering:click']();await flushTrack();
 assert.equal(cg.$('scrut-sign').disabled,true);assert.equal(cg.$('scrut-retry').hidden,false);

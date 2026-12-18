@@ -79,7 +79,7 @@ export function initialDragMeeting(timing,{mode,laneMode='heads-up',participants
   const spec=Object.freeze({...own,h,qteEvery:Math.max(1,Math.round(1/(h*120)))});
   // Spawn before both beams, not in stage. The player must drive this
   // remaining distance. Nothing in the tree code moves the car again.
-  const options={...initial,pose:{distanceM:0,lateralM:spec.lane.centerM},gear:1,inputOmega:0};
+  const options={...initial,pose:{distanceM:0,lateralM:spec.lane.centerM},gear:initial.gear??1,inputOmega:0};
   const probe=initialRaceSimulation(spec,options),sample=sampleDragPhysics(spec,probe,timing);
   const leading=Math.max(...Object.values(sample.front).map(x=>x?.leadingM??-Infinity));
   if(!Number.isFinite(leading))throw new RangeError('Uncalibrated front tyre beam geometry');

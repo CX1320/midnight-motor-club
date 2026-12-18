@@ -29,7 +29,9 @@ export function definePowertrain({engine,transmission,launch}){
  const inverse=(a*a/l.outputInertiaKgM2+(1-a)**2/r.outputInertiaKgM2);
  const carrierInverse=inverse/(1+diff.carrierInertiaKgM2*inverse);
  const inv=1/shaftInertia+(Math.max(...ratios,transmission.reverseRatio==null?0:Math.abs(selectedRatio(transmission,-1)))*finalDrive)**2*carrierInverse/(gearboxEfficiency*finalDriveEfficiency);
- const maxStepS=Math.min(launch.maxStepS,.08/Math.sqrt(k*inv),c>0?.08/(c*inv):Infinity);
+ const safety=launch.integrationSafety??.08;
+ const maxStepS=Math.min(launch.maxStepS,safety/Math.sqrt(k*inv),c>0?safety/(c*inv):Infinity);
+ if(transmission.synchronizerTorqueNm!==undefined)finite(transmission.synchronizerTorqueNm,'shift friction capacity',1,transmission.gearboxThermal?.designInputNm??Infinity);
  const manual=transmission.type==='manual';
  const shiftTimeS=finite(transmission.shiftTimeS,'shift interruption',.001,5);
  const gt=transmission.gearboxThermal;
@@ -109,9 +111,14 @@ export function beginPowertrainStep(spec,previous,launchState,controls,environme
   p.pathTwistRad=0;
  }
  const shifting=p.shiftRemainingS>0;
- const ratio=shifting||p.gearbox.wear>=1?0:selectedRatio(t,p.gear)*t.finalDrive;
+ const synchronizing=shifting&&t.synchronizerTorqueNm!==undefined&&p.targetGear!==null&&p.targetGear!==0;
+ const ratio=p.gearbox.wear>=1?0:shifting?(synchronizing?selectedRatio(t,p.targetGear)*t.finalDrive:0):selectedRatio(t,p.gear)*t.finalDrive;
  const slip=ratio?p.inputOmega-carrier*ratio:0;
- const pathTorqueNm=ratio?t.pathStiffnessNmPerRad*p.pathTwistRad+t.pathDampingNmPerRadS*slip:0;
+ // Friction synchronizes the input shaft to the requested gear. It
+ // exchanges torque with the output shaft and loses slip energy; it
+ // cannot suddenly inject a rigid gear at an incompatible speed.
+ const syncInverse=1/spec.shaftInertia+ratio**2*spec.carrierInverse;
+ const pathTorqueNm=ratio?synchronizing?clamp(slip/(syncInverse*dt),-t.synchronizerTorqueNm,t.synchronizerTorqueNm):t.pathStiffnessNmPerRad*p.pathTwistRad+t.pathDampingNmPerRadS*slip:0;
  const nextInputFree=p.inputOmega-pathTorqueNm*dt/spec.shaftInertia;
  const motorInput={...environment,throttle:controls.throttle,starter:!!controls.starter,starterTorqueNm:controls.starter?finite(controls.starterTorqueNm??0,'starter torque',0):0,damageEnabled};
  let engine,coupler,couplerTorqueNm,couplerHeatJ,converterState=null;
@@ -147,7 +154,7 @@ export function beginPowertrainStep(spec,previous,launchState,controls,environme
  const final=ratio?finalDriveOutput({pinionTorqueNm:gear.carrierTorqueNm,pinionOmega:gear.carrierOmega,ratio:t.finalDrive,efficiency:t.finalDriveEfficiency}):{carrierTorqueNm:0,heatW:0};
  p.gearLossJ+=gear.heatW*dt;
  p.finalDriveLossJ+=final.heatW*dt;
- const meshHeatJ=gear.heatW*dt+p.pathReleaseEnergyJ-previous.pathReleaseEnergyJ;
+ const meshHeatJ=gear.heatW*dt+p.pathReleaseEnergyJ-previous.pathReleaseEnergyJ+(synchronizing?Math.max(0,pathTorqueNm*slip*dt):0);
  const gt=t.gearboxThermal,thermal=stepConverterThermal(gt,p.gearbox,{heatW:meshHeatJ/dt,ambientC,damageEnabled},dt);
  if(damageEnabled){
   const excess=Math.max(0,Math.abs(pathTorqueNm)/gt.designInputNm-1);
@@ -174,17 +181,22 @@ export function beginPowertrainStep(spec,previous,launchState,controls,environme
   holdTorqueNm=clamp(-carrier/(spec.carrierInverse*dt)-final.carrierTorqueNm+equivalent,-t.transbrakeCarrierCapacityNm,t.transbrakeCarrierCapacityNm);
  }
  p.bumpRemainingS=Math.max(0,p.bumpRemainingS-dt);
- return {state:p,ratio,driveCarrierTorqueNm:final.carrierTorqueNm,holdTorqueNm,carrierBefore:carrier,carrierTorqueNm:final.carrierTorqueNm+holdTorqueNm,powerFlow:final.carrierTorqueNm*carrier<0?'coast':'drive',commands,shifting,
+ return {state:p,ratio,driveCarrierTorqueNm:final.carrierTorqueNm,holdTorqueNm,carrierBefore:carrier,carrierTorqueNm:final.carrierTorqueNm+holdTorqueNm,powerFlow:final.carrierTorqueNm*carrier<0?'coast':'drive',commands,shifting,synchronizing,
   couplerTorqueNm,couplerHeatJ,converterState,pathTorqueNm,pathDampingEnergyJ:t.pathDampingNmPerRad*slip**2*dt};
 }
 export function finishPowertrainStep(spec,step,launchState,dt){
  const p={...step.state};
  p.transbrakeHeatJ+=Math.max(0,-step.holdTorqueNm*(step.carrierBefore+measuredCarrier(spec,launchState))/2*dt);
- if(step.ratio&&p.gearbox.wear<1)p.pathTwistRad+=(p.inputOmega-measuredCarrier(spec,launchState)*step.ratio)*dt;
+ if(step.ratio&&p.gearbox.wear<1&&!step.synchronizing)p.pathTwistRad+=(p.inputOmega-measuredCarrier(spec,launchState)*step.ratio)*dt;
  else p.pathTwistRad=0;
  if(step.shifting){
   p.shiftRemainingS=Math.max(0,p.shiftRemainingS-dt);
-  if(p.shiftRemainingS<=1e-10){p.shiftRemainingS=0;p.gear=p.targetGear;p.targetGear=null;p.shiftCount++;}
+  if(p.shiftRemainingS<=1e-10){
+   // Continue frictional synchronization until speed match, rather than
+   // causing a destructive torque spike when applying a rigid mesh.
+   if(step.synchronizing&&Math.abs(p.inputOmega-measuredCarrier(spec,launchState)*step.ratio)>12&&p.gearbox.wear<1)p.shiftRemainingS=dt;
+   else{p.shiftRemainingS=0;p.gear=p.targetGear;p.targetGear=null;p.shiftCount++;}
+  }
  }
  return p;
 }

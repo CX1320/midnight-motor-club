@@ -76,3 +76,11 @@ Owner decision: finish every racetrack area before the next live major update. N
 - [ ] Complete actual local and multiplayer runs for guest, valid player, red light, timeouts, DQ, boundary/crash, breakage, recovery, shutdown, recheck/exit, legal losing record, leaderboard expiry and race queue. Verify no reward/record for invalid or guest runs.
 - [ ] Automated regression pass, browser/device runtime and network performance (Steam Deck desktop/controller, keyboard/touch, landscape/portrait). Owner playtests visual and gameplay behavior. Ensure no stale PWA assets, versioned entry scripts, candidate major update/relogin behavior and no save/account corruption.
 - [ ] Only after the whole list is resolved, owner approval and explicit SHIP: publish the major release, not partial development modules.
+
+## Revised first playable milestone: offline NPC / guest candidate (not shipped)
+- [x] Local NPC direct challenge and guest-only solo entry from existing successful check-in; lane selection/coin flip, local roster and status chat, no network race settlement.
+- [x] Six starter configurations assembled with separate transmissions and explicit estimated mechanical calibration; full VX automatic head-to-head pass physically staged, finished and stopped before local results.
+- [x] Original MMC track backgrounds and separate rear/wheel crops, low follow camera, normal tree, beam popup, tach/speed/gear, physical controls, directional QTE target, timing overlays and local race result/rematch/garage exits mounted in candidate.
+- [ ] Validate all other starter variants over complete races, device performance and visually verify original art fit, distinct exact body proportions and paint/wheel masks.
+- [ ] Finish crash recovery, tune slots/fitment, consumables/installed chutes and nitrous, safe service and garage persistence; provisional brake binding and reverse/forward controller access.
+- [ ] Browser/device and PWA release/version validation; no production rules changes. Public leaderboard, official economy/SC, real chat, uploads and multiplayer transport deferred until later release by owner.

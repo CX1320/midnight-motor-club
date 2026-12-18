@@ -1019,7 +1019,7 @@ async function signTrack(createName=false){
   if(t.mode==='driver'&&typeof adapter?.prepareTrackVisit==='function'){
    t.connection='Preparing multiplayer connection…';
    preparation=Promise.resolve().then(()=>adapter.prepareTrackVisit({...checkIn})).then(session=>({session}),error=>({error}));
-  }else if(t.mode==='driver')t.connection='Online driver profile verified · multiplayer connection not available in this build.';
+  }else if(t.mode==='driver')t.connection='Driver profile verified · offline NPC racing available.';
   t.results=window.MMCAccount.inspectTrackVehicleAutomatic(t.mode,t.data.safety);
   for(const key of inspectionItems){
    if(trackCheck!==t)return;
@@ -1042,7 +1042,7 @@ async function signTrack(createName=false){
   }
   if(trackCheck!==t)return;
   t.signed=checkIn;t.recheckNotice='';
-  t.message=t.mode==='guest'?'PASS — guest solo runs ready.':activated?'PASS — multiplayer ready.':'PASS — driver check-in complete.';
+  t.message=t.mode==='guest'?'PASS — guest solo runs ready.':activated?'PASS — multiplayer ready.':'PASS — offline NPC racing ready.';
  }catch(e){
   if(trackCheck===t){t.message=t.mode==='driver'&&t.data?.rulesAccepted!==true?'Rules acceptance could not be verified. Please retry.':'Check-in could not be completed. Please retry.';if(t.mode==='driver')t.connection='Multiplayer access not granted.';if($('driver-name-dialog').open)$('driver-name-error').textContent=e.message==='That driver name is already taken.'?e.message:'Unable to save driver name. Please retry.';}
  }finally{
@@ -1068,7 +1068,7 @@ window.MMCTrack={
 function show(name){
  const wasCollection=scene==='collection',wasParts=scene==='parts',wasService=scene==='service',wasShop=scene==='shop',wasTrackMap=scene==='track-map',wasScrutineering=scene==='scrutineering';
  const wasPits=wasService&&serviceOrigin==='track-map',wasPitShop=wasShop&&shopOrigin==='service'&&serviceOrigin==='track-map';
- const inTrackBefore=wasTrackMap||wasScrutineering||wasPits||wasPitShop;
+ const inTrackBefore=wasTrackMap||wasScrutineering||wasPits||wasPitShop||scene==='offline-track';
  const inTrackAfter=name==='track-map'||name==='scrutineering'||name==='service'&&serviceOrigin==='track-map'||name==='shop'&&shopOrigin==='service'&&serviceOrigin==='track-map';
  if(inTrackBefore!==inTrackAfter)resetTrackVisit();
  if(!inTrackAfter){serviceOrigin='garage';shopOrigin='map';}
@@ -1152,16 +1152,42 @@ $('racetrack-map').addEventListener('click',()=>{
  if(scene==='map'&&!busy&&state&&!buttonTimer)show('track-map');
 });
 const trackDestinations={
- staging:{title:'Staging',message:'Track not open yet.'},
- timing:{title:'Timing',message:'Timing results will appear when racing is available.'}
+ staging:{title:'Staging',message:'Check in before racing.'},
+ timing:{title:'Timing Booth',message:'Public records will open with multiplayer. Offline NPC and guest times do not count.'}
 };
 $('track-pits').addEventListener('click',()=>{
  if(scene==='track-map'&&!busy&&state&&selected&&!buttonTimer&&!$('racetrack-dialog').open){serviceOrigin='track-map';show('service');}
 });
-let selectedTrackDestination=null;
+let selectedTrackDestination=null,offlineTrackUI=null;
+async function enterOfflineTrack(){
+ const admission=window.MMCTrack.getCheckIn();if(!admission||!selected||busy||scene!=='track-map')return;
+ busy=true;
+ try{
+  const player={modelId:selected.id,transmission:state.transmission,plate:admission.plate,driverName:admission.mode==='guest'?'Guest':admission.signature,tyreCondition:admission.inspectedSafety.tyreCondition,cage:admission.inspectedSafety.cage,admission};
+  if(!validTransmission(player.transmission))throw Error('Select a transmission first.');
+  const service=await window.MMCAccount.loadOfflineRaceService();
+  if(scene!=='track-map'||window.MMCTrack.getCheckIn()?.plate!==admission.plate)throw Error('Track visit changed.');
+  player.service=service;
+  const {openOfflineTrack}=await import('./physics/offline-track-ui.mjs');
+  // The dev branch only mounts this local NPC/solo mode; no multiplayer
+  // backend is contacted and no speculative race write touches Firestore.
+  scene='offline-track';game.dataset.scene='offline-track';$('track-map-layer').hidden=true;bg.hidden=true;
+  game.style.setProperty('--aspect','1.65');onUpdateSceneChanged();
+  offlineTrackUI=await openOfflineTrack(game,{player,mode:admission.mode,accountKey:window.MMC_ACCOUNT_UID,
+   onPhase:phase=>window.MMCMenu.setScene(phase),
+   // A run reads the visit's workshop snapshot; no offline race mutation.
+   readService:()=>service,
+   onSafetyDQ:slip=>window.MMCTrack.applySafetyDQ({plate:admission.plate,dq:slip.dq,kickOut:slip.kickOut}),
+   onExit:dest=>{offlineTrackUI=null;show(dest==='garage'?'garage':'track-map');}
+  });
+ }catch(e){console.warn('Offline track unavailable',e);if(scene==='offline-track')show('track-map');$('racetrack-title').textContent='Race unavailable';$('racetrack-status').textContent=e.message;$('racetrack-dialog').showModal();}
+ finally{busy=false;}
+}
+window.MMCOfflineTrack={back:()=>offlineTrackUI?.back()};
 for(const [key,destination] of Object.entries(trackDestinations)){
  $('track-'+key).addEventListener('click',()=>{
   if(scene!=='track-map'||busy||!state||buttonTimer||$('racetrack-dialog').open)return;
+  if(key==='staging'&&trackCheck.signed){void enterOfflineTrack();return;}
   if(key==='staging'&&!trackCheck.signed){
    selectedTrackDestination=null;
    $('racetrack-title').textContent='Not checked in';$('racetrack-status').textContent="You haven't checked in. Visit Scrutineering and check in as a driver or guest.";
