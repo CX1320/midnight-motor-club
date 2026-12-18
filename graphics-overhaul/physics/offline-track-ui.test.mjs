@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict';
-import {openOfflineTrack,createDriverPortrait} from './offline-track-ui-v1.5.4.mjs';
+import {openOfflineTrack,createDriverPortrait} from './offline-track-ui-v1.5.5.mjs';
 import {readFileSync} from 'node:fs';
 import {createOfflineRace} from './offline-race.mjs';
 
@@ -29,7 +29,7 @@ const byClass=(root,cls)=>all(root,n=>n.className.split(' ').includes(cls))[0];
 const byText=(root,txt,tag)=>all(root,n=>n.textContent===txt&&(!tag||tag===n.tagName))[0];
 const click=(root,text)=>{const b=byText(root,text,'button');assert.ok(b,'Missing button '+text);b.click();};
 const driver=(host,name)=>all(host,n=>n.className==='offline-driver').find(n=>n.attrs['aria-label']===name);
-globalThis.Image=class{set src(url){this.width=url.endsWith('.png')?2172:1400;this.height=url.endsWith('.png')?724:933;queueMicrotask(()=>this.onload());}};
+globalThis.Image=class{set src(url){this.width=url.endsWith('.webp')||url.endsWith('.png')?2172:1400;this.height=url.endsWith('.webp')||url.endsWith('.png')?724:933;queueMicrotask(()=>this.onload());}};
 const workers=[];
 globalThis.Worker=class{constructor(){this.messages=[];workers.push(this);}postMessage(m){this.messages.push(m);}terminate(){this.terminated=true;}};
 const player={modelId:'01',transmission:'automatic',plate:'TST-001',driverName:'Test Driver',service:{},admission:{}};
@@ -44,7 +44,7 @@ const photo=byClass(member,'offline-driver-photo');assert.equal(photo.src,'https
 assert.ok(photo.hidden);photo.events.load();assert.ok(!photo.hidden);assert.ok(byClass(member,'offline-driver-helmet').hidden);
 photo.events.error();assert.ok(!byClass(member,'offline-driver-helmet').hidden);assert.equal(byClass(member,'offline-driver-photo'),undefined);
 assert.equal(byClass(createDriverPortrait(f.doc,{name:'Invalid',photoURL:'javascript:alert(1)'}),'offline-driver-photo'),undefined);
-const css=readFileSync(new URL('./offline-track-v1.5.4.css',import.meta.url),'utf8');
+const css=readFileSync(new URL('./offline-track-v1.5.5.css',import.meta.url),'utf8');
 assert.match(css,/offline-driver-name\{[^}]*bottom:0;transform:translate\(-50%,50%\)/);
 assert.match(css,/offline-driver-name\{[^}]*color:#000/);assert.match(css,/offline-driver-name\[data-membership=member\]\{color:#08772c/);
 assert.match(css,/\[data-phase=lobby\]\[data-practice=false\] \.offline-bottom\{height:50%;min-height:0;flex:0 0 50%/);
