@@ -4,15 +4,15 @@ import vm from 'node:vm';
 const read=path=>readFileSync(new URL('../'+path,import.meta.url),'utf8');
 const html=read('index.html'), manifest=JSON.parse(read('manifest.webmanifest'));
 assert.match(html,/<main id="game" hidden/);
-assert.match(html,/<script type="application\/json" src="graphics-overhaul\/game-v1\.5\.1\.js"/);
-assert.match(html,/<title>Midnight Motor Club V1\.5\.1<\/title>/);
+assert.match(html,/<script type="application\/json" src="graphics-overhaul\/game-v1\.5\.2\.js"/);
+assert.match(html,/<title>Midnight Motor Club V1\.5\.2<\/title>/);
 assert.equal(manifest.start_url,'./'); assert.equal(manifest.scope,'./'); assert.equal(manifest.display,'standalone');
 for(const icon of manifest.icons){
   const bytes=readFileSync(new URL('../'+icon.src,import.meta.url));
   assert.equal(bytes.subarray(1,4).toString(),'PNG');
   assert.equal(bytes.readUInt32BE(16)+'x'+bytes.readUInt32BE(20),icon.sizes);
 }
-const game=read('graphics-overhaul/game-v1.5.1.js');
+const game=read('graphics-overhaul/game-v1.5.2.js');
 assert.match(game,/SAVE='mmc-v1-profile:'\+window\.MMC_ACCOUNT_UID/);
 assert.match(game,/const profile=window\.MMCAccount\.getProfile\(\)/);
 assert.match(html,/<section id="choose" class="mmc-menu-screen" hidden>/);
@@ -58,7 +58,7 @@ assert.equal(request(base+'index.html?_update=123','cors'),undefined);
 assert.equal(request(base,'navigate','POST'),undefined);
 console.log('MMC PWA manifest, account-save isolation and offline navigation tests passed.');
 
-const css=read('pwa/account-v1.5.1.css');
+const css=read('pwa/account-v1.5.2.css');
 assert.match(css,/town-map\/town-map\.png/);
 assert.match(css,/#mmc-shell\[data-scene="map"\] #app-bar\{position:absolute/);
 assert.match(html,/<button id="universal-back" type="button" aria-label="Back" title="Back"><\/button>/);
@@ -68,7 +68,7 @@ assert.match(html,/<div id="mmc-shell" data-scene="login"><header id="app-bar"/)
 assert.equal((html.match(/id="hud"/g)||[]).length,1);
 assert.match(game,/window\.MMCMenu\.setScene\(name\)/);
 const events={}, docEvents={}, shell={dataset:{}}, panel={hidden:true,contains:()=>false}, toggle={setAttribute:(k,v)=>toggle[k]=v,contains:()=>false,focus:()=>{},addEventListener:(name,fn)=>events[name]=fn};
-const web={};vm.runInNewContext(read('pwa/top-bar-v1.5.1.js'),{window:web,document:{getElementById:id=>({'mmc-shell':shell,'options-toggle':toggle,'options-panel':panel}[id]),addEventListener:(name,fn)=>docEvents[name]=fn}});
+const web={};vm.runInNewContext(read('pwa/top-bar-v1.5.2.js'),{window:web,document:{getElementById:id=>({'mmc-shell':shell,'options-toggle':toggle,'options-panel':panel}[id]),addEventListener:(name,fn)=>docEvents[name]=fn}});
 events.click();assert.equal(panel.hidden,false);assert.equal(toggle['aria-expanded'],'true');
 web.MMCMenu.setScene('map');assert.equal(shell.dataset.scene,'map');assert.equal(panel.hidden,true);
 events.click();web.MMCMenu.setScene('race');assert.equal(shell.dataset.scene,'race');assert.equal(web.MMCMenu.isOpen(),false);
@@ -82,13 +82,13 @@ const loginMarkup=html.slice(html.indexOf('<section id="account-gate"'),html.ind
 assert.ok(!loginMarkup.includes('<img')&&!loginMarkup.includes('<canvas')&&!loginMarkup.includes('<h1'));
 console.log('Clean login backdrop, sign-in control, privacy disclosure and menu bar checks passed.');
 
-assert.equal(JSON.parse(read('release.json')).version,'1.5.1');
-assert.match(read('pwa/account-v1.5.1.js'),/VERSION = '1\.5\.1'/);
+assert.equal(JSON.parse(read('release.json')).version,'1.5.2');
+assert.match(read('pwa/account-v1.5.2.js'),/VERSION = '1\.5\.2'/);
 const updateCode=game.slice(game.indexOf('/* Auto-update:'),game.lastIndexOf('init().then'));
-function updateEnv({candidate='1.5.2',scene='garage',hidden=false,busy=false,menuOpen=false,htmlVersion=candidate,scriptVersion=candidate,failSave=false}={}){
+function updateEnv({candidate='1.5.3',scene='garage',hidden=false,busy=false,menuOpen=false,htmlVersion=candidate,scriptVersion=candidate,failSave=false}={}){
   const hits=[],nav=[],saved=[],handlers={},relogs=[];let now=0;const els=new Map();const byId=id=>{if(!els.has(id))els.set(id,{textContent:'',disabled:false,open:false,showModal(){this.open=true;},close(){this.open=false;},addEventListener(){}});return els.get(id);};const entry='graphics-overhaul/game-v'+htmlVersion+'.js';
   const context=vm.createContext({URL,AbortController,Date,JSON,console,
-    $:byId,performance:{now:()=>now},VERSION:'1.5.1',SAVE:'profile',scene,busy,buttonTimer:0,partCategory:'Consumables',state:{id:'01',cash:500,rep:0},
+    $:byId,performance:{now:()=>now},VERSION:'1.5.2',SAVE:'profile',scene,busy,buttonTimer:0,partCategory:'Consumables',state:{id:'01',cash:500,rep:0},
     window:{MMC_ACCOUNT_UID:'alice',MMCMenu:{isOpen:()=>menuOpen},MMCAccount:{relogForUpdate:async url=>{relogs.push(url);}},addEventListener:()=>{}},
     document:{hidden,querySelector:()=>null,addEventListener:(n,fn)=>handlers[n]=fn},navigator:{onLine:true},
     location:{href:'https://cx1320.github.io/midnight-motor-club/',replace:url=>nav.push(url)},
@@ -100,8 +100,8 @@ function updateEnv({candidate='1.5.2',scene='garage',hidden=false,busy=false,men
   vm.runInContext(updateCode,context);
   return {hits,nav,saved,relogs,byId,relog:()=>vm.runInContext('relogMajor()',context),defer:()=>vm.runInContext('deferMajor()',context),check:()=>vm.runInContext('checkForUpdate()',context),advance:n=>now+=n,scene:s=>{context.scene=s;vm.runInContext('onUpdateSceneChanged()',context);}};
 }
-let u=updateEnv({candidate:'1.5.1'});await u.check();assert.deepEqual(u.hits,['release.json']);assert.equal(u.nav.length,0);
-u=updateEnv();await u.check();assert.deepEqual(u.hits,['release.json','index.html','game-v1.5.2.js']);assert.equal(u.nav.length,1);assert.equal(u.saved[0][0],'profile');
+let u=updateEnv({candidate:'1.5.2'});await u.check();assert.deepEqual(u.hits,['release.json']);assert.equal(u.nav.length,0);
+u=updateEnv();await u.check();assert.deepEqual(u.hits,['release.json','index.html','game-v1.5.3.js']);assert.equal(u.nav.length,1);assert.equal(u.saved[0][0],'profile');
 u=updateEnv({scene:'parts'});await u.check();assert.equal(u.nav.length,1);assert.ok(u.saved.some(([key,value])=>key.startsWith('mmc-update-return-tote:')&&value==='Consumables'));
 u=updateEnv({scene:'race'});await u.check();assert.equal(u.hits.length,0);u.scene('map');await u.check();assert.equal(u.nav.length,1);
 u=updateEnv({hidden:true});await u.check();assert.equal(u.hits.length,0);
@@ -109,13 +109,13 @@ u=updateEnv({busy:true});await u.check();assert.equal(u.hits.length,0);
 u=updateEnv({candidate:'1.6.0'});await u.check();assert.equal(u.nav.length,0);assert.equal(u.byId('major-update-dialog').open,true);await u.relog();assert.equal(u.relogs.length,1);assert.equal(u.saved[0][0],'profile');
 u=updateEnv({candidate:'1.6.0'});await u.check();u.defer();assert.equal(u.byId('major-update-dialog').open,false);u.advance(5000);await u.check();assert.equal(u.byId('major-update-dialog').open,false);assert.equal(u.nav.length,0);
 u=updateEnv({menuOpen:true});await u.check();assert.equal(u.nav.length,0);assert.deepEqual(u.hits,['release.json']);
-u=updateEnv({htmlVersion:'1.5.1'});await u.check();assert.equal(u.nav.length,0);
-u=updateEnv({scriptVersion:'1.5.1'});await u.check();assert.equal(u.nav.length,0);
+u=updateEnv({htmlVersion:'1.5.2'});await u.check();assert.equal(u.nav.length,0);
+u=updateEnv({scriptVersion:'1.5.2'});await u.check();assert.equal(u.nav.length,0);
 u=updateEnv({failSave:true});await u.check();assert.equal(u.nav.length,0);
-u=updateEnv({candidate:'1.5.1'});await u.check();u.advance(4999);await u.check();assert.equal(u.hits.length,1);u.advance(1);await u.check();assert.equal(u.hits.length,2);
+u=updateEnv({candidate:'1.5.2'});await u.check();u.advance(4999);await u.check();assert.equal(u.hits.length,1);u.advance(1);await u.check();assert.equal(u.hits.length,2);
 console.log('Fast patch manifest poll, major relog prompt, racing exclusion, deployment and save safety checks passed.');
 
-for(const path of ['pwa/account-v1.5.1.css','pwa/account-v1.5.1.js','pwa/top-bar-v1.5.1.js','pwa/install-v1.5.1.js']){assert.ok(html.includes('"'+path+'"'));assert.ok(read(path).length>100);}
+for(const path of ['pwa/account-v1.5.2.css','pwa/account-v1.5.2.js','pwa/top-bar-v1.5.2.js','pwa/install-v1.5.2.js']){assert.ok(html.includes('"'+path+'"'));assert.ok(read(path).length>100);}
 assert.ok(!html.includes('href="pwa/account.css"')&&!html.includes('src="pwa/account.js"'));
 console.log('Fresh versioned interface assets and correct login stylesheet verified.');
 
@@ -135,7 +135,7 @@ for(const [w,h] of [[740,330],[800,400],[1920,1080],[1024,768],[1280,800]]){
   const bar=w*113/1448,room=h-bar;assert.ok(room>0);
   for(const ratio of [3/2,1448/973]){const [sw,sh]=fit(w,room,ratio);assert.ok(sw<=w+1e-8&&sh<=room+1e-8);assert.ok(Math.abs(sw/sh-ratio)<1e-8);}
 }
-const topBar=read('pwa/top-bar-v1.5.1.js');assert.match(topBar,/requestFullscreen\(\)/);assert.match(topBar,/exitFullscreen\(\)/);
+const topBar=read('pwa/top-bar-v1.5.2.js');assert.match(topBar,/requestFullscreen\(\)/);assert.match(topBar,/exitFullscreen\(\)/);
 console.log('Landscape viewport, intact scene proportions, map clipping and fullscreen/windowed control checks passed.');
 
 function fullscreenEnv({supported=true,reject=false,saved=null,storageFails=false}={}){
@@ -196,7 +196,7 @@ geo=fullscreenEnv({storageFails:true});geo.open();await geo.change(true);assert.
 assert.match(css,/#graphics-dialog\{/);assert.match(css,/#fullscreen-toggle\{[^}]*accent-color/);
 console.log('Saved fullscreen/windowed choice, genuine-gesture restoration, no synthetic activation, modal/sign-in isolation, manual restore, external exit, browser rejection, unsupported mode and storage failures checked.');
 
-const input=read('pwa/input-v1.5.1.js');assert.match(html,/id="mmc-virtual-pointer"/);assert.match(html,/id="controls-toggle"/);assert.match(html,/pwa\/input-v1\.5\.1\.js/);
+const input=read('pwa/input-v1.5.2.js');assert.match(html,/id="mmc-virtual-pointer"/);assert.match(html,/id="controls-toggle"/);assert.match(html,/pwa\/input-v1\.5\.2\.js/);
 assert.match(html,/id="controller-keybinds-toggle"/);
 assert.match(html,/id="keybind-dialog"/);
 assert.match(input,/if\(rising\(bindings.menu.cursorClick\)\).*activate\(targetAtPoint\(\)\)/);
@@ -369,7 +369,7 @@ console.log('Starter garage capacity: two owned vehicles, one free slot after se
 const collectionNodes=new Map(),collectionRoutes=[],drives=[],callbacks={};
 function collectionNode(id=''){
  return {id,hidden:false,disabled:false,textContent:'',dataset:{},style:{setProperty(){}},children:[],
- setAttribute(k,v){this[k]=v;},append(...els){this.children.push(...els);},replaceChildren(){this.children=[];},
+ setAttribute(k,v){this[k]=v;},append(...els){this.children.push(...els);},insertBefore(el,before){const i=this.children.indexOf(before);this.children.splice(i<0?0:i,0,el);},get firstChild(){return this.children[0];},replaceChildren(){this.children=[];},
  focus(){},open:false,showModal(){this.open=true;},close(){this.open=false;},querySelectorAll(selector){const flattened=[];function collect(node){for(const n of node.children){flattened.push(n);collect(n);}}collect(this);return flattened.filter(n=>selector==='[data-plate-model]'?!!n.dataset.plateModel:selector==='button[data-car]'?n.id==='button'&&!!n.dataset.car:n.id==='button'&&n['aria-pressed']==='true');},
  querySelector(selector){return this.querySelectorAll(selector)[0]??null;},
  addEventListener(type,fn){callbacks[this.id+':'+type]=fn;}};
@@ -383,7 +383,7 @@ const cg={
  window:{addEventListener(){},MMCMenu:{setScene:name=>collectionRoutes.push(name)},MMCAccount:{ensureStarterVehicle:async()=>({modelId:'01',plate:'AAA-123'})}},
  document:{createElement:tag=>collectionNode(tag)},console,
  garageStorageStatus:n=>({capacity:2,occupied:n,available:2-n}),draw(){},drawFrontPreview(){},parkGarage(){},status(){},hud(){},
- onUpdateSceneChanged(){},write(){},requireGarageSpace(){},ownedStarterCount:()=>cg.state?1:0,L:'locations/',H:'home/',GARAGE,
+ A:'graphics-overhaul/assets/',onUpdateSceneChanged(){},write(){},requireGarageSpace(){},ownedStarterCount:()=>cg.state?1:0,L:'locations/',H:'home/',GARAGE,
  drive(from,to,done){drives.push([from,to]);done();}
 };
 vm.runInNewContext(game.slice(game.indexOf('function validTransmission('),game.indexOf('function read()'))+game.slice(game.indexOf('function ownedCars()'),game.indexOf('function drive('))+
@@ -467,8 +467,8 @@ assert.match(plateRules,/match \/vehiclePlates\/\{plate\}/);
 assert.match(plateRules,/!exists\(\/databases\/\$\(database\)\/documents\/vehiclePlates\/\$\(plate\)\)/);
 assert.match(plateRules,/getAfter\(starter\)\.data\.plate == plate/);
 assert.match(plateRules,/request.resource.data.keys\(\).hasOnly\(\['issuedAt'\]\)/);
-assert.match(read('pwa/account-v1.5.1.js'),/registerOwnedStarter\(\)/);
-assert.match(read('pwa/account-v1.5.1.js'),/ensureStarterVehicle:ensureVehicle/);
+assert.match(read('pwa/account-v1.5.2.js'),/registerOwnedStarter\(\)/);
+assert.match(read('pwa/account-v1.5.2.js'),/ensureStarterVehicle:ensureVehicle/);
 console.log('Plate format, candidate collisions, one-time issuance, concurrent same-account registration, account isolation, and atomic registry rule structure checked.');
 
 const priorSource=read('graphics-overhaul/game-v1.3.0.js');
@@ -615,7 +615,7 @@ console.log('Consumable fluids grouped under Fluid; specific fluid kind retained
 
 // Menu click audio: native and controller clicks share the same short cached
 // waveform. Unlock through a real interaction, respect mute and race gating.
-function soundEnv(preference=null,volumePreference=null,source='pwa/sound-v1.5.1.js'){
+function soundEnv(preference=null,volumePreference=null,source='pwa/sound-v1.5.2.js'){
  const listeners={},toggleEvents={},sliderEvents={},stats={starts:0,buffers:0,resumes:0,contexts:0,disconnects:0},prefs=new Map();
  if(preference!==null)prefs.set('mmc-menu-sound',preference);if(volumePreference!==null)prefs.set('mmc-volume',volumePreference);
  const shell={dataset:{scene:'garage'}};
@@ -661,7 +661,7 @@ adjusted.slider.value='0';adjusted.sliderEvents.input();adjusted.fire();assert.e
 adjusted.slider.value='150';adjusted.sliderEvents.input();assert.equal(adjusted.slider.value,'100');assert.equal(adjusted.stats.master.gain.value,1);
 const clamped=soundEnv(null,'-30');assert.equal(clamped.slider.value,'0');const invalid=soundEnv(null,'oops');assert.equal(invalid.slider.value,'100');
 assert.match(html,/id="volume-slider" type="range" min="0" max="100"/);
-assert.match(html,/id="menu-sound-toggle"/);assert.match(html,/pwa\/sound-v1\.5\.1\.js/);
+assert.match(html,/id="menu-sound-toggle"/);assert.match(html,/pwa\/sound-v1\.5\.2\.js/);
 console.log('Menu sound waveform, one sound per button click, controller activation, autoplay unlock, mute/volume persistence, controller slider support and racing isolation checked.');
 
 const oldClick=soundEnv(null,null,'pwa/sound-v1.3.6.js');oldClick.listeners.pointerdown({isTrusted:true});oldClick.fire();const peak=wave=>Math.max(...wave.map(Math.abs));assert.ok(Math.abs(peak(sound.stats.waveform)/peak(oldClick.stats.waveform)-4)<.001);
@@ -1373,7 +1373,7 @@ const mockOffer=performanceCatalog.find(p=>p.shopId==='rookline'&&p.fitmentModel
 const beforePerformanceUi={...cg.state};
 let performanceBought=false;
 cg.window.MMCAccount.loadPerformanceShop=async shop=>{
- assert.equal(shop,'rookline');return {profile:{...cg.state},items:[mockOffer]};
+ assert.equal(shop,'rookline');return {profile:{...cg.state},items:[mockOffer,mockOffer,...performanceCatalog.filter(p=>p.shopId==='rookline'&&p.family==='intake'&&p.fitmentModelIds.includes('02'))]};
 };
 cg.window.MMCAccount.purchasePerformanceItem=async(item,shop)=>{
  assert.equal(shop,'rookline');assert.equal(item.id,mockOffer.id);performanceBought=true;
@@ -1382,9 +1382,47 @@ cg.window.MMCAccount.purchasePerformanceItem=async(item,shop)=>{
 for(const shop of ['rookline','vanta','overpass'])assert.equal(cg.$('shop-map-'+shop).hidden,false);
 callbacks['shop-map-rookline:click']();while(cg.busy)await new Promise(resolve=>setTimeout(resolve,0));
 assert.equal(cg.scene,'shop');assert.equal(cg.$('shop-title').textContent,'Rookline Performance');
-assert.equal(cg.$('shop-selected-name').textContent,mockOffer.name);
+assert.equal(cg.$('shop-selected-name').hidden,true);
+assert.equal(cg.$('shop-items').children.length,1);
+assert.equal(cg.$('shop-items').children[0].children[1].textContent,mockOffer.brand);
+assert.match(cg.$('shop-selected-info').textContent,/Routes air into the engine/);
+assert.equal(cg.$('shop-items').children[0].children[0].src,'graphics-overhaul/assets/performance-shop/intake.webp');
+const uniqueOffers=vm.runInNewContext('uniquePerformanceOffers',cg);
+for(const shopId of ['rookline','vanta','overpass'])for(const model of ['01','02','03'])for(const transmission of ['manual','automatic']){
+ const all=uniqueOffers([...performanceCatalog,...performanceCatalog],shopId,model,transmission);
+ assert.equal(all.length,14);assert.equal(new Set(all.map(p=>p.name)).size,14);
+ assert.ok(all.every(p=>p.shopId===shopId&&p.fitmentModelIds.includes(model)&&p.fitmentTransmissions.includes(transmission)));
+}
+for(const name of ['intake','exhaust','cam','clutch','converter','diff','tyres','pads','rookline','vanta','overpass'])assert.ok(readFileSync(new URL('../graphics-overhaul/assets/performance-shop/'+name+'.webp',import.meta.url)).length>1000);
+console.log('Illustrated store cards, unique fitment-aware products across 18 shop/model/transmission combinations, descriptions and all 11 images verified.');
+assert.equal(cg.$('shop-category-heading').textContent,'Categories');
+assert.equal(cg.$('shop-types').children[0].children[0].textContent,'Intake, Fuel & Exhaust');
+assert.equal(cg.$('shop-families').hidden,true);
+const realRookline=performanceCatalog.filter(p=>p.shopId==='rookline'&&p.fitmentModelIds.includes('01')&&p.fitmentTransmissions.includes(cg.state.transmission));
+cg.window.MMCAccount.loadPerformanceShop=async()=>({profile:{...cg.state},items:realRookline});
+await vm.runInNewContext('loadShop()',cg);
+const categoryButtons=cg.$('shop-types').children;
+assert.deepEqual(Array.from(categoryButtons,x=>x.children[0].textContent),['Engine','Intake, Fuel & Exhaust','Transmission','Driveline','Wheels & Tyres','Brakes']);
+assert.equal(cg.$('shop-families').hidden,false);
+assert.deepEqual(Array.from(cg.$('shop-families').children,x=>x.children[0].textContent),['Intake manifold','Exhaust headers']);
+cg.$('shop-families').children[1].onclick();
+assert.match(cg.$('shop-selected-info').textContent,/factory exhaust manifold/);
+assert.equal(cg.$('shop-items').children.length,2);
+cg.$('shop-types').children[2].onclick();
+assert.equal(cg.$('shop-families').hidden,true);
+assert.equal(cg.$('shop-items').children.length,2);
+assert.match(cg.$('shop-selected-info').textContent,/manual gearbox|automatic gearbox/);
+cg.$('shop-types').children[1].onclick();
+const selectedId=vm.runInNewContext('shopSelected',cg);
+const selectedOffer=realRookline.find(p=>p.id===selectedId);
+cg.window.MMCAccount.purchasePerformanceItem=async(item,shop)=>{
+ assert.equal(shop,'rookline');assert.equal(item.id,selectedId);performanceBought=true;
+ return {profile:{...cg.state,cash:cg.state.cash-item.price}};
+};
+console.log('Tote-aligned category and family navigation, brand selection and description switching checked.');
+
 await vm.runInNewContext('buyShopItem()',cg);
-assert.ok(performanceBought);assert.equal(cg.state.cash,beforePerformanceUi.cash-mockOffer.price);
+assert.ok(performanceBought);assert.equal(cg.state.cash,beforePerformanceUi.cash-selectedOffer.price);
 assert.match(cg.$('shop-status').textContent,/added to your totes/);
 callbacks['shop-back:click']();assert.equal(cg.scene,'map');
 cg.state=beforePerformanceUi;
@@ -1440,7 +1478,7 @@ for(const [key,title] of [['staging','Not checked in'],['timing','Timing Booth']
 // the new UI/account and Firestore policy forbid using it for pits.
 assert.equal(venuePrice(120,'pits'),132);assert.equal(venuePrice(11,'pits'),13);
 assert.throws(()=>venuePrice(120,'invalid'),/Invalid/);
-assert.match(read('pwa/account-v1.5.1.js'),/venue!=='town'/);
+assert.match(read('pwa/account-v1.5.2.js'),/venue!=='town'/);
 let failedParts=[];
 cg.window.MMCAccount.loadPerformanceShop=async shop=>{
  assert.equal(shop,'pits');return {profile:{...cg.state},items:failedParts};
@@ -1662,7 +1700,7 @@ assert.match(read('linux/install-mmc-linux.sh'),/flatpak run com.google.Chrome "
 function installEnv({userAgent='Linux',isStandalone=false}={}){
  const nodes=new Map(),handlers={},registered=[],copied=[];
  function get(id){if(!nodes.has(id))nodes.set(id,{id,hidden:false,open:false,textContent:id==='install-linux-command'?'bash ~/Downloads/install-mmc-linux.sh':id==='install-controller-command'?'flatpak --user override --filesystem=/run/udev:ro com.google.Chrome':'',handlers:{},addEventListener(type,fn){this.handlers[type]=fn;},focus(){},showModal(){this.open=true;},close(){this.open=false;this.handlers.close?.();}});return nodes.get(id);}
- vm.runInNewContext(read('pwa/install-v1.5.1.js'),{
+ vm.runInNewContext(read('pwa/install-v1.5.2.js'),{
   document:{getElementById:get},matchMedia:()=>({matches:isStandalone}),navigator:{userAgent,platform:'Linux',clipboard:{writeText:async s=>copied.push(s)},serviceWorker:{register:async(...a)=>registered.push(a)}},
   window:{MMCMenu:{close(){}},addEventListener:(type,fn)=>handlers[type]=fn},console
  });
