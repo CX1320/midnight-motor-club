@@ -119,7 +119,7 @@ function oneMeetingStep(previous,controls){
  for(const [id,l] of Object.entries(previous.lanes)){
   const {spec}=l;let car=l.car;
   if(car.phase==='running'){
-   const input=l.disconnected?{throttle:0,clutchPedal:1,footBrake:1,handbrake:0}:controls[id];
+   const input=l.disconnected||previous.timing.lanes[id].stagingInactive?{throttle:0,clutchPedal:1,footBrake:1,handbrake:0}:controls[id];
    if(!input)throw new RangeError('Missing actual driver controls for '+id);
    car=advanceRaceSimulationStep(spec,car,input);
    for(const e of car.events.slice(l.car.events.length)){
@@ -179,9 +179,10 @@ export function dragMeetingResult(meeting){
   return {...timingSlip(timing,id),dq:foul,breakout,breakoutByS:breakout?l.dialInS-l.finish.etS:0,
    kickOut:car.safetyOutcome?.kickOut===true,safetyFlag:car.safetyOutcome?.flag??car.safety.flag,crashed:car.car.phase==='impact'};
  });
- const decided=slips.every(l=>l.finished||l.dq||timing.lanes[l.laneId].retired);
+ const cancelled=timing.stagingCancelledAtS!=null;
+ const decided=cancelled||slips.every(l=>l.finished||l.dq||timing.lanes[l.laneId].retired);
  let winner=null;
- if(decided&&ids.length===2){
+ if(decided&&!cancelled&&ids.length===2){
   const valid=slips.filter(l=>l.finished&&!l.dq&&Number.isFinite(l.trapMph));
   const legal=valid.filter(l=>!l.breakout);
   if(legal.length===1)winner=legal[0].laneId;
@@ -199,24 +200,24 @@ export function dragMeetingResult(meeting){
  // agreed cash wager only. A simultaneous or unverified timestamp is a
  // wager tie. Neither receives official win rewards or a timing record.
  let wagerWinner=winner;
- if(decided&&ids.length===2&&slips.every(l=>l.dq)){
+ if(decided&&!cancelled&&ids.length===2&&slips.every(l=>l.dq)){
   const times=ids.map(id=>Math.min(...timing.lanes[id].fouls.map(f=>Number.isFinite(f.timeS)?f.timeS:NaN)));
   if(times.every(Number.isFinite)&&Math.abs(times[0]-times[1])>EPS)wagerWinner=times[0]>times[1]?ids[0]:ids[1];
  }
  const finalSlipReady=decided&&ids.every(id=>{
   const lane=meeting.lanes[id],t=timing.lanes[id];
   if(lane.car.phase==='impact')return false;
-  return lane.car.phase==='stopped'||t.fouls.length>0&&(t.departedAtS===null||lane.disconnected)&&lane.stationaryS>=lane.spec.launch.shutdownCourse.stopDwellS;
+  return lane.car.phase==='stopped'||(t.stagingInactive||t.fouls.length>0&&(t.departedAtS===null||lane.disconnected))&&lane.stationaryS>=lane.spec.launch.shutdownCourse.stopDwellS;
  });
  // Official loss and recheck disposition are explicit on the final slip.
  // A safety DQ counts as a loss even when BOTH lanes are disqualified.
- const driverOutcomes=Object.fromEntries(slips.map(l=>[l.laneId,finalSlipReady&&timing.mode==='driver'&&ids.length===2?
+ const driverOutcomes=Object.fromEntries(slips.map(l=>[l.laneId,finalSlipReady&&!cancelled&&timing.mode==='driver'&&ids.length===2?
   {outcome:l.dq?'loss':winner===l.laneId?'win':winner!==null?'loss':'tie',requiresRecheck:l.kickOut===true,revokeMultiplayer:l.kickOut===true,
    rewardsCandidate:winner===l.laneId&&!l.dq}:null]));
- return {decided,winnerLaneId:decided?winner:null,wagerWinnerLaneId:decided?wagerWinner:null,slips,finalSlipReady,driverOutcomes,
+ return {decided,cancelled,cancellationReason:cancelled?'both-inactive':null,missedStagingLaneIds:cancelled?ids.filter(id=>timing.lanes[id].stagingInactive):[],winnerLaneId:decided?winner:null,wagerWinnerLaneId:decided?wagerWinner:null,slips,finalSlipReady,driverOutcomes,
   // Never grant money or EXP on this untrusted simulator. A validated
   // paired official win is merely eligible for the future backend.
-  rewardCandidate:finalSlipReady&&timing.mode==='driver'&&winner!==null,
+  rewardCandidate:!cancelled&&finalSlipReady&&timing.mode==='driver'&&winner!==null,
   rewardsAllowed:false};
 }
 export function meetingLaneView(meeting,id){

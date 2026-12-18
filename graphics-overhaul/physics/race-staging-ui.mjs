@@ -19,9 +19,10 @@ export function mountStagingPopup(parent){
   panel.hidden=!view?.stagingPopup;if(panel.hidden)return;
   const tree=view.tree,geometry=view.geometry;
   pre.classList.toggle('on',tree.preStage);stage.classList.toggle('on',tree.stage);
-  clock.hidden=tree.stagingSeconds===null;
-  if(!clock.hidden)clock.textContent='STAGE IN '+Math.max(0,tree.stagingSeconds).toFixed(1)+'s';
-  const message=tree.deepStage?'DEEP STAGED':tree.stage?'STAGED':tree.preStage?'PRE-STAGED':'APPROACH';
+  const stageSeconds=tree.stagingSeconds??tree.startStagingSeconds??null;
+  clock.hidden=stageSeconds===null;
+  if(!clock.hidden)clock.textContent=(tree.stagingSeconds!=null?'STAGE IN ':'START MOVING IN ')+Math.max(0,stageSeconds).toFixed(1)+'s';
+  const message=tree.overshotStage?'REVERSE TO RE-STAGE':tree.deepStage?'DEEP STAGED':tree.stage?'STAGED':tree.preStage?'PRE-STAGED':'APPROACH';
   if(status.textContent!==message)status.textContent=message;
   if(!ctx||!geometry)return;
   const w=canvas.width,h=canvas.height,ground=99;

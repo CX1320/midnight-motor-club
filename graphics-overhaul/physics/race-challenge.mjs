@@ -122,7 +122,8 @@ export function completeSettledRaceChallenge(board,queue,{matchId,result,settlem
  if(!queue.challengeOnly||a?.status!=='racing'||a.matchId!==matchId||result?.finalSlipReady!==true||settlementCommitted!==true)throw new RangeError('Final settled challenge required');
  const c=board.challenges.find(c=>c.challengeId===a.entries[0]?.challengeId&&c.status==='queued');
  if(!c||a.entries.length!==2||c.drivers.length!==2||a.entries.some(e=>e.challengeId!==c.challengeId||e.stakeCash!==c.stakeCash||e.format!==c.format||!c.drivers.some(d=>d.accountId===e.accountId&&d.plate===e.plate&&d.setupRevision===e.setupRevision)))throw new RangeError('Completed challenge identity mismatch');
- return {board:{...board,challenges:board.challenges.map(x=>x===c?{...c,status:'completed',completedMatchId:matchId}:x)},queue:finishQueuedRace(queue,matchId,result)};
+ const completion=result.cancelled===true?{status:'cancelled',cancelReason:result.cancellationReason??'staging-cancelled'}:{status:'completed',completedMatchId:matchId};
+ return {board:{...board,challenges:board.challenges.map(x=>x===c?{...c,...completion}:x)},queue:finishQueuedRace(queue,matchId,result)};
 }
 export function offerRaceRematch(board,room,verifiedCars,{completedChallengeId,challengeId,accountId,nowMs,queue}){
  const previous=board.challenges.find(c=>c.challengeId===completedChallengeId&&c.status==='completed');

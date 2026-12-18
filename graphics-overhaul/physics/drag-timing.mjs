@@ -5,7 +5,7 @@ export const FOOT_M=.3048;
 const MPH_PER_MPS=2.2369362920544,EPS=1e-9;
 const finite=(v,n,min=-Infinity,max=Infinity)=>{if(!Number.isFinite(v)||v<min||v>max)throw new RangeError('Invalid '+n);return v;};
 const cmp=(a,b)=>a-b;
-export function defineDragTiming(track,{treeType,stageBeamHeightM,stageHoldS,approachGapM,splitFeet=[60,330,660,1000],speedTrapFeet=66,allowDeepStage=true}){
+export function defineDragTiming(track,{treeType,stageBeamHeightM,stageHoldS,approachGapM,splitFeet=[60,330,660,1000],speedTrapFeet=66,allowDeepStage=true,reactionOffsetS=0,initialMovementTimeoutS=null,allowPreTreeRestage=false,movementThresholdM=.02}){
  if(!track?.lanes?.length||!['pro','sportsman'].includes(treeType))throw new RangeError('Missing lane/course/tree definition');
  const finishM=finite(track.timedLengthM,'timed course distance',1),trapM=finite(speedTrapFeet,'speed trap distance',1)*FOOT_M;
  if(trapM>=finishM)throw new RangeError('Speed trap longer than race');
@@ -27,7 +27,9 @@ export function defineDragTiming(track,{treeType,stageBeamHeightM,stageHoldS,app
  return Object.freeze({trackId:track.id,trackRevision:track.revision,laneIds:Object.freeze(track.lanes.map(l=>l.id)),stageM:0,preStageM:-7*.0254,
   stageBeamHeightM:finite(stageBeamHeightM,'beam height',.001,.3),stageHoldS:finite(stageHoldS,'tree activation delay',0,10),
   approachGapM:finite(approachGapM,'starting approach gap',.01,20),treeType,treeDurationS:treeType==='pro'?.4:1.5,
-  stagingTimeoutS:7,allowDeepStage:allowDeepStage===true,finishM,checkpoints:Object.freeze(checkpoints)});
+  stagingTimeoutS:7,allowDeepStage:allowDeepStage===true,allowPreTreeRestage:allowPreTreeRestage===true,
+  reactionOffsetS:finite(reactionOffsetS,'reaction time offset',0,1),initialMovementTimeoutS:initialMovementTimeoutS===null?null:finite(initialMovementTimeoutS,'initial movement timeout',1,60),
+  movementThresholdM:finite(movementThresholdM,'movement threshold',.001,.1),finishM,checkpoints:Object.freeze(checkpoints)});
 }
 // Observed tyre shadows at the horizontal beam plane. Use actual motion,
 // tyre radius/hub height and lane geometry from the physics adapter.
@@ -71,7 +73,7 @@ function beamTransitions(a,b,beam){
 }
 function laneState(sample){
  return {sample,preStaged:false,staged:false,everPreStaged:false,everStaged:false,departedAtS:null,greenAtS:null,rtS:null,
-  fouls:[],checkpoints:{},trapEntries:{},finish:null,retired:false};
+  fouls:[],checkpoints:{},trapEntries:{},finish:null,retired:false,spawnCenterM:sample.frontCenterM,startedStagingAtS:null,stagingInactive:false,overshotStage:false};
 }
 export function initialDragTiming(spec,{mode,laneMode='heads-up',participants}){
  if(!['guest','driver'].includes(mode)||!['heads-up','bracket'].includes(laneMode)||!Array.isArray(participants)||participants.length<1||participants.length>2)throw new RangeError('Invalid race format');
@@ -87,7 +89,7 @@ export function initialDragTiming(spec,{mode,laneMode='heads-up',participants}){
   const dialInS=laneMode==='bracket'?finite(p.dialInS,'dial-in ET',.1,120):null;
   lanes[p.laneId]={...laneState(sample),dialInS,driverName:p.driverName??null,plate:p.plate??null};
  }
- return {mode,laneMode,clockS:0,lanes,armAtS:null,armedAtS:null,stagingDeadline:null,events:[]};
+ return {mode,laneMode,clockS:0,lanes,armAtS:null,armedAtS:null,stagingDeadline:null,initialMovementDeadlineS:mode==='driver'&&participants.length===2?spec.initialMovementTimeoutS:null,stagingCancelledAtS:null,events:[]};
 }
 const ready=l=>l.fouls.length>0||l.staged;
 function record(s,e){s.events.push(e);}
@@ -97,7 +99,7 @@ function foul(s,id,reason,timeS){
  l.fouls.push({reason,timeS});record(s,{kind:'foul',laneId:id,reason,timeS});
 }
 function updateReadiness(spec,s,timeS){
- if(s.armedAtS!==null)return;
+ if(s.armedAtS!==null||s.stagingCancelledAtS!==null&&s.stagingCancelledAtS!==undefined)return;
  const ids=Object.keys(s.lanes),values=Object.values(s.lanes);
  if(values.every(ready)){
   s.stagingDeadline=null;
@@ -130,13 +132,29 @@ function arm(spec,s,timeS){
  for(const l of Object.values(s.lanes)){
   const handicap=s.laneMode==='bracket'?slowest-l.dialInS:0;
   l.greenAtS=timeS+handicap+spec.treeDurationS;
-  if(l.departedAtS!==null)l.rtS=l.departedAtS-l.greenAtS;
+  if(l.departedAtS!==null)l.rtS=l.departedAtS-l.greenAtS+spec.reactionOffsetS;
  }
  record(s,{kind:'tree-armed',timeS});
 }
 function processScheduled(spec,s,limit,includeTimeout){
  while(true){
-  const armAt=s.armAtS,deadline=s.stagingDeadline?.expiresAtS;
+  const armAt=s.armAtS,deadline=s.stagingDeadline?.expiresAtS,moveDeadline=s.initialMovementDeadlineS;
+  // Physical movement at the exact deadline is legal, like the stage beam.
+  const movementDue=moveDeadline!=null&&(moveDeadline<limit-EPS||includeTimeout&&moveDeadline<=limit+EPS)
+   &&(armAt===null||moveDeadline<=armAt)&&(deadline===undefined||moveDeadline<=deadline);
+  if(movementDue){
+   s.initialMovementDeadlineS=null;
+   const waiting=Object.keys(s.lanes).filter(id=>s.lanes[id].startedStagingAtS===null&&!s.lanes[id].retired&&!s.lanes[id].fouls.length);
+   if(waiting.length===Object.keys(s.lanes).length){
+    // Both inactive: no race result, refund wagers, normal missed-call SC candidates.
+    s.stagingCancelledAtS=moveDeadline;s.armAtS=null;s.stagingDeadline=null;
+    for(const id of waiting){s.lanes[id].stagingInactive=true;s.lanes[id].retired=true;}
+    record(s,{kind:'staging-cancelled',reason:'both-inactive',laneIds:waiting,timeS:moveDeadline});
+   }else for(const id of waiting){
+    s.lanes[id].stagingInactive=true;s.lanes[id].retired=true;foul(s,id,'staging-inactivity',moveDeadline);
+   }
+   updateReadiness(spec,s,moveDeadline);continue;
+  }
   // Allow a physical stage make exactly at seven seconds before timing out.
   const useDeadline=deadline!==undefined&&(deadline<limit-EPS||includeTimeout&&deadline<=limit+EPS)&&(armAt===null||deadline<armAt);
   if(useDeadline){
@@ -151,14 +169,18 @@ function processScheduled(spec,s,limit,includeTimeout){
 function depart(spec,s,id,timeS){
  const l=s.lanes[id];
  if(l.departedAtS!==null)return;
- l.departedAtS=timeS;l.rtS=l.greenAtS===null?null:timeS-l.greenAtS;
+ l.departedAtS=timeS;l.rtS=l.greenAtS===null?null:timeS-l.greenAtS+spec.reactionOffsetS;
  if(l.greenAtS===null||timeS<l.greenAtS-EPS)foul(s,id,'red-light',timeS);
- else if(Math.abs(l.rtS)<EPS)l.rtS=0;
+ else if(Math.abs(timeS-l.greenAtS)<EPS)l.rtS=spec.reactionOffsetS;
  record(s,{kind:'beam-departure',laneId:id,timeS,rtS:l.rtS});
 }
 function handleEvent(spec,s,e){
  const l=s.lanes[e.laneId],t=e.timeS;
+ if(l.stagingInactive&&(e.kind==='pre'||e.kind==='stage'||e.kind==='start-staging'))return;
  switch(e.kind){
+  case 'start-staging':
+   if(l.startedStagingAtS===null){l.startedStagingAtS=t;record(s,{kind:'start-staging',laneId:e.laneId,timeS:t});}
+   break;
   case 'pre':
    if(l.departedAtS!==null)return;
    l.preStaged=e.blocked;if(e.blocked)l.everPreStaged=true;
@@ -169,10 +191,13 @@ function handleEvent(spec,s,e){
    l.staged=e.blocked;
    if(e.blocked){
     if(!l.everPreStaged)foul(s,e.laneId,'invalid-stage',t);
+    l.overshotStage=false;
     l.everStaged=true;
     if(!l.preStaged&&!spec.allowDeepStage)foul(s,e.laneId,'deep-stage',t);
    }else if(l.everStaged){
-    if(e.forward)depart(spec,s,e.laneId,t);
+    if(e.forward&&spec.allowPreTreeRestage&&s.armedAtS===null){
+     l.overshotStage=true;record(s,{kind:'restage-needed',laneId:e.laneId,timeS:t});
+    }else if(e.forward)depart(spec,s,e.laneId,t);
     else if(s.armedAtS!==null)foul(s,e.laneId,'unstaged',t);
    }
    break;
@@ -218,6 +243,10 @@ export function advanceDragTiming(spec,previous,{timeS,samples,retired=[],violat
   const duration=sampleEnd-previous.clockS;
   const add=(f,event)=>events.push({...event,laneId:id,timeS:previous.clockS+duration*f});
   const forward=b.frontCenterM>a.frontCenterM+EPS||b.forwardSpeedMps>EPS;
+  if(l.startedStagingAtS===null&&s.initialMovementDeadlineS!=null){
+   const target=l.spawnCenterM+spec.movementThresholdM;
+   if(a.frontCenterM<target&&b.frontCenterM>=target)add((target-a.frontCenterM)/(b.frontCenterM-a.frontCenterM),{kind:'start-staging'});
+  }
   if(l.departedAtS===null){
    for(const [kind,beam] of [['pre',spec.preStageM],['stage',spec.stageM]])
     for(const x of beamTransitions(a,b,beam))add(x.fraction,{kind,blocked:x.blocked,forward});
@@ -239,7 +268,7 @@ export function advanceDragTiming(spec,previous,{timeS,samples,retired=[],violat
   if(!Object.hasOwn(s.lanes,r.laneId)||typeof r.reason!=='string'||!r.reason)throw new RangeError('Invalid retirement');
   events.push({kind:'retire',laneId:r.laneId,reason:r.reason,timeS:finite(r.timeS??timeS,'retirement time',previous.clockS,timeS)});
  }
- const order={pre:0,stage:1,'trap-entry':2,split:3,violation:4,retire:5};
+ const order={'start-staging':-1,pre:0,stage:1,'trap-entry':2,split:3,violation:4,retire:5};
  events.sort((a,b)=>a.timeS-b.timeS||order[a.kind]-order[b.kind]||a.laneId.localeCompare(b.laneId));
  for(const e of events){processScheduled(spec,s,e.timeS,false);handleEvent(spec,s,e);}
  processScheduled(spec,s,timeS,true);
@@ -248,14 +277,15 @@ export function advanceDragTiming(spec,previous,{timeS,samples,retired=[],violat
 export function dragTreeView(spec,state,laneId){
  const l=state.lanes[laneId];if(!l)throw new RangeError('Unknown lane');
  const t=state.clockS,green=l.greenAtS,amberStart=green===null?null:green-spec.treeDurationS;
- const red=l.fouls.some(f=>['red-light','unstaged','staging-timeout','deep-stage','invalid-stage'].includes(f.reason));
+ const red=l.fouls.some(f=>['red-light','unstaged','staging-timeout','staging-inactivity','deep-stage','invalid-stage'].includes(f.reason));
  const amber=[false,false,false];
  if(!red&&green!==null&&t>=amberStart-EPS&&t<green-EPS){
   if(spec.treeType==='pro')amber.fill(true);
   else amber[Math.min(2,Math.max(0,Math.floor((t-amberStart+EPS)/.5)))]=true;
  }
  return {preStage:l.departedAtS===null&&l.preStaged,stage:l.departedAtS===null&&l.staged,deepStage:l.departedAtS===null&&l.staged&&!l.preStaged,
-  amber,green:!red&&green!==null&&t>=green-EPS,red,stagingSeconds:state.stagingDeadline?.waitingFor===laneId?Math.max(0,state.stagingDeadline.expiresAtS-t):null};
+  amber,green:!red&&green!==null&&t>=green-EPS,red,overshotStage:l.overshotStage===true,
+  startStagingSeconds:state.initialMovementDeadlineS!=null&&l.startedStagingAtS===null?Math.max(0,state.initialMovementDeadlineS-t):null,stagingSeconds:state.stagingDeadline?.waitingFor===laneId?Math.max(0,state.stagingDeadline.expiresAtS-t):null};
 }
 export function timingSlip(state,laneId){
  const l=state.lanes[laneId];if(!l)throw new RangeError('Unknown lane');

@@ -4,6 +4,11 @@
 // damage conditions or private tune values cross the spectator boundary.
 import {dragMeetingResult,meetingLaneView} from './drag-meeting.mjs';
 import {WHEELS} from './tyre.mjs';
+export function leadingSpectatorLane(lanes){
+ if(!Array.isArray(lanes)||!lanes.length)throw new RangeError('Missing spectator lanes');
+ const moving=lanes.filter(l=>!l.shutdownComplete);
+ return [...(moving.length?moving:lanes)].sort((a,b)=>b.distanceM-a.distanceM)[0].laneId;
+}
 export function spectatorFrame(queue,matchId,meeting,viewerAccountId){
  const active=queue.active;
  if(!active||active.status!=='racing'||active.matchId!==matchId||active.entries.some(e=>e.accountId===viewerAccountId))return null;
@@ -20,12 +25,12 @@ export function spectatorFrame(queue,matchId,meeting,viewerAccountId){
    tree:{preStage:view.tree.preStage,stage:view.tree.stage,amber:[...view.tree.amber],green:view.tree.green,red:view.tree.red},
    finishOverlay:view.finishOverlay,winLight:view.winLight,rtS:view.slip.rtS,etS:view.slip.etS,trapMph:view.slip.trapMph,
    ...(result.finalSlipReady?{dialInS:view.slip.dialInS,dq:view.slip.fouls.length>0}:{}),
-   shutdownComplete:car.phase==='stopped'||car.phase!=='impact'&&t.fouls.length>0&&t.departedAtS===null&&l.stationaryS>=l.spec.launch.shutdownCourse.stopDwellS};
+   shutdownComplete:car.phase==='stopped'||car.phase!=='impact'&&(t.stagingInactive||t.fouls.length>0&&t.departedAtS===null)&&l.stationaryS>=l.spec.launch.shutdownCourse.stopDwellS};
  });
- // Fixed-offset chase camera tracks left lane first in spectator mode;
- // only hand over after the followed car has actually stopped.
+ // Fixed-offset chase camera follows the leader among cars still moving.
+ // When the leader stops, follow the other car until physical shutdown.
  lanes.sort((a,b)=>queue.track.lanes.find(l=>l.id===a.laneId).centerM-queue.track.lanes.find(l=>l.id===b.laneId).centerM);
  return {matchId,clockS:meeting.clockS,trackId:queue.track.id,finishM:queue.track.timedLengthM,endM:queue.track.endM,
-  followLaneId:(lanes.find(l=>!l.shutdownComplete)??lanes[0]).laneId,
+  followLaneId:leadingSpectatorLane(lanes),
   lanes,finalSlipReady:result.finalSlipReady,winnerLaneId:result.winnerLaneId};
 }
