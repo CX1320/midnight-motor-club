@@ -14,6 +14,7 @@ import {applyComponentCondition,applyImpactDamage,serviceDamageDiagnosis,rebuild
 import {trackAt,GRAVITY_MPS2 as g} from './vehicle-config.mjs';
 import {wheelContactKinematics} from './chassis-planar.mjs';
 import {warningLane} from './race-boundaries.mjs';
+import {coastSteering} from './coast-recovery.mjs';
 const finite=(v,n,min=-Infinity,max=Infinity)=>{if(!Number.isFinite(v)||v<min||v>max)throw new RangeError('Invalid '+n);return v;};
 const per=f=>Object.fromEntries(WHEELS.map(k=>[k,f(k)]));
 const clamp=(v,a,b)=>Math.min(b,Math.max(a,v));
@@ -88,7 +89,7 @@ export function initialRaceSimulation(spec,{mode,componentConditions,service,tem
  const powertrain=initialPowertrain(spec.powertrain,{engineRpm,engineRunning,engineDamage:Object.fromEntries(DAMAGE_PARTS.map(k=>[k,1-condition(b.engine[k])])),
   gear,inputOmega:inputOmega??(gear===0?0:measuredCarrier(spec.powertrain,launch)*selectedRatio(spec.powertrain.transmission,gear)*spec.powertrain.transmission.finalDrive),
   couplerCondition:condition(b.coupler),couplerTemperatureC:temperature.couplerC,gearboxCondition:condition(b.gearbox),gearboxTemperatureC:temperature.gearboxC});
- return {mode,clockS:0,tick:0,remainderS:0,phase:'running',launch,powertrain,environment,tyreStates,finish:null,
+ return {mode,clockS:0,tick:0,remainderS:0,phase:'running',launch,powertrain,environment,tyreStates,finish:null,coastSteerRad:0,
   stability:initialRaceStability({damageManifest:spec.damageManifest,componentConditions:conditions}),events:[],lastTelemetry:null};
 }
 function measuredConditions(spec,s){
@@ -116,10 +117,11 @@ function oneStep(spec,s,control){
  const dt=spec.h,old=s.launch.planar,ambientC=spec.weather.temperatureC,damageEnabled=s.mode==='driver';
  const env=engineEnvironmentInputs(spec.environment,s.environment,{rpm:omegaToRpm(s.powertrain.engine.omega),ambientC,damageEnabled});
  const p=beginPowertrainStep(spec.powertrain,s.powertrain,s.launch,control,env,dt);
+ const coast=coastSteering(old,spec.lane,control,s.coastSteerRad??0,dt);
  const contacts=per(k=>{
   const def=spec.tyreDefinitions[k],tyreState=s.tyreStates[k];
   return {tyreSpec:def.tyreSpec,tyreState,gaugePressurePa:tyreState.condition===0?0:warmGaugePressurePa({coldGaugePa:def.coldGaugePa,coldTempC:def.coldTempC,carcassTempC:tyreState.carcassTempC,ambientPressurePa:spec.weather.stationPressurePa}),
-   referenceUnloadedRadiusM:def.referenceUnloadedRadiusM,headingOffsetRad:def.headingOffsetRad};
+   referenceUnloadedRadiusM:def.referenceUnloadedRadiusM,headingOffsetRad:def.headingOffsetRad+(k.startsWith('front')?coast.steerRad:0)};
  });
  const course=spec.launch.shutdownCourse,section=trackAt(course.track,Math.max(0,Math.min(course.track.endM,old.distanceM)),spec.laneId);
  // Local road tangent frame: sample grade from current course segment.
@@ -131,7 +133,7 @@ function oneStep(spec,s,control){
   brakeControls:{footBrake:p.commands.footBrake,handbrake:finite(control.handbrake,'handbrake',0,1)},chuteControls:{active:true,manualDeploy:control.manualDeploy===true,autoArmed:control.autoArmed===true}},dt);
  const launch=ground.state,powertrain=finishPowertrainStep(spec.powertrain,p,launch,dt),tyreStates=per(k=>{
   const def=spec.tyreDefinitions[k],r=ground.totals[k];
-  const kin=wheelContactKinematics(spec.launch.chassis,launch.planar,k,def.headingOffsetRad);
+  const kin=wheelContactKinematics(spec.launch.chassis,launch.planar,k,contacts[k].headingOffsetRad);
   return stepTyreCondition(def.tyreSpec,s.tyreStates[k],{ambientC,frictionEnergyJ:r.frictionEnergyJ,rollingLossJ:r.rollingLossJ+r.carcassDampingEnergyJ,
    distanceM:Math.abs(kin.vehicleSpeedMps)*dt,gaugePressurePa:contacts[k].gaugePressurePa,normalLoadN:launch.loadN[k],damageEnabled},dt);
  });
@@ -144,9 +146,9 @@ function oneStep(spec,s,control){
   netPowerW:powertrain.engine.netTorqueNm*powertrain.engine.omega,dragPowerW:engineDragNm(spec.engine,rpm)*powertrain.engine.omega},dt);
  const tick=s.tick+1,nowS=tick*dt;
  const stability=advanceRaceStability(spec.boundaries,spec.launch.chassis,old,launch.planar,s.stability,{mode:s.mode,active:true,nowS,nextCueDelayS:spec.nextCueDelayS,
-  heldDirections:control.heldDirections??{},qteTiming:spec.qteTiming,qteWarning:spec.qteWarning,seed:spec.seed,impactSurfaces:spec.impactSurfaces,evaluateCue:(tick%spec.qteEvery===0)},dt);
+  heldDirections:control.heldDirections??{},coastRecovering:coast.active,qteTiming:spec.qteTiming,qteWarning:spec.qteWarning,seed:spec.seed,impactSurfaces:spec.impactSurfaces,evaluateCue:(tick%spec.qteEvery===0)},dt);
  launch.planar=stability.vehicle;
- const next={...s,tick,clockS:nowS,launch,powertrain,environment,tyreStates,stability:stability.state};
+ const next={...s,tick,clockS:nowS,launch,powertrain,environment,tyreStates,coastSteerRad:coast.steerRad,stability:stability.state};
  const noteworthy=[...stability.events,...ground.chuteEvents,...WHEELS.filter(k=>tyreStates[k].newlyFailed).map(k=>({kind:'tyre-failed',wheel:k}))];
  const crash=stability.events.find(e=>e.kind!=='centerline');
  // No unphysical teleport to a standstill. At first impact return the

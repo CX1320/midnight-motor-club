@@ -7,7 +7,7 @@ import {initialStreetCredRun,recordStreetCredEvent} from './street-cred.mjs';
 import {resolveCrashImpact} from './impact-mechanics.mjs';
 import {initialComponentDamage,applyImpactDamage} from './component-damage.mjs';
 export function initialRaceStability({damageManifest,componentConditions}={}){
- return {boundary:initialBoundaryOutcome(),cue:null,nextIndex:0,lastConsumedCueIndex:-1,lastGrade:null,nextCueAfterS:0,heldDirections:{},streetCredEvents:initialStreetCredRun(),componentDamage:damageManifest?initialComponentDamage(damageManifest,componentConditions):null};
+ return {boundary:initialBoundaryOutcome(),cue:null,nextIndex:0,lastConsumedCueIndex:-1,lastGrade:null,nextCueAfterS:0,coastGraceUntilS:null,heldDirections:{},streetCredEvents:initialStreetCredRun(),componentDamage:damageManifest?initialComponentDamage(damageManifest,componentConditions):null};
 }
 export function advanceRaceStability(boundaries,chassis,previousPose,nextPose,previous,input,dt){
  const nowS=input.nowS;if(!Number.isFinite(nowS)||nowS<0)throw new RangeError('Invalid race clock');
@@ -41,7 +41,7 @@ export function advanceRaceStability(boundaries,chassis,previousPose,nextPose,pr
  if(!prompt){
   // The underlying car recovered without needing a press. No compulsory
   // reaction, no missed penalty, and no cue carried into a clean pass.
-  state.cue=null;state.lastGrade=null;
+  state.cue=null;state.lastGrade=null;state.coastGraceUntilS=null;
   return {state,vehicle,prompt:null,recovered,impact,events:evaluated.events,rewardsAllowed:evaluated.rewardsAllowed,damageEnabled:evaluated.damageEnabled};
  }
  if(state.cue){
@@ -59,6 +59,20 @@ export function advanceRaceStability(boundaries,chassis,previousPose,nextPose,pr
    }
   }
  }else if(nowS>=state.nextCueAfterS){
+  // Give a driver who lifted a brief opportunity to regain grip BEFORE
+  // spawning the cue. A worsening/imminent hazard bypasses the grace
+  // period, and an already-active cue is judged normally.
+  if(input.coastRecovering===true){
+   // A single instantaneous acceleration sample is especially noisy while
+   // steering tyres are taking a set. Check the actual rates as well before
+   // interrupting a clearly inward-moving car with a reaction cue.
+   const ratePrompt=laneCorrectionPrompt(lane,{...vehicle,lateralAccelerationMps2:0},{active:true,warningSeconds:1.05,urgentSeconds:.35});
+   const enoughRoom=!ratePrompt||ratePrompt.secondsToBoundary>.8;
+   const offset=vehicle.lateralM-(lane.leftM+lane.rightM)/2;
+   const inward=offset*vehicle.lateralVelocityMps<=0&&offset*Math.sin(vehicle.yawRad)<=0;
+   if(state.coastGraceUntilS==null)state.coastGraceUntilS=nowS+.5;
+   if(enoughRoom&&(nowS<state.coastGraceUntilS||inward))return {state,vehicle,prompt,recovered,impact,events:evaluated.events,rewardsAllowed:evaluated.rewardsAllowed,damageEnabled:evaluated.damageEnabled};
+  }
   state.cue=createReactionCue(prompt,{...input.qteTiming,seed:input.seed,index:state.nextIndex++,nowS});
   state.lastGrade=null;
  }

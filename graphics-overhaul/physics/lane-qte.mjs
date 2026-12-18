@@ -10,6 +10,11 @@ const finite=(x,label,min=-Infinity,max=Infinity)=>{
 const clamp=(x,lo,hi)=>Math.min(hi,Math.max(lo,x));
 export const REACTION_DIRECTIONS=Object.freeze(['left','down','up','right']);
 export const DEFAULT_RACE_REACTION_BUTTONS=Object.freeze({up:12,down:13,left:14,right:15});
+// Shared user-tuned offline reaction timing: more anticipation and a
+// slower arrow at every difficulty, with wider grading windows.
+export const MMC_REACTION_WARNING=Object.freeze({warningSeconds:1.8,urgentSeconds:.35});
+export const MMC_REACTION_TIMING=Object.freeze({minTravelS:.65,maxTravelS:1.4,targetLeadS:.12,hitWindowS:.18,perfectWindowS:.05,greatWindowS:.11});
+export const MMC_REACTION_DELAY_S=.22;
 export const DEFAULT_RACE_REACTION_KEYS=Object.freeze({up:'ArrowUp',down:'ArrowDown',left:'ArrowLeft',right:'ArrowRight'});
 // Four-direction QTE replaces direct left/right holds. The earlier
 // left/right steering helper remains an internal physical command adapter;

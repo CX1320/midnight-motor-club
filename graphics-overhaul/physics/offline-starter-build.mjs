@@ -5,6 +5,7 @@ import {resolveFitted} from './performance-catalog.mjs';
 // NOT factory-measured data. Never use this build to validate public times.
 import {assembleRaceBuild} from './race-build.mjs';
 import {defineRaceSimulation} from './race-simulation.mjs';
+import {MMC_REACTION_WARNING,MMC_REACTION_TIMING,MMC_REACTION_DELAY_S} from './lane-qte.mjs';
 import {defineDragTiming} from './drag-timing.mjs';
 import {defineTrack} from './vehicle-config.mjs';
 import {defineRaceBoundaries} from './race-boundaries.mjs';
@@ -51,8 +52,8 @@ const estimate=Object.freeze({
 });
 export const OFFLINE_CALIBRATION_NOTICE='Offline test calibration: published stock anchors, estimated missing mechanical data. Not verified factory performance or public records.';
 export const OFFLINE_TRACK=defineTrack({id:'mmc-quarter',revision:'offline-r1',requiresScrutineering:true,timedLengthM:FIRST_TRACK_TIMED_M,shutdownLengthM:FIRST_TRACK_SHUTDOWN_M,endM:FIRST_TRACK_TIMED_M+FIRST_TRACK_SHUTDOWN_M+55,lanes:[{id:'left',leftM:-4,rightM:0},{id:'right',leftM:0,rightM:4}],
- segments:[{fromM:0,toM:FIRST_TRACK_TIMED_M,zone:'race',surfaceId:'dry',gradeRad:0},{fromM:FIRST_TRACK_TIMED_M,toM:FIRST_TRACK_TIMED_M+FIRST_TRACK_SHUTDOWN_M,zone:'shutdown',surfaceId:'dry',gradeRad:0},{fromM:FIRST_TRACK_TIMED_M+FIRST_TRACK_SHUTDOWN_M,toM:FIRST_TRACK_TIMED_M+FIRST_TRACK_SHUTDOWN_M+55,zone:'trap',surfaceId:'sand',gradeRad:0}]});
-export const CASH_DAYS_TRACK=defineTrack({...OFFLINE_TRACK,id:'cash-days',requiresScrutineering:false});
+ segments:[{fromM:0,toM:FIRST_TRACK_TIMED_M,zone:'race',surfaceId:'prepped',gradeRad:0},{fromM:FIRST_TRACK_TIMED_M,toM:FIRST_TRACK_TIMED_M+FIRST_TRACK_SHUTDOWN_M,zone:'shutdown',surfaceId:'dry',gradeRad:0},{fromM:FIRST_TRACK_TIMED_M+FIRST_TRACK_SHUTDOWN_M,toM:FIRST_TRACK_TIMED_M+FIRST_TRACK_SHUTDOWN_M+55,zone:'trap',surfaceId:'sand',gradeRad:0}]});
+export const CASH_DAYS_TRACK=defineTrack({...OFFLINE_TRACK,id:'cash-days',requiresScrutineering:false,segments:OFFLINE_TRACK.segments.map(seg=>seg.zone==='race'?{...seg,surfaceId:'dry'}:seg)});
 export function offlineTiming(randomUnit,track=OFFLINE_TRACK){
  if(track.id==='cash-days')return defineDragTiming(track,{treeType:'pro',stageBeamHeightM:.05,approachGapM:.30,stageHoldS:1+randomUnit*2,allowPreTreeRestage:true,reactionOffsetS:0,initialMovementTimeoutS:10});
  return defineFirstTrackTiming(track,{stageBeamHeightM:.05,approachGapM:.30,randomUnit});
@@ -78,9 +79,15 @@ export function buildOfflineStarter({modelId,transmission,plate,laneId,tyreCondi
  const converterK=(modelId==='01'?2100:2400)/Math.sqrt(torque*.7);
  const converter={...factoryAuto,driveMap:[{speedRatio:0,torqueRatio:1.9,kMetric:converterK},{speedRatio:.5,torqueRatio:1.4,kMetric:converterK*1.2},{speedRatio:1,torqueRatio:1,kMetric:null}]};
  const roadProfile={...profile,rollingRadiusM:rad*.97,driveMu:[[0,0],[.13,.95],[.25,.82],[1,.54],[10,.50]],brakeMu:[[0,0],[.13,.95],[1,.55],[10,.5]],conditionFactor:[[0,.4],[.05,.60],[.5,.90],[1,1]]};
+ // Rubbered-in, treated drag strip. Ordinary road and shutdown asphalt
+ // retain the old dry calibration; a street event cannot inherit prep.
+ // These are provisional game grip curves, not measured friction data.
+ const prepProfile={...roadProfile,driveMu:[[0,0],[.08,1.05],[.13,1.32],[.25,1.18],[1,.96],[10,.86]],
+  brakeMu:[[0,0],[.13,1.10],[1,.72],[10,.62]],lateralMu:[[0,0],[.12,1.12],[1.57,.70]]};
  const sandProfile={...roadProfile,driveMu:[[0,0],[.2,.35],[1,.23],[10,.23]],brakeMu:[[0,0],[.2,.35],[1,.23],[10,.23]],rollingResistanceCoefficient:.08};
  const vertical={...vprofile,unloadedRadiusM:rad,patchWidthByPressure:[[100000,e.tyreWidth*.93],[200000,e.tyreWidth*.85]]};
- const tyres={...tyreSpec,treadPattern:'street',surfaces:{dry:{intact:roadProfile,exposed:{...roadProfile,conditionFactor:[[0,.3],[1,.7]]},failed:{...roadProfile,rollingRadiusM:rad*.75,conditionFactor:[[0,.2],[1,.2]]}},sand:{intact:sandProfile,exposed:sandProfile,failed:{...sandProfile,rollingRadiusM:rad*.75}}},
+ const surface=base=>({intact:base,exposed:{...base,conditionFactor:[[0,.3],[1,.7]]},failed:{...base,rollingRadiusM:rad*.75,conditionFactor:[[0,.2],[1,.2]]}});
+ const tyres={...tyreSpec,treadPattern:'street',surfaces:{dry:surface(roadProfile),prepped:surface(prepProfile),sand:{intact:sandProfile,exposed:sandProfile,failed:{...sandProfile,rollingRadiusM:rad*.75}}},
   verticalProfiles:{intact:vertical,exposed:vertical,failed:{...vertical,unloadedRadiusM:rad*.75}}};
  const fitted=resolveFitted(upgrades,modelId,transmission);
  const modifier=(part,key,def=1)=>part ? (part.condition===0?def*.55:def+(part.physics[key]-def)*(.55+.45*part.condition/100)):def;
@@ -93,10 +100,18 @@ export function buildOfflineStarter({modelId,transmission,plate,laneId,tyreCondi
   converter.driveMap=converter.driveMap.map(row=>({...row,kMetric:row.kMetric===null?null:row.kMetric*modifier(p,'stall'),torqueRatio:row.speedRatio===1?1:row.torqueRatio*modifier(p,'multiplication')}));
  }else{clutchSpec.clampForceN*=modifier(p,'clamp');clutchSpec.thermalCapacityJPerC*=modifier(p,'heat');}}
  if(fitted.diff){pGear.finalDrive*=modifier(fitted.diff,'ratio');pGear.finalDriveEfficiency*=modifier(fitted.diff,'efficiency');}
- if(fitted.tyres){const p=fitted.tyres;const r=tyres.surfaces.dry;
+ if(fitted.tyres){const p=fitted.tyres;
   // Existing Drag tyres catalogue has no individual tread subtype; use a generic drag-radial visual.
   tyres.treadPattern=p.treadPattern??'drag-radial';
-  for(const key of ['intact','exposed','failed'])r[key]={...r[key],driveMu:r[key].driveMu.map(([x,y])=>[x,y*modifier(p,'grip')]),brakeMu:r[key].brakeMu.map(([x,y])=>[x,y*modifier(p,'grip')]),lateralMu:r[key].lateralMu.map(([x,y])=>[x,y*modifier(p,'grip')])};
+  for(const surfaceId of ['dry','prepped']){
+   const r=tyres.surfaces[surfaceId],grip=modifier(p,'grip');
+   for(const key of ['intact','exposed','failed']){
+    // Healthy drag compound receives a further launch benefit on prep.
+    // Exposed/failed tyres do not get that additional compound bonus.
+    const dragBonus=surfaceId==='prepped'&&key==='intact'?1+.17*p.condition/100:1;
+    r[key]={...r[key],driveMu:r[key].driveMu.map(([x,y])=>[x,y*grip*dragBonus]),brakeMu:r[key].brakeMu.map(([x,y])=>[x,y*grip]),lateralMu:r[key].lateralMu.map(([x,y])=>[x,y*grip])};
+   }
+  }
   tyres.wearPerFrictionJ*=modifier(p,'wear');tyreCondition=fitted.tyres.condition;
  }
  const fittedBrake={...brakeDefinition};
@@ -124,7 +139,7 @@ export function buildOfflineStarter({modelId,transmission,plate,laneId,tyreCondi
   elements:[{id:'body',originM:{xM:0,yM:0,zM:e.cgHeight},referenceAreaM2:d.width*d.height*e.frontAreaFactor,referenceLengthM:d.wheelbase,axes:{yawRad:[-Math.PI,Math.PI],frontRideHeightM:[0,.3],rearRideHeightM:[0,.3]},coefficients:Array.from({length:8},()=>({cd:STARTER_AERO_ANCHORS[modelId].cdHint,cy:0,cl:0,cp:0,cr:0,cn:0})),calibrationSource:OFFLINE_CALIBRATION_NOTICE}]}];
  const shutdownCourse=defineShutdownCourse({track,finishSensorXFromCgM:d.length/2,sandBeds:{sand:{depthM:.55,bulkDensityKgM3:1550,quasiStaticResistanceCoefficient:.25,inertialDragCoefficient:.5,sinkageByContactStressPa:[[0,0],[250000,.1]],calibrationSource:OFFLINE_CALIBRATION_NOTICE}},stopSpeedMps:.2,stopYawRateRadS:.15,stopDwellS:.3});
  const boundaries=defineRaceBoundaries({left:{kind:track.requiresScrutineering?'wall':'grass',lateralM:-4},right:{kind:track.requiresScrutineering?'wall':'grass',lateralM:4},centerlineM:0,assignedSide:laneId,endArrestorM:track.endM});
- const spec=defineRaceSimulation(assembleRaceBuild({vehicle,parts,recipe,aeroPackages,plate,shutdownCourse}),{boundaries,laneId,weather:{temperatureC:20,stationPressurePa:101325,relativeHumidity:0,windDowntrackMps:0,windLateralMps:0},impactSurfaces:{left:material,right:material,end:material},qteWarning:{warningSeconds:.7,urgentSeconds:.2},qteTiming:{minTravelS:.15,maxTravelS:.5,targetLeadS:.1,hitWindowS:.1,perfectWindowS:.02},nextCueDelayS:.1,seed});
+ const spec=defineRaceSimulation(assembleRaceBuild({vehicle,parts,recipe,aeroPackages,plate,shutdownCourse}),{boundaries,laneId,weather:{temperatureC:20,stationPressurePa:101325,relativeHumidity:0,windDowntrackMps:0,windLateralMps:0},impactSurfaces:{left:material,right:material,end:material},qteWarning:MMC_REACTION_WARNING,qteTiming:MMC_REACTION_TIMING,nextCueDelayS:MMC_REACTION_DELAY_S,seed});
  const baseline={plate,oilLevel:1,oilQuality:1,coolantLevel:1,filter:{installed:true,condition:1},sparkPlug:{installed:true,condition:1,appearance:'normal',gapMm:1,heatRange:5},ignitionTimingOffsetDegrees:0};
  const conditions=Object.fromEntries(Object.keys(spec.damageManifest.eligible).map(k=>[k,1]));
  // Confirm the actual damage binding ID, not a position in the catalogue.

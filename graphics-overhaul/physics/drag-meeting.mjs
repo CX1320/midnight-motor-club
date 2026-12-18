@@ -25,7 +25,7 @@ export function sampleDragPhysics(spec,simulation,timing){
   const pressure=state.condition===0?0:warmGaugePressurePa({coldGaugePa:def.coldGaugePa,coldTempC:def.coldTempC,carcassTempC:state.carcassTempC,ambientPressurePa:spec.weather.stationPressurePa});
   const tyre=tyreVerticalProperties(def.tyreSpec,state,{gaugePressurePa:pressure,normalLoadN:simulation.launch.loadN[k]});
   const hubHeightM=def.referenceUnloadedRadiusM-sus.staticNormalN/sus.verticalTyreRateNPerM+vertical.wheels[k].hubM;
-  const centerM=p.distanceM+w.xM*cos-w.yM*sin,side=p.lateralM+w.xM*sin+w.yM*cos,angle=p.yawRad+def.headingOffsetRad;
+  const centerM=p.distanceM+w.xM*cos-w.yM*sin,side=p.lateralM+w.xM*sin+w.yM*cos,angle=p.yawRad+def.headingOffsetRad+(simulation.coastSteerRad??0);
   const radiusM=tyre.unloadedRadiusM,dz=timing.stageBeamHeightM-hubHeightM;
   // Reduced circular carcass intersection with a horizontal beam at its
   // measured height. Unlike a constant rollout distance, tyre radius,
