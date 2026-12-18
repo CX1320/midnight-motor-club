@@ -376,6 +376,51 @@ service cloud.firestore {
         && request.resource.data.updatedAt == request.time;
       allow list, delete: if false;
     }
+    // Permanent case-insensitive driver identity, reserved atomically with
+    // an owner-only profile. Registry contains no account identity.
+    function validDriverName(name) {
+      return name is string
+        && name.matches('^[A-Za-z0-9][A-Za-z0-9 _-]{0,22}[A-Za-z0-9]$')
+        && !name.matches('.*  .*');
+    }
+    function validDriverKey(key) {
+      return key is string && validDriverName(key) && key == key.lower();
+    }
+    match /driverProfiles/{uid} {
+      function validDriverProfile() {
+        let d = request.resource.data;
+        let registry = /databases/$(database)/documents/driverNames/$(d.key);
+        return d.keys().hasAll(['name','key','createdAt'])
+          && d.keys().hasOnly(['name','key','createdAt'])
+          && validDriverName(d.name) && validDriverKey(d.key)
+          && d.key == d.name.lower() && d.createdAt == request.time
+          && exists(/databases/$(database)/documents/profiles/$(uid))
+          && !exists(registry) && getAfter(registry).data.issuedAt == request.time;
+      }
+      allow get: if verifiedGoogle() && request.auth.uid == uid;
+      allow create: if verifiedGoogle() && request.auth.uid == uid && validDriverProfile();
+      allow update, delete, list: if false;
+    }
+    match /driverNames/{key} {
+      function pairedDriver() {
+        let profile = /databases/$(database)/documents/driverProfiles/$(request.auth.uid);
+        return !exists(profile)
+          && getAfter(profile).data.key == key
+          && getAfter(profile).data.createdAt == request.time;
+      }
+      allow get: if verifiedGoogle() && validDriverKey(key);
+      allow create: if verifiedGoogle() && validDriverKey(key)
+        && request.resource.data.keys().hasAll(['issuedAt'])
+        && request.resource.data.keys().hasOnly(['issuedAt'])
+        && request.resource.data.issuedAt == request.time && pairedDriver();
+      allow update, delete, list: if false;
+    }
+    // Only a future authorised upgrade/race backend may change the actual
+    // tyre condition, safety equipment or measured DQ restriction.
+    match /vehicleTrackSafety/{plate} {
+      allow get: if ownsOilVehicle(plate);
+      allow create, update, delete, list: if false;
+    }
     match /{document=**} { allow read, write: if false; }
   }
 }
