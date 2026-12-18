@@ -136,3 +136,19 @@ calledWagers=callNextRace(expiredWagers.queue,{nowMs:65000});
 assert.deepEqual(calledWagers.active.entries.map(e=>e.accountId),['pub-1','pub-4']);
 assert.deepEqual(calledWagers.active.entries.map(e=>e.stakeCash),[0,0]);
 console.log('Exact equal cash-wager pairing, $0 entries, invalid stake rejection, oldest ready pair and cancelled-bet refund metadata verified.');
+
+// Verified custom avatar assets are public opaque keys, never account details.
+{
+ const {initialRaceLobbyRoom,enterRaceLobby,updateLobbyDriverAvatar,raceLobbyRoomView}=await import('./race-lobby-room.mjs');
+ const {initialRaceQueue}=await import('./race-queue.mjs');
+ const r=initialRaceLobbyRoom('avatar-room',{requiresScrutineering:false});
+ const a=enterRaceLobby(r,{accountId:'secret-private-id',driverName:'Avatar Driver',avatarKey:'avatar_key123456789'});
+ const q=initialRaceQueue({requiresScrutineering:false,lanes:[{id:'left'},{id:'right'}]});
+ assert.equal(raceLobbyRoomView(a,q,'secret-private-id').roster[0].avatarKey,'avatar_key123456789');
+ const updated=updateLobbyDriverAvatar(a,'secret-private-id','new_avatar123456789');
+ const projected=raceLobbyRoomView(updated,q,'secret-private-id');
+ assert.equal(projected.roster[0].avatarKey,'new_avatar123456789');
+ assert.ok(!JSON.stringify(projected).includes('secret-private-id'));
+ assert.throws(()=>updateLobbyDriverAvatar(a,'secret-private-id','https://example.com/track'),/Verified avatar/);
+ assert.throws(()=>updateLobbyDriverAvatar(a,'outsider','avatar_key123456789'),/membership/);
+}

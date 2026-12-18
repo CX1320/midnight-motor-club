@@ -63,3 +63,37 @@
 .mmc-challenge-form select{font:inherit;background:#142336;color:#f5f7fa;padding:.4rem;border:1px solid #70849b}
 .mmc-timeslip-actions{display:flex;flex-wrap:wrap;gap:.5rem;justify-content:flex-end;align-items:center}
 .mmc-timeslip-action-status{width:100%;margin:0;color:#e3e9ef;font-size:.83rem;text-align:right}
+
+/* A result replaces the viewport, never the chat, roster or queue.
+   Both modes occupy the same grid cell and fixed view footprint. */
+.mmc-race-viewport{display:grid;grid-template: minmax(0,1fr) / minmax(0,1fr);aspect-ratio:16/9;min-height:0;background:#0d141d;overflow:hidden}
+.mmc-race-viewport>*{grid-area:1/1;min-height:0;min-width:0}
+.mmc-race-viewport .mmc-watch-empty{min-height:0}
+.mmc-race-results{box-sizing:border-box;overflow:auto;padding:clamp(6px,1vw,12px);background:linear-gradient(150deg,#293d4d,#131e29);color:#f3f6fa}
+.mmc-result-heading{font-size:clamp(14px,2vw,24px);margin:0 0 6px;color:#c7e7c7}
+.mmc-result-summary{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.5fr);gap:8px;align-items:center}
+.mmc-result-car{min-width:0;overflow-wrap:anywhere}
+.mmc-result-car p,.mmc-result-money,.mmc-result-prize{margin:4px 0;font-size:clamp(10px,1.15vw,14px)}
+.mmc-result-car canvas,.mmc-result-car img:not(.mmc-driver-avatar){max-width:100%;height:auto}
+.mmc-result-table{width:100%;border-collapse:collapse;font-size:clamp(10px,1.15vw,14px);font-variant-numeric:tabular-nums}
+.mmc-result-table td,.mmc-result-table th{padding:3px;border-bottom:1px solid #7b8c9a66;text-align:right}
+.mmc-result-table td:first-child,.mmc-result-table th:first-child{text-align:left;overflow-wrap:anywhere}
+.mmc-result-win{color:#acdfac}.mmc-result-dq{color:#ffb6ad}
+.mmc-result-money{font-weight:700}.mmc-result-prize{color:#c2cfda}
+.mmc-race-results .mmc-timeslip-actions{margin-top:6px}
+.mmc-race-results .mmc-lobby-button{padding:5px 10px;font-size:clamp(10px,1.2vw,14px)}
+.mmc-active-profiles{display:flex;justify-content:space-between;gap:6px;padding:0 10px 8px}
+.mmc-active-driver,.mmc-result-profile{display:flex;gap:6px;align-items:center;font-size:12px;min-width:0;overflow-wrap:anywhere}
+.mmc-driver-avatar{width:28px;height:28px;border-radius:4px;object-fit:cover;display:inline-grid;place-items:center;flex-shrink:0;background:#324a60;color:#d7e4ed;font-size:10px;font-weight:800}
+.mmc-avatar-holder{display:inline-flex;flex-shrink:0}
+.mmc-driver-entry .mmc-driver-name{flex:1;min-width:0}
+.mmc-avatar-form{padding:8px 10px;border-top:1px solid #60758a55;font-size:12px}
+.mmc-avatar-form label{display:grid;gap:4px}
+.mmc-avatar-input{max-width:100%;font-size:11px;color:inherit}
+.mmc-avatar-status{margin:4px 0;color:#d7e4ed}
+
+/* Owner-approved chat palette. Paid membership is a future verified
+   coordinator flag; all current users have black names and messages. */
+.mmc-chat-log{background:#eef1f4;color:#000}
+.mmc-chat-author{color:#000}
+.mmc-chat-author.is-paid-member{color:#087322}

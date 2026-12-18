@@ -3,6 +3,7 @@
 // No transport, Firestore access, authorization or moderation service here.
 import {initialRaceQueue,raceQueueView} from './race-queue.mjs';
 import {challengeView,challengeSetupLock,cancelChallengesOnLobbyExit} from './race-challenge.mjs';
+import {driverAvatarKey} from './driver-avatar.mjs';
 import {cleanDriverName} from '../../pwa/scrutineering-v1.3.28.mjs';
 // Only one public official heads-up room in the first release. The
 // expected initial population is around 20 concurrent players, not a cap.
@@ -52,7 +53,7 @@ export function initialRaceLobbyRoom(roomId,{requiresScrutineering=true,allowedF
  if(!Array.isArray(allowedFormats)||!allowedFormats.length||allowedFormats.some(f=>!['heads-up','bracket'].includes(f))||new Set(allowedFormats).size!==allowedFormats.length)throw new RangeError('Invalid lobby race formats');
  return {roomId:nonempty(roomId,'room'),requiresScrutineering,allowedFormats:[...allowedFormats],members:[],messages:[],nextMessage:0,lastChatMs:0};
 }
-export function enterRaceLobby(room,{accountId,driverName,checkIn}){
+export function enterRaceLobby(room,{accountId,driverName,checkIn,avatarKey=null}){
  accountId=nonempty(accountId,'account');
  driverName=nonempty(driverName,'driver name');
  if(room.requiresScrutineering!==false&&(trackVisitMode(checkIn)!=='multiplayer'||checkIn.signature!==driverName))throw new RangeError('Signed driver check-in required for multiplayer lobby');
@@ -60,7 +61,14 @@ export function enterRaceLobby(room,{accountId,driverName,checkIn}){
  if(room.members.some(m=>m.accountId===accountId&&m.driverName===driverName))return room;
  if(room.members.some(m=>m.accountId===accountId))throw new RangeError('Driver name cannot change during a lobby visit');
  if(room.members.some(m=>m.driverName.toLowerCase()===driverName.toLowerCase()))throw new RangeError('Driver name already present');
- return {...room,members:[...room.members,{accountId,driverName}]};
+ return {...room,members:[...room.members,{accountId,driverName,avatarKey:driverAvatarKey(avatarKey)}]};
+}
+// Trusted coordinator updates only the authenticated member after a verified upload.
+export function updateLobbyDriverAvatar(room,accountId,verifiedAvatarKey){
+ if(!room.members.some(m=>m.accountId===accountId))throw new RangeError('Lobby membership required');
+ const avatarKey=driverAvatarKey(verifiedAvatarKey);
+ if(verifiedAvatarKey!==null&&!avatarKey)throw new RangeError('Verified avatar asset required');
+ return {...room,members:room.members.map(m=>m.accountId===accountId?{...m,avatarKey}:m)};
 }
 export function leaveRaceLobby(room,accountId){
  // Queue departure/race disconnect is separately handled by the coordinator.
@@ -103,7 +111,7 @@ export function raceLobbyRoomView(room,queue,accountId,options={}){
   const position=queue.waiting.findIndex(e=>e.accountId===member.accountId);
   const active=queue.active?.entries.some(e=>e.accountId===member.accountId);
   const own=member.accountId===accountId;
-  return {driverName:member.driverName,own,status:active?(queue.active.status==='racing'?'Racing':'Called'):position>=0?'Queued':'Watching',queuePosition:position>=0?position+1:null};
+  return {driverName:member.driverName,avatarKey:member.avatarKey??null,own,status:active?(queue.active.status==='racing'?'Racing':'Called'):position>=0?'Queued':'Watching',queuePosition:position>=0?position+1:null};
  }).sort((a,b)=>a.driverName.localeCompare(b.driverName));
  // Do not expose the account IDs, email addresses, private lane choices,
  // car builds or server-side rate-limiting state to other users.

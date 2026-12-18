@@ -1,5 +1,6 @@
 import {validRaceStake,MAX_RACE_WAGER_CASH} from './race-queue.mjs';
 import {LOBBY_CHAT_MAX_LENGTH} from './race-lobby-room.mjs';
+import {driverAvatarKey,validateDriverAvatarUpload,DRIVER_AVATAR_ACCEPT} from './driver-avatar.mjs';
 // Original MMC low-profile development HUD. Does not drive the vehicle,
 // change race state, or create a new approved full-screen artwork style.
 function node(tag,cls,text){
@@ -52,13 +53,66 @@ export function mountStagingPopup(parent){
 }
 // Multiplayer only. Use MMC's shared non-racing header in the caller.
 // Independent panels let the race remain visible while reading or chatting.
-export function mountRaceLobby(parent,{onJoin,onLeave,onLaneChoice,onSendChat,raceCallAudio,mountSpectator,onInspectDriver,onChallenge,onAnswerChallenge}){
+export function mountRaceLobby(parent,{onJoin,onLeave,onLaneChoice,onSendChat,raceCallAudio,mountSpectator,onInspectDriver,onChallenge,onAnswerChallenge,onRematch,renderWinnerCar,avatarUrlForKey,onUploadAvatar}){
  const root=node('section','mmc-race-lobby');
  const main=node('div','mmc-lobby-main'),sidebar=node('aside','mmc-lobby-sidebar');
- const watchPanel=node('section','mmc-lobby-panel mmc-lobby-watch'),watchTitle=node('h2','mmc-lobby-title','Live race'),active=node('p','mmc-lobby-active');
+ const watchPanel=node('section','mmc-lobby-panel mmc-lobby-watch'),watchTitle=node('h2','mmc-lobby-title','Race view'),active=node('p','mmc-lobby-active');
  const spectator=node('div','mmc-spectator-view'),empty=node('p','mmc-watch-empty','Waiting for the next race');
  const spectatorRenderer=mountSpectator?.(spectator);
- watchPanel.append(watchTitle,active,spectator,empty);
+ const activeProfiles=node('div','mmc-active-profiles'),viewport=node('div','mmc-race-viewport'),resultsPane=node('section','mmc-race-results');
+ resultsPane.hidden=true;
+ viewport.append(spectator,empty,resultsPane);
+ watchPanel.append(watchTitle,active,activeProfiles,viewport);
+ let seenResultIds=new Set(),currentResult=null,resultActions=null,lastView=null,lastFrame=null,activeProfileKey=null;
+ function closeResults(){
+  currentResult=null;resultActions?.destroy();resultActions=null;resultsPane.replaceChildren();resultsPane.hidden=true;
+ }
+ function renderWatch(){
+  if(!lastView)return;
+  const watch=!!lastView.spectatingMatchId&&!lastView.matchId;
+  const actualFrame=watch&&lastFrame?.matchId===lastView.spectatingMatchId?lastFrame:null;
+  spectator.hidden=!!currentResult||!actualFrame||!spectatorRenderer;
+  empty.hidden=!!currentResult||!spectator.hidden;
+  resultsPane.hidden=!currentResult;
+  empty.textContent=lastView.chooseLane?'Your race is called':watch?'Waiting for the live race feed':lastView.matchId?'Preparing your race':'Waiting for the next race';
+  spectatorRenderer?.update(currentResult?null:actualFrame);
+ }
+ function avatar(driver){
+  const label=driver.driverName??'Driver',fallback=node('span','mmc-driver-avatar',label.slice(0,2).toUpperCase());
+  fallback.setAttribute('aria-hidden','true');
+  const key=driverAvatarKey(driver.avatarKey),src=key&&avatarUrlForKey?.(key);
+  if(typeof src!=='string'||!src)return fallback;
+  const img=node('img','mmc-driver-avatar');img.alt='';img.src=src;img.referrerPolicy='no-referrer';
+  const holder=node('span','mmc-avatar-holder');holder.append(img,fallback);fallback.hidden=true;
+  img.addEventListener('error',()=>{img.hidden=true;fallback.hidden=false;});return holder;
+ }
+ function displayResults(result){
+  currentResult=result;seenResultIds.add(result.resultId);
+  const winner=result.lanes.find(l=>l.laneId===result.winnerLaneId);
+  const wagerWinner=result.lanes.find(l=>l.laneId===result.wagerWinnerLaneId);
+  const header=node('h3','mmc-result-heading',winner?winner.driverName+' wins':result.lanes.every(l=>l.dq)?'Both drivers disqualified':'No official winner');
+  const summary=node('div','mmc-result-summary'),car=node('div','mmc-result-car'),details=node('div','mmc-result-details');
+  if(winner){
+   const portrait=node('div','mmc-result-profile');portrait.append(avatar(lastView.roster.find(r=>r.driverName===winner.driverName)??winner),node('strong','',winner.driverName));car.append(portrait);
+   if(renderWinnerCar)renderWinnerCar(car,{modelName:winner.modelName,plate:winner.plate});
+   car.append(node('p','',winner.modelName+' · '+winner.plate));
+  }else if(wagerWinner)car.append(node('p','','Wager winner: '+wagerWinner.driverName));
+  else car.append(node('p','','Wager refunded'));
+  const table=node('table','mmc-result-table'),head=node('tr','');
+  for(const label of ['Driver','RT','ET','MPH'])head.append(node('th','',label));table.append(head);
+  const time=(v,d)=>Number.isFinite(v)?v.toFixed(d):'—';
+  for(const l of result.lanes){
+   const row=node('tr',l.dq?'mmc-result-dq':l.laneId===result.winnerLaneId?'mmc-result-win':'');
+   row.append(node('td','',l.driverName+(l.dq?' · DQ':!l.finished?' · DNF':l.breakout?' · Breakout':'')),node('td','',time(l.rtS,3)),node('td','',time(l.etS,3)),node('td','',time(l.trapMph,2)));table.append(row);
+   if(l.dq||l.requiresRecheck){const reason=node('tr','mmc-result-dq'),cell=node('td','',[...l.fouls,l.requiresRecheck?'Repair and recheck required':''].filter(Boolean).join(' · '));cell.colSpan=4;reason.append(cell);table.append(reason);}
+  }
+  const signed=(v,prefix='')=>(v<0?'−':'+')+prefix+Math.abs(v).toLocaleString('en-AU');
+  details.append(table,node('p','mmc-result-money','Cash '+signed(result.personal.netCashChange,'$')+' · SC '+signed(result.personal.scChange)),node('p','mmc-result-prize','Track prize $'+result.personal.trackPrizeCash.toLocaleString('en-AU')));
+  summary.append(car,details);resultsPane.replaceChildren(header,summary);
+  resultActions=mountMultiplayerTimeSlipActions(resultsPane,{onRematch,onReturnToLobby(){closeResults();renderWatch();}});
+  resultActions.update(result.rematch&&typeof onRematch==='function'?result.rematch:null);
+ }
+
  const queuePanel=node('section','mmc-lobby-panel mmc-lobby-queue'),queueTitle=node('h2','mmc-lobby-title','Race queue'),list=node('ol','mmc-queue-list');
  const queueEmpty=node('p','mmc-lobby-empty','Queue is empty');
  const position=node('p','mmc-lobby-position'),actions=node('div','mmc-lobby-actions'),join=node('button','mmc-lobby-button','Join queue'),leave=node('button','mmc-lobby-button','Leave queue');
@@ -97,7 +151,17 @@ export function mountRaceLobby(parent,{onJoin,onLeave,onLaneChoice,onSendChat,ra
  carLabel.append(targetCar);raceTypeLabel.append(raceType);betLabel.append(bet);
  challengeForm.append(carLabel,raceTypeLabel,betLabel,sendChallenge);
  challengePanel.append(challengeTitle,openChallenge,challengeForm,challengeStatus,cancelChallenge);
- rosterPanel.append(rosterTitle,roster,pendingChallenges,challengePanel);
+ const avatarForm=node('div','mmc-avatar-form'),avatarLabel=node('label','','Your profile picture'),avatarInput=node('input','mmc-avatar-input'),avatarStatus=node('p','mmc-avatar-status');
+ avatarInput.type='file';avatarInput.accept=DRIVER_AVATAR_ACCEPT;
+ avatarLabel.append(avatarInput);avatarForm.append(avatarLabel,avatarStatus);avatarForm.hidden=typeof onUploadAvatar!=='function';
+ avatarStatus.setAttribute('role','status');
+ avatarInput.addEventListener('change',async()=>{
+  if(!avatarInput.files?.length||avatarInput.disabled)return;
+  try{const file=validateDriverAvatarUpload(avatarInput.files[0]);avatarInput.disabled=true;avatarStatus.textContent='Uploading…';await onUploadAvatar(file);avatarStatus.textContent='Profile picture updated';}
+  catch(e){avatarStatus.textContent=e instanceof Error?e.message:'Upload failed';}
+  finally{avatarInput.value='';avatarInput.disabled=false;}
+ });
+ rosterPanel.append(rosterTitle,roster,avatarForm,pendingChallenges,challengePanel);
  let targetName=null,challengeRequest=0,challengeSending=false,challengeListKey=null;
  const closeChallenge=()=>{challengeRequest++;targetName=null;challengePanel.hidden=true;challengeForm.hidden=true;challengeStatus.textContent='';};
  cancelChallenge.onclick=closeChallenge;
@@ -145,16 +209,25 @@ export function mountRaceLobby(parent,{onJoin,onLeave,onLaneChoice,onSendChat,ra
   finally{sending=false;if(!disposed)chatState();}
  });
  main.append(watchPanel,chatPanel);sidebar.append(queuePanel,rosterPanel);root.append(main,sidebar);root.addEventListener('pointerdown',()=>raceCallAudio?.unlock());root.addEventListener('keydown',()=>raceCallAudio?.unlock());parent.append(root);
- function update(view,frame=null){
+ function update(view,frame=null,result=null){
   if(!Array.isArray(view.roster)||!Array.isArray(view.chat))throw new RangeError('Multiplayer room view required');
-  raceCallAudio?.observe(view);
-  // The called driver leaves spectator mode before lane-choice appears.
-  const watch=!!view.spectatingMatchId&&!view.matchId;
-  const actualFrame=watch&&frame?.matchId===view.spectatingMatchId?frame:null;
-  spectator.hidden=!actualFrame||!spectatorRenderer;
-  empty.hidden=!spectator.hidden;
-  empty.textContent=view.chooseLane?'Your race is called':watch?'Waiting for the live race feed':view.matchId?'Preparing your race':'Waiting for the next race';
-  spectatorRenderer?.update(actualFrame);
+  raceCallAudio?.observe(view);lastView=view;lastFrame=frame;
+  // A new personal race call beats the old result; a spectator's next race
+  // never replaces a personal result until Return or a new own race call.
+  if(view.matchId){
+   if(result?.resultId)seenResultIds.add(result.resultId);
+   if(currentResult)closeResults();
+  }else if(result?.resultId&&result.lanes?.filter(l=>l.own).length===1&&result.personal){
+   if(!seenResultIds.has(result.resultId)){if(currentResult)closeResults();displayResults(result);}
+   else if(currentResult?.resultId===result.resultId){currentResult=result;resultActions?.update(typeof onRematch==='function'?result.rematch:null);}
+  }
+  renderWatch();
+  const profiles=view.activeDrivers.map(name=>view.roster.find(r=>r.driverName===name)??{driverName:name});
+  const profileKey=JSON.stringify(profiles.map(r=>[r.driverName,r.avatarKey]));
+  if(profileKey!==activeProfileKey){
+   activeProfileKey=profileKey;activeProfiles.replaceChildren(...profiles.map(r=>{const row=node('div','mmc-active-driver');row.append(avatar(r),node('strong','',r.driverName));return row;}));
+  }
+  activeProfiles.hidden=!profiles.length;
   const queueKey=JSON.stringify([view.waiting,view.position]);
   if(queueKey!==priorQueueKey){priorQueueKey=queueKey;list.replaceChildren(...view.waiting.map(e=>{
    const item=node('li','mmc-queue-entry');
@@ -178,7 +251,7 @@ export function mountRaceLobby(parent,{onJoin,onLeave,onLaneChoice,onSendChat,ra
    const entry=node('li','mmc-driver-entry'),canChallenge=challengeOnly&&!m.own&&!queued&&typeof onInspectDriver==='function'&&typeof onChallenge==='function',name=node(canChallenge?'button':'span','mmc-driver-name',m.driverName+(m.own?' (you)':''));
    if(canChallenge){name.type='button';name.onclick=()=>showDriver(m.driverName);}
    if(m.own)entry.classList.add('is-own');
-   entry.append(name,node('span','mmc-driver-status',m.status));return entry;
+   entry.append(avatar(m),name,node('span','mmc-driver-status',m.status));return entry;
   }));}
   const challengeKey=JSON.stringify(view.challenges??[]);
   if(challengeKey!==challengeListKey){
@@ -197,11 +270,11 @@ export function mountRaceLobby(parent,{onJoin,onLeave,onLaneChoice,onSendChat,ra
   }
   // Do not rebuild the chat log on every spectator physics frame. Preserve
   // a reader's scroll position; only auto-follow if already at the bottom.
-  const ids=view.chat.map(m=>m.id).join(',');
+  const ids=JSON.stringify(view.chat.map(m=>[m.id,m.paidMember===true]));
   if(ids!==priorChatIds){
    const atBottom=lastMessageId===null||chat.scrollHeight-chat.scrollTop-chat.clientHeight<24;
    chat.replaceChildren(...view.chat.map(m=>{
-    const message=node('p','mmc-chat-message'),author=node('strong','mmc-chat-author',m.driverName+': ');
+    const message=node('p','mmc-chat-message'),author=node('strong','mmc-chat-author'+(m.paidMember===true?' is-paid-member':''),m.driverName+': ');
     message.append(author,document.createTextNode(m.text));return message;
    }));
    priorChatIds=ids;lastMessageId=view.chat.at(-1)?.id??null;
@@ -210,7 +283,7 @@ export function mountRaceLobby(parent,{onJoin,onLeave,onLaneChoice,onSendChat,ra
   chatEmpty.hidden=view.chat.length>0;canChat=!!view.canChat&&typeof onSendChat==='function';chatState();
  }
  chatState();
- return {update,destroy(){disposed=true;spectatorRenderer?.destroy?.();root.remove();}};
+ return {update,destroy(){disposed=true;closeResults();spectatorRenderer?.destroy?.();root.remove();}};
 }
 
 // Development time-slip action bar. Real race renderer will mount this
@@ -225,7 +298,7 @@ export function mountMultiplayerTimeSlipActions(parent,{onRematch,onReturnToLobb
   if(!pending&&!sent)status.textContent=current?.unavailableReason??'';
  }
  rematch.onclick=async()=>{
-  if(!current?.canRematch||pending||sent||disposed)return;
+  if(!current?.canRematch||pending||sent||disposed||typeof onRematch!=='function')return;
   const id=current.completedChallengeId;
   pending=true;status.textContent='Sending rematch…';render();
   try{
