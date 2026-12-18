@@ -111,7 +111,9 @@ export function raceLobbyRoomView(room,queue,accountId,options={}){
   const position=queue.waiting.findIndex(e=>e.accountId===member.accountId);
   const active=queue.active?.entries.some(e=>e.accountId===member.accountId);
   const own=member.accountId===accountId;
-  return {driverName:member.driverName,avatarKey:member.avatarKey??null,own,status:active?(queue.active.status==='racing'?'Racing':'Called'):position>=0?'Queued':'Watching',queuePosition:position>=0?position+1:null};
+  const rating=options.driverRatings?.[member.accountId];
+  const streetCred=Number.isSafeInteger(rating)&&rating>=0?rating:null;
+  return {driverName:member.driverName,avatarKey:member.avatarKey??null,streetCred,own,status:active?(queue.active.status==='racing'?'Racing':'Called'):position>=0?'Queued':'Watching',queuePosition:position>=0?position+1:null};
  }).sort((a,b)=>a.driverName.localeCompare(b.driverName));
  // Do not expose the account IDs, email addresses, private lane choices,
  // car builds or server-side rate-limiting state to other users.

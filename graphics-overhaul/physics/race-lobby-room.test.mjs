@@ -146,7 +146,8 @@ console.log('Exact equal cash-wager pairing, $0 entries, invalid stake rejection
  const q=initialRaceQueue({requiresScrutineering:false,lanes:[{id:'left'},{id:'right'}]});
  assert.equal(raceLobbyRoomView(a,q,'secret-private-id').roster[0].avatarKey,'avatar_key123456789');
  const updated=updateLobbyDriverAvatar(a,'secret-private-id','new_avatar123456789');
- const projected=raceLobbyRoomView(updated,q,'secret-private-id');
+ const projected=raceLobbyRoomView(updated,q,'secret-private-id',{driverRatings:{'secret-private-id':42}});
+ assert.equal(projected.roster[0].streetCred,42);
  assert.equal(projected.roster[0].avatarKey,'new_avatar123456789');
  assert.ok(!JSON.stringify(projected).includes('secret-private-id'));
  assert.throws(()=>updateLobbyDriverAvatar(a,'secret-private-id','https://example.com/track'),/Verified avatar/);

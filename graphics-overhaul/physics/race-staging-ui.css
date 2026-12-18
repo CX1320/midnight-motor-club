@@ -97,3 +97,9 @@
 .mmc-chat-log{background:#eef1f4;color:#000}
 .mmc-chat-author{color:#000}
 .mmc-chat-author.is-paid-member{color:#087322}
+.mmc-avatar-profile-button,.mmc-active-profile-button{border:0;background:transparent;color:inherit;cursor:pointer;padding:0;text-align:left;min-width:0}
+.mmc-avatar-profile-button:focus-visible,.mmc-active-profile-button:focus-visible{outline:2px solid #ffc651;outline-offset:2px}
+.mmc-driver-profile{display:grid;grid-template-columns:auto minmax(0,1fr);align-items:center;gap:4px 10px;margin:6px 0 10px}
+.mmc-driver-profile .mmc-driver-avatar{width:54px;height:54px;font-size:20px}
+.mmc-driver-profile>:first-child{grid-row:span 2}
+.mmc-profile-sc{margin:0;color:#ffdc83;font-variant-numeric:tabular-nums}

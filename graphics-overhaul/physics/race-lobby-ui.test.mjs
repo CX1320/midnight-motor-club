@@ -15,7 +15,7 @@ const text=(root)=>String(root.textContent??'')+(root.children??[]).map(text).jo
 globalThis.document={createElement:tag=>new Element(tag),createTextNode:value=>({textContent:value,children:[]})};
 const root=new Element('root');const frames=[],choices=[],calls=[],messages=[],joins=[],offers=[],answers=[];
 const lobby=mountRaceLobby(root,{onJoin:async data=>joins.push(data),onLeave(){},onInspectDriver:async({driverName})=>{assert.equal(driverName,'Bob');return [{plate:'AAA-222',modelName:'Bob car',safetyLocked:false},{plate:'AAA-223',modelName:'Locked',safetyLocked:true}];},onChallenge:async data=>offers.push(data),onAnswerChallenge:async data=>answers.push(data),onLaneChoice:async choice=>choices.push(choice),onSendChat:async message=>messages.push(message),raceCallAudio:{unlock(){},observe:view=>calls.push(view.chooseLane)},mountSpectator:()=>({update:frame=>frames.push(frame),destroy(){}})});
-const view={waiting:[{position:1,entryId:'a',driverName:'Alice',format:'heads-up'}],position:1,activeDrivers:['Bob','Charlie'],activeStatus:'racing',spectatingMatchId:'race-0',matchId:null,chooseLane:false,waitingForOpponentChoice:false,assignedLane:null,roster:[{driverName:'Alice',own:true,status:'Queued'},{driverName:'Bob',own:false,status:'Racing'}],chat:[],canChat:true};
+const view={waiting:[{position:1,entryId:'a',driverName:'Alice',format:'heads-up'}],position:1,activeDrivers:['Bob','Charlie'],activeStatus:'racing',spectatingMatchId:'race-0',matchId:null,chooseLane:false,waitingForOpponentChoice:false,assignedLane:null,roster:[{driverName:'Alice',own:true,status:'Queued'},{driverName:'Bob',own:false,status:'Racing',streetCred:1234}],chat:[],canChat:true};
 assert.throws(()=>lobby.update({waiting:[]}),/Multiplayer room view required/);
 lobby.update(view,{matchId:'race-0',clockS:2});
 assert.equal(find(root,'mmc-spectator-view').hidden,false);
@@ -59,6 +59,11 @@ const driver=find(root,'mmc-driver-list').querySelectorAll('button').find(b=>b.t
 driver.onclick();
 const challengePanel=find(root,'mmc-challenge-panel');
 assert.equal(challengePanel.hidden,false);
+assert.match(text(find(challengePanel,'mmc-driver-profile')),/SC 1,234/);
+assert.equal(find(challengePanel,'mmc-challenge-form').hidden,true);
+const bobAvatar=find(root,'mmc-driver-list').querySelectorAll('button').find(b=>b['aria-label']==='View Bob profile');
+bobAvatar.onclick();
+assert.match(text(find(challengePanel,'mmc-driver-profile')),/Bob/);
 await challengePanel.querySelectorAll('button').find(b=>b.textContent==='Challenge').onclick();
 const opponent=find(root,'mmc-challenge-car');assert.equal(opponent.value,'AAA-222');assert.equal(opponent.children[1].disabled,true);
 const challengeBet=challengePanel.querySelectorAll('input').find(b=>b.className==='mmc-lobby-wager');
