@@ -87,6 +87,77 @@ service cloud.firestore {
         && pairedStarter();
       allow update, delete, list: if false;
     }
+    // First successful oil read with no document represents full clean oil.
+    // Only drain and refill transitions may be written by the owning player.
+    function ownsOilVehicle(plate) {
+      return verifiedGoogle() && validPlate(plate)
+        && get(/databases/$(database)/documents/starterVehicles/$(request.auth.uid)).data.plate == plate;
+    }
+    function validOilStockId(id) {
+      return id is string && id.matches('^[A-Za-z0-9_-]{1,128}$');
+    }
+    match /vehicleOil/{plate} {
+      function validOilState() {
+        let d = request.resource.data;
+        return d.keys().hasAll(['oilPercent','oilCondition','source','stockId','updatedAt'])
+          && d.keys().hasOnly(['oilPercent','oilCondition','source','stockId','updatedAt'])
+          && d.oilPercent in [0,100]
+          && d.oilCondition is int && d.oilCondition >= 0 && d.oilCondition <= 100
+          && d.updatedAt == request.time;
+      }
+      function drainOil() {
+        let d = request.resource.data;
+        return d.oilPercent == 0 && d.oilCondition == 0
+          && d.source == 'drain' && d.stockId == '';
+      }
+      function fillDadOil() {
+        let d = request.resource.data;
+        return d.oilPercent == 100 && d.oilCondition == 0
+          && d.source == 'dad' && d.stockId == '';
+      }
+      function fillStockOil() {
+        let d = request.resource.data;
+        let id = d.stockId;
+        let uid = request.auth.uid;
+        let part = /databases/$(database)/documents/oilStock/$(uid)/items/$(id);
+        let before = get(part).data;
+        let after = getAfter(part).data;
+        return d.oilPercent == 100 && d.source == 'stock' && validOilStockId(id)
+          && before.quantity is int && before.quantity >= 1
+          && before.condition is int && d.oilCondition == before.condition
+          && (before.volumeLitres is int || before.volumeLitres is float) && before.volumeLitres > 0
+          && after.quantity == before.quantity - 1;
+      }
+      allow get: if ownsOilVehicle(plate);
+      allow create: if ownsOilVehicle(plate) && validOilState() && drainOil();
+      allow update: if ownsOilVehicle(plate) && validOilState()
+        && ((resource.data.oilPercent == 100 && drainOil())
+          || (resource.data.oilPercent == 0 && (fillDadOil() || fillStockOil())));
+      allow list, delete: if false;
+    }
+    match /oilStock/{uid}/items/{id} {
+      function pairedOilFill() {
+        let plate = get(/databases/$(database)/documents/starterVehicles/$(uid)).data.plate;
+        let oil = /databases/$(database)/documents/vehicleOil/$(plate);
+        let before = get(oil).data;
+        let after = getAfter(oil).data;
+        return validPlate(plate) && before.oilPercent == 0
+          && after.oilPercent == 100 && after.source == 'stock'
+          && after.stockId == id && after.oilCondition == resource.data.condition
+          && after.updatedAt == request.time;
+      }
+      allow get, list: if verifiedGoogle() && request.auth.uid == uid;
+      // Purchases/grants come from a future authorized acquisition system.
+      // A player can consume one existing bottle only with the matching fill.
+      allow update: if verifiedGoogle() && request.auth.uid == uid
+        && validOilStockId(id)
+        && resource.data.quantity is int && resource.data.quantity >= 1
+        && request.resource.data.quantity is int
+        && request.resource.data.quantity == resource.data.quantity - 1
+        && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['quantity'])
+        && pairedOilFill();
+      allow create, delete: if false;
+    }
     match /{document=**} { allow read, write: if false; }
   }
 }
