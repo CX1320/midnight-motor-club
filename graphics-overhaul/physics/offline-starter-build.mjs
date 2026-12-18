@@ -75,7 +75,7 @@ export function buildOfflineStarter({modelId,transmission,plate,laneId,tyreCondi
  const roadProfile={...profile,rollingRadiusM:rad*.97,driveMu:[[0,0],[.13,.95],[.25,.82],[1,.54],[10,.50]],brakeMu:[[0,0],[.13,.95],[1,.55],[10,.5]],conditionFactor:[[0,.4],[.05,.60],[.5,.90],[1,1]]};
  const sandProfile={...roadProfile,driveMu:[[0,0],[.2,.35],[1,.23],[10,.23]],brakeMu:[[0,0],[.2,.35],[1,.23],[10,.23]],rollingResistanceCoefficient:.08};
  const vertical={...vprofile,unloadedRadiusM:rad,patchWidthByPressure:[[100000,e.tyreWidth*.93],[200000,e.tyreWidth*.85]]};
- const tyres={...tyreSpec,surfaces:{dry:{intact:roadProfile,exposed:{...roadProfile,conditionFactor:[[0,.3],[1,.7]]},failed:{...roadProfile,rollingRadiusM:rad*.75,conditionFactor:[[0,.2],[1,.2]]}},sand:{intact:sandProfile,exposed:sandProfile,failed:{...sandProfile,rollingRadiusM:rad*.75}}},
+ const tyres={...tyreSpec,treadPattern:'street',surfaces:{dry:{intact:roadProfile,exposed:{...roadProfile,conditionFactor:[[0,.3],[1,.7]]},failed:{...roadProfile,rollingRadiusM:rad*.75,conditionFactor:[[0,.2],[1,.2]]}},sand:{intact:sandProfile,exposed:sandProfile,failed:{...sandProfile,rollingRadiusM:rad*.75}}},
   verticalProfiles:{intact:vertical,exposed:vertical,failed:{...vertical,unloadedRadiusM:rad*.75}}};
  const fitted=resolveFitted(upgrades,modelId,transmission);
  const modifier=(part,key,def=1)=>part ? (part.condition===0?def*.55:def+(part.physics[key]-def)*(.55+.45*part.condition/100)):def;
@@ -89,6 +89,8 @@ export function buildOfflineStarter({modelId,transmission,plate,laneId,tyreCondi
  }else{clutchSpec.clampForceN*=modifier(p,'clamp');clutchSpec.thermalCapacityJPerC*=modifier(p,'heat');}}
  if(fitted.diff){pGear.finalDrive*=modifier(fitted.diff,'ratio');pGear.finalDriveEfficiency*=modifier(fitted.diff,'efficiency');}
  if(fitted.tyres){const p=fitted.tyres;const r=tyres.surfaces.dry;
+  // Existing Drag tyres catalogue has no individual tread subtype; use a generic drag-radial visual.
+  tyres.treadPattern=p.treadPattern??'drag-radial';
   for(const key of ['intact','exposed','failed'])r[key]={...r[key],driveMu:r[key].driveMu.map(([x,y])=>[x,y*modifier(p,'grip')]),brakeMu:r[key].brakeMu.map(([x,y])=>[x,y*modifier(p,'grip')]),lateralMu:r[key].lateralMu.map(([x,y])=>[x,y*modifier(p,'grip')])};
   tyres.wearPerFrictionJ*=modifier(p,'wear');tyreCondition=fitted.tyres.condition;
  }
