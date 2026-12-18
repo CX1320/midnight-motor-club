@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict';
-import {openOfflineTrack,createDriverPortrait} from './offline-track-ui-v1.5.3.mjs';
+import {openOfflineTrack,createDriverPortrait} from './offline-track-ui-v1.5.4.mjs';
 import {readFileSync} from 'node:fs';
+import {createOfflineRace} from './offline-race.mjs';
 
 // Exercise the actual click handlers with lightweight DOM, canvas and race
 // worker substitutes. No browser or account data is needed for UI logic tests.
@@ -14,14 +15,14 @@ class Node {
  getBoundingClientRect(){return this.className==='offline-driver-bubble'?{left:280,top:260,width:30,height:30}:{left:100,top:50,width:600,height:300};}
  focus(){this.ownerDocument.activeElement=this;}
  click(){if(!this.disabled)this.events.click?.();}
- getContext(){return {beginPath(){},moveTo(){},lineTo(){},closePath(){},fill(){},drawImage(){},clearRect(){},fillText(){},putImageData(){},getImageData:(_,__,w,h)=>({data:new Uint8ClampedArray(w*h*4).fill(100)})};}
+ getContext(){return new Proxy({getImageData:(_,__,w,h)=>({data:new Uint8ClampedArray(w*h*4).fill(100)}),createRadialGradient:()=>({addColorStop(){}}),createLinearGradient:()=>({addColorStop(){}})},{get:(o,k)=>o[k]??(()=>{})});}
 }
 function fixture(){
- const timers=new Map(),listeners=new Map();let next=0;
- const win={requestAnimationFrame:()=>1,cancelAnimationFrame(){},setTimeout:f=>{timers.set(++next,f);return next;},clearTimeout:i=>timers.delete(i),addEventListener:(k,f)=>listeners.set(k,f),removeEventListener:k=>listeners.delete(k)};
+ const timers=new Map(),listeners=new Map();let next=0,raf=null;
+ const win={requestAnimationFrame:f=>{raf=f;return 1;},cancelAnimationFrame(){},setTimeout:f=>{timers.set(++next,f);return next;},clearTimeout:i=>timers.delete(i),addEventListener:(k,f)=>listeners.set(k,f),removeEventListener:k=>listeners.delete(k)};
  const doc={baseURI:'https://cx1320.github.io/midnight-motor-club/',defaultView:win,createElement:tag=>new Node(doc,tag),createTextNode:t=>Object.assign(new Node(doc,'text'),{textContent:t}),querySelector:()=>null,addEventListener(){},removeEventListener(){}};
  doc.head=new Node(doc,'head');const host=new Node(doc,'main');
- return {doc,host,timers,fireTimers(){for(const [id,f] of [...timers]){timers.delete(id);f();}},backKey(){listeners.get('keydown')?.({code:'Escape',repeat:false,preventDefault(){},stopImmediatePropagation(){}});}};
+ return {doc,host,timers,frame(t){raf?.(t);},key(code,type='keydown'){listeners.get(type)?.({code,repeat:false,preventDefault(){},stopImmediatePropagation(){}});},pad(race,buttons=[]){win.MMCInput={getState:()=>({race,controller:{index:0,buttons}})};},fireTimers(){for(const [id,f] of [...timers]){timers.delete(id);f();}},backKey(){listeners.get('keydown')?.({code:'Escape',repeat:false,preventDefault(){},stopImmediatePropagation(){}});}};
 }
 const all=(root,fn)=>[...root.children.flatMap(c=>all(c,fn)),...(fn(root)?[root]:[])];
 const byClass=(root,cls)=>all(root,n=>n.className.split(' ').includes(cls))[0];
@@ -43,7 +44,7 @@ const photo=byClass(member,'offline-driver-photo');assert.equal(photo.src,'https
 assert.ok(photo.hidden);photo.events.load();assert.ok(!photo.hidden);assert.ok(byClass(member,'offline-driver-helmet').hidden);
 photo.events.error();assert.ok(!byClass(member,'offline-driver-helmet').hidden);assert.equal(byClass(member,'offline-driver-photo'),undefined);
 assert.equal(byClass(createDriverPortrait(f.doc,{name:'Invalid',photoURL:'javascript:alert(1)'}),'offline-driver-photo'),undefined);
-const css=readFileSync(new URL('./offline-track-v1.5.3.css',import.meta.url),'utf8');
+const css=readFileSync(new URL('./offline-track-v1.5.4.css',import.meta.url),'utf8');
 assert.match(css,/offline-driver-name\{[^}]*bottom:0;transform:translate\(-50%,50%\)/);
 assert.match(css,/offline-driver-name\{[^}]*color:#000/);assert.match(css,/offline-driver-name\[data-membership=member\]\{color:#08772c/);
 assert.match(css,/\[data-phase=lobby\]\[data-practice=false\] \.offline-bottom\{height:50%;min-height:0;flex:0 0 50%/);
@@ -77,5 +78,25 @@ assert.ok(entry.hidden);click(overlay,'Return to lobby');assert.ok(overlay.hidde
 driver(f.host,'Mitch').click();assert.deepEqual(carPreviews.at(-1),['01',550,310]);click(driverOverlay,'Challenge');click(overlay,'Coin flip');assert.equal(f.timers.size,1);ui.close('track-map');assert.equal(f.timers.size,0);assert.equal(exited,'track-map');
 const guest=fixture();globalThis.document=guest.doc;
 const practice=await openOfflineTrack(guest.host,{player,mode:'guest'});
-assert.ok(byText(guest.host,'Solo practice','h2'));click(byClass(guest.host,'offline-overlay'),'Start');await Promise.resolve();await Promise.resolve();assert.equal(workers.at(-1).messages[0].config.opponentId,null);practice.close('track-map');
+assert.ok(byText(guest.host,'Solo practice','h2'));click(byClass(guest.host,'offline-overlay'),'Start');await Promise.resolve();await Promise.resolve();assert.equal(workers.at(-1).messages[0].config.opponentId,null);
+const worker=workers.at(-1),actual=createOfflineRace({player:{...player,service:undefined},mode:'guest'}).view();
+const pushFrame=(gear)=>{actual.lanes[0].gear=gear;worker.onmessage({data:{type:'frame',frame:actual}});};
+const pointer=(b,type,id)=>b.events[type]({pointerId:id,preventDefault(){}});
+const r=byText(guest.host,'R','button'),n=byText(guest.host,'N','button'),d=byText(guest.host,'D','button'),brake=byText(guest.host,'Brake','button');
+assert.ok(r&&n&&d);assert.equal(d.attrs['aria-pressed'],'true');
+pushFrame(1);guest.frame(10);
+pointer(brake,'pointerdown',1);
+pointer(n,'pointerdown',2);pointer(n,'pointerup',2);guest.frame(60);
+assert.equal(worker.messages.at(-1).controls.selectNeutral,true,'Short N tap survives worker batching');
+assert.equal(worker.messages.at(-1).controls.digitalBrake,true);
+pushFrame(0);assert.equal(n.attrs['aria-pressed'],'true');assert.equal(d.attrs['aria-pressed'],'false');
+pointer(r,'pointerdown',3);pointer(r,'pointerup',3);guest.frame(110);assert.equal(worker.messages.at(-1).controls.selectReverse,true);
+pushFrame(0);guest.frame(160);assert.equal(worker.messages.at(-1).controls.selectReverse,true,'One R tap waits while brake remains held');
+pushFrame(-1);assert.equal(r.attrs['aria-pressed'],'true');
+guest.key('KeyD');guest.key('KeyD','keyup');guest.frame(210);assert.equal(worker.messages.at(-1).controls.selectForward,true);
+pushFrame(1);pointer(brake,'pointerup',1);
+guest.pad({clutch:.8,upshift:false,downshift:true});guest.frame(260);assert.equal(worker.messages.at(-1).controls.selectNeutral,true);assert.equal(worker.messages.at(-1).controls.footBrake,.8);assert.equal(worker.messages.at(-1).controls.digitalBrake,false);
+pushFrame(0);guest.pad({clutch:.8});guest.frame(310);pushFrame(0);
+guest.pad({clutch:.8,downshift:true});guest.frame(360);assert.equal(worker.messages.at(-1).controls.selectReverse,true);assert.equal(worker.messages.at(-1).controls.downshift,false);
+practice.close('track-map');
 console.log('Offline lobby: correct Service front-view car per NPC, circular portraits, default helmet, membership colours, photo fallback, anchored driver popup, half-screen lobby, driver popup, direct challenge, queue acceptance/cancellation/dispatch, lane selection, results, close and guest practice passed.');

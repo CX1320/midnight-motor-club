@@ -68,8 +68,14 @@ function gearRequest(spec,p,controls,commands,carrier,launchState){
  // Deliberate direction selection: never engage opposite drive while the
  // body or output shafts are moving. Manual clutch / automatic footbrake
  // must be held and throttle released. The meeting restricts reverse to staging.
- const reverse=controls.selectReverse===true&&!p.heldShift.selectReverse;
- const forward=controls.selectForward===true&&!p.heldShift.selectForward;
+ const automatic=t.type==='automatic';
+ // An automatic selector is a range request, not a manual ratio shift.
+ // A held request can succeed once the brakes actually bring the car to rest.
+ const reverse=controls.selectReverse===true&&(automatic||!p.heldShift.selectReverse);
+ const forward=controls.selectForward===true&&(automatic||!p.heldShift.selectForward);
+ const neutral=automatic&&controls.selectNeutral===true;
+ if(neutral&&!reverse&&!forward)return 0;
+ if(automatic&&Number(reverse)+Number(forward)+Number(neutral)>1)return gear;
  if(reverse!==forward){
   const stopped=Math.hypot(launchState.planar.forwardSpeedMps,launchState.planar.lateralVelocityMps)<.15&&Math.abs(carrier)<1;
   const held=t.type==='manual'?commands.clutchPedal>=.8:controls.footBrake>=.5;
@@ -78,9 +84,8 @@ function gearRequest(spec,p,controls,commands,carrier,launchState){
    if(forward&&gear<=0)return 1;
   }
  }
- if(gear===-1)return gear;
+ if(gear===-1||automatic&&gear===0)return gear;
  if(commands.automaticShift){
-  if(gear===0)return 1;
   const schedule=t.shiftSchedule[gear-1];
   return factoryShiftRequest({gear,gearCount:t.ratios.length,rpm:omegaToRpm(Math.abs(carrier*selectedRatio(t,gear)*t.finalDrive)),throttle:controls.throttle,
    upshiftRpm:table(schedule.up,controls.throttle,'upshift'),downshiftRpm:table(schedule.down,controls.throttle,'downshift')});

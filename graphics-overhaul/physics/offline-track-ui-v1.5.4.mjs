@@ -1,0 +1,309 @@
+import {OFFLINE_NPCS} from './offline-race.mjs';
+import {loadOfflineRaceArt,renderOfflineRace} from './offline-race-renderer-v1.5.3.mjs';
+import {OFFLINE_CALIBRATION_NOTICE} from './offline-starter-build.mjs';
+const CSS=new URL('./offline-track-v1.5.4.css',import.meta.url).href;
+const make=(doc,name,cls,text)=>{const n=doc.createElement(name);if(cls)n.className=cls;if(text!==undefined)n.textContent=text;return n;};
+// The roster supplies verified membership and an optional profile picture.
+ // NPCs and unknown membership records default to Free; a failed photo keeps
+ // the original dark-grey racing helmet visible.
+export function createDriverPortrait(doc,driver){
+ const bubble=make(doc,'span','offline-driver-bubble');
+ const face=make(doc,'span','offline-driver-face');
+ const helmet=make(doc,'span','offline-driver-helmet');
+ helmet.setAttribute('aria-hidden','true');
+ helmet.append(make(doc,'span','offline-helmet-visor'),make(doc,'span','offline-helmet-vent'));
+ face.append(helmet);bubble.append(face);
+ const name=make(doc,'span','offline-driver-name',driver.name);
+ name.dataset.membership=driver.isMember===true?'member':'free';
+ bubble.append(name);
+ const picture=driver.profilePicture??driver.photoURL;
+ if(typeof picture==='string'&&picture.trim()){
+  try{
+   const url=new URL(picture,doc.baseURI);
+   // Permit secure photo URLs and same-origin assets, never executable URLs.
+   const sameOrigin=doc.baseURI&&url.origin===new URL(doc.baseURI).origin;
+   if((url.protocol==='https:'||(sameOrigin&&url.protocol==='http:'))&&!url.username&&!url.password){
+    const image=make(doc,'img','offline-driver-photo');
+    image.alt='';image.referrerPolicy='no-referrer';image.decoding='async';image.hidden=true;
+    image.addEventListener('load',()=>{image.hidden=false;helmet.hidden=true;});
+    image.addEventListener('error',()=>{helmet.hidden=false;image.remove();});
+    face.append(image);image.src=url.href;
+   }
+  }catch{}
+ }
+ return bubble;
+}
+const heldKeys={KeyW:'throttle',KeyS:'footBrake',Space:'clutchPedal',KeyH:'handbrake',KeyE:'upshift',KeyQ:'downshift',KeyR:'selectReverse',KeyN:'selectNeutral',KeyD:'selectForward',KeyF:'selectForward',KeyI:'starter',ArrowUp:'up',ArrowDown:'down',ArrowLeft:'left',ArrowRight:'right'};
+const arrows=['up','down','left','right'];
+const values=(v,places=3)=>Number.isFinite(v)?v.toFixed(places):'—';
+export async function openOfflineTrack(host,{player,mode,onExit,onPhase,readService,drawDriverCarPreview,accountKey='local',onSafetyDQ}){
+ const doc=host.ownerDocument,win=doc.defaultView;
+ if(!doc.querySelector('link[data-mmc-offline]')){const css=make(doc,'link');css.rel='stylesheet';css.href=CSS;css.dataset.mmcOffline='true';doc.head.append(css);}
+ const atlas=await loadOfflineRaceArt();
+ let closed=false,worker=null,frame=null,busy=false,phase='lobby',selected=null,laneChoice='left',raf=0,lastTime=0,accum=0,paused=false,pauseEdge=false,scoreSaved=false,request=0,loading=false,queued=null,dispatchTimer=null,dialogBack=null,popupAnchor=null,popupBox=null;
+ const keys=new Set(),pointers=new Map(),buttons=new Map();
+ const automatic=player.transmission==='automatic',selectorKeys=['selectReverse','selectNeutral','selectForward'];
+ let pendingRange=null,rangeStep=0,steppedRange=null,requestedRange=null;
+ const selectKey=gear=>gear===-1?'selectReverse':gear===0?'selectNeutral':'selectForward';
+ function queueRange(key){if(automatic&&selectorKeys.includes(key))pendingRange=key;}
+ function currentRange(){const own=frame?.lanes.find(l=>l.laneId===frame.myLane);return selectKey(own?.targetGear??own?.gear??1);}
+ function queueRangeStep(key){
+  if(!automatic||!['upshift','downshift'].includes(key))return;
+  const index=selectorKeys.indexOf(currentRange()),step=key==='upshift'?1:-1;
+  pendingRange=selectorKeys[Math.max(0,Math.min(2,index+step))];
+ }
+ const root=make(doc,'section','mmc-offline-track');root.dataset.practice=String(mode==='guest');root.setAttribute('aria-label',mode==='guest'?'Solo practice':'Offline race lobby');
+ const top=make(doc,'div','offline-header'),head=make(doc,'strong','',mode==='guest'?'Solo practice':'Public lobby · offline'),info=make(doc,'small','','NPC racing — no public records'),exit=make(doc,'button','','Track map');exit.type='button';
+ top.append(head,info,exit);root.append(top);
+ const view=make(doc,'div','offline-view'),canvas=make(doc,'canvas');canvas.width=1200;canvas.height=625;view.append(canvas);
+ const controls=make(doc,'div','offline-controls');controls.hidden=true;view.append(controls);
+ const overlay=make(doc,'div','offline-overlay');overlay.hidden=true;view.append(overlay);
+ const driverOverlay=make(doc,'div','offline-overlay offline-driver-overlay');driverOverlay.hidden=true;
+ const bottom=make(doc,'div','offline-bottom'),queuePanel=make(doc,'section','offline-panel'),driverPanel=make(doc,'section','offline-panel'),chatPanel=make(doc,'section','offline-panel');
+ function panel(el,label){el.append(make(doc,'h3','',label));const body=make(doc,'div','panel-body');el.append(body);return body;}
+ const queue=panel(queuePanel,'Race queue'),list=panel(driverPanel,'Drivers · NPC'),chat=make(doc,'div','offline-chat');list.className+=' offline-driver-list';chatPanel.append(make(doc,'h3','','Track chat · local'),chat);
+ const message=(name,text)=>{const p=make(doc,'p'),bold=make(doc,'strong','',name+': ');p.append(bold,doc.createTextNode(text));chat.append(p);chat.scrollTop=chat.scrollHeight;};
+ message('Track','Offline session. Opponents are computer controlled.');
+ const practiceNote=make(doc,'span','offline-notice',OFFLINE_CALIBRATION_NOTICE);
+ bottom.append(queuePanel,driverPanel,chatPanel,practiceNote);if(mode!=='guest')practiceNote.hidden=true;
+ root.append(view,bottom,driverOverlay);host.append(root);
+ const button=(parent,text,fn,cls='')=>{const b=make(doc,'button',cls,text);b.type='button';b.addEventListener('click',fn);parent.append(b);return b;};
+ const controlsHelp=make(doc,'div','offline-notice',player.transmission==='manual'?'W throttle · S brake · Space clutch · E/Q shift · R/F reverse/forward · I starter · arrows QTE.':'W throttle · S brake · R/N/D select range (F also Drive) · Q/E or controller X/B cycle range · hold brake and release throttle to select R/D · LT controller brake · I starter.');
+ queue.setAttribute('aria-live','polite');
+ const status=make(doc,'div','offline-notice','No races queued.');
+ const queueEntry=make(doc,'div','offline-queue-entry');queueEntry.hidden=true;
+ const matchup=make(doc,'strong','offline-matchup'),queueState=make(doc,'small','offline-queue-state');
+ queueEntry.append(matchup,queueState);
+ const cancelQueue=button(queueEntry,'Cancel',()=>cancelQueued());cancelQueue.hidden=true;
+ queue.append(status,queueEntry);
+ const driverButtons=OFFLINE_NPCS.map(n=>{const b=button(list,'',()=>openDriver(n),'offline-driver');b.setAttribute('aria-haspopup','dialog');b.setAttribute('aria-label',n.name);b.title=n.name;const portrait=createDriverPortrait(doc,n);b.append(portrait);return [n,b,portrait];});
+ function renderQueue(){
+  status.hidden=!!queued;queueEntry.hidden=!queued;
+  if(!queued)return;
+  matchup.textContent=player.driverName+' vs '+queued.opponent.name;
+  queueState.textContent=queued.state==='active'?'On track':'Next up · '+(queued.laneChoice==='coin'?'Coin flip':queued.laneChoice==='left'?'Left lane':'Right lane');
+  cancelQueue.hidden=queued.state!=='queued'||loading;
+ }
+ function renderRoster(){
+  for(const [n,b] of driverButtons){b.setAttribute('aria-pressed',String(n.id===selected?.id));b.disabled=phase!=='lobby'||loading||!!queued;}
+  renderQueue();
+ }
+ function clearQueue(){
+  if(dispatchTimer!==null){win.clearTimeout(dispatchTimer);dispatchTimer=null;}
+  queued=null;renderRoster();
+ }
+ function cancelQueued(){
+  if(queued?.state!=='queued'||loading)return;
+  clearQueue();selected=null;renderRoster();message('Track','Challenge cancelled.');
+ }
+ renderRoster();
+ function fitLobbyPreview(){
+  // Preserve the scenery's proportions in the wider half-height lobby.
+  // The moving race keeps its original 1200 × 625 simulation canvas.
+  const lobby=mode!=='guest'&&phase==='lobby',w=view.clientWidth,h=view.clientHeight;
+  const height=lobby&&w>0&&h>0?Math.max(1,Math.min(4096,Math.round(canvas.width*h/w))):625;
+  if(canvas.height!==height)canvas.height=height;
+ }
+ function setPhase(p){phase=p;root.dataset.phase=p;onPhase?.(p==='racing'?'race':'offline-lobby');controls.hidden=p!=='racing';fitLobbyPreview();renderRoster();}
+ function positionDriverPopup(){
+  if(!popupAnchor||!popupBox||driverOverlay.hidden)return;
+  const r=root.getBoundingClientRect(),a=popupAnchor.getBoundingClientRect();
+  if(!r.width||!r.height)return;
+  // Bounding boxes can be transformed by the shared responsive scene; map
+  // screen coordinates back to local CSS pixels before placing the popup.
+  const w=root.clientWidth,h=root.clientHeight;
+  const x=(a.left+a.width/2-r.left)*w/r.width,y=(a.top+a.height/2-r.top)*h/r.height;
+  popupBox.style.left=x+'px';popupBox.style.top=y+'px';
+  popupBox.style.maxWidth=Math.max(0,w-x-4)+'px';popupBox.style.maxHeight=Math.max(0,y-4)+'px';
+  popupBox.style.setProperty('--driver-popup-height',popupBox.style.maxHeight);
+ }
+ function resetOverlays(){
+  for(const el of [overlay,driverOverlay]){el.hidden=true;el.replaceChildren();}
+  popupAnchor=null;popupBox=null;
+ }
+ function modal(title,content,back=null,anchor=null){
+  resetOverlays();const target=anchor?driverOverlay:overlay,box=make(doc,'div','offline-dialog');
+  box.setAttribute('role','dialog');box.setAttribute('aria-modal','true');box.setAttribute('aria-label',title);box.setAttribute('tabindex','-1');
+  box.append(make(doc,'h2','',title));target.append(box);target.hidden=false;dialogBack=back;top.inert=true;bottom.inert=true;controls.inert=true;
+  content(box);
+  if(anchor){popupAnchor=anchor;popupBox=box;positionDriverPopup();}
+  box.focus({preventScroll:true});
+ }
+ function dismiss(){
+  resetOverlays();dialogBack=null;top.inert=false;bottom.inert=false;controls.inert=false;
+  if(phase==='lobby'&&!queued&&!loading)driverButtons.find(([n])=>n.id===selected?.id)?.[1].focus({preventScroll:true});
+ }
+ driverOverlay.addEventListener('click',e=>{if(e.target===driverOverlay)dismiss();});
+ const resizeLobby=()=>{fitLobbyPreview();positionDriverPopup();};
+ win.addEventListener('resize',resizeLobby);
+ const layoutObserver=typeof win.ResizeObserver==='function'?new win.ResizeObserver(resizeLobby):null;layoutObserver?.observe(view);
+ function openDriver(n){
+  if(phase!=='lobby'||loading||queued)return;
+  const anchor=driverButtons.find(([driver])=>driver.id===n.id)?.[2];
+  if(!anchor)return;
+  selected=n;renderRoster();
+  modal(n.name,box=>{
+   box.children[0].className='offline-driver-popup-name';box.children[0].dataset.membership=n.isMember===true?'member':'free';
+   // Render this opponent's existing Service & Repairs front pose, not the
+   // owner's selected car or the rear racing sprite.
+   const preview=make(doc,'canvas','offline-driver-car-preview');
+   preview.width=550;preview.height=310;preview.setAttribute('role','img');preview.setAttribute('aria-label',n.model+' — front three-quarter view');
+   if(drawDriverCarPreview?.(preview,n.id)===true)box.append(preview);
+   box.append(make(doc,'p','',n.model+' · Automatic'));
+   const a=make(doc,'div','offline-actions');box.append(a);
+   button(a,'Challenge',()=>chooseOpponent(n));button(a,'Close',dismiss);
+  },dismiss,anchor);
+ }
+ function chooseOpponent(n){
+  if(phase!=='lobby'||loading||queued||selected!==n)return;
+  modal('Challenge '+n.name,box=>{
+   box.append(make(doc,'p','',n.model+' · Automatic'));
+   box.append(make(doc,'p','offline-notice','Offline heads-up · no cash wager, SC or public records.'));
+   box.append(make(doc,'p','','Choose your lane'));
+   const a=make(doc,'div','offline-actions');box.append(a);
+   for(const [label,value] of [['Left lane','left'],['Right lane','right'],['Coin flip','coin']])button(a,label,()=>acceptChallenge(n,value));
+   box.append(controlsHelp);
+   button(box,'Cancel',()=>openDriver(n));
+  },()=>openDriver(n));
+ }
+ function acceptChallenge(n,value){
+  if(closed||phase!=='lobby'||loading||queued||selected!==n)return;
+  // The local NPC accepts the direct challenge immediately. Other NPCs are
+  // not auto-matched and no fictitious public queue or wager is created.
+  laneChoice=value;queued={opponent:n,laneChoice:value,state:'queued'};
+  dismiss();renderRoster();
+  message('Track',n.name+' accepted your challenge.');
+  dispatchTimer=win.setTimeout(()=>{dispatchTimer=null;if(queued?.state==='queued'&&!closed)void start();},900);
+ }
+ function getControl(){
+  const held=new Set([...keys,...pointers.values()]);const input=win.MMCInput?.getState?.(),pad=input?.race??{},live=input?.controller?.index!=null;
+  const b=input?.controller?.buttons??[],pressed=k=>held.has(k);
+  const digitalBrake=pressed('footBrake')||live&&Number(b[0])>.5;
+  const up=pressed('upshift')||!!pad.upshift,down=pressed('downshift')||!!pad.downshift;
+  const footBrake=Math.max(digitalBrake?1:0,automatic?(pad.clutch??0):0);
+  const throttle=Math.max(pressed('throttle')?1:0,pad.throttle??0);
+  let range=null;
+  if(automatic){
+   const step=Number(up)-Number(down);
+   if(step!==rangeStep){
+    rangeStep=step;
+    const index=selectorKeys.indexOf(currentRange());
+    steppedRange=step?selectorKeys[Math.max(0,Math.min(2,index+step))]:null;
+   }
+   const direct=selectorKeys.filter(pressed);
+   const braking=footBrake>=.5&&throttle<=.05;
+   if(requestedRange===currentRange()||!braking&&requestedRange!=='selectNeutral')requestedRange=null;
+   range=direct.length===1?direct[0]:direct.length>1?null:pendingRange??steppedRange??requestedRange;
+   // A quick direction tap while braking remains requested until the car
+   // stops and engages that range. Releasing brake/calling another range
+   // cancels the pending engagement; no delayed reversal under throttle.
+   if(direct.length>1)requestedRange=null;
+   else if(range)requestedRange=range!==currentRange()&&(range==='selectNeutral'||braking)?range:null;
+   pendingRange=null;
+  }
+  const c={throttle,footBrake,digitalBrake:!!digitalBrake,
+   clutchPedal:automatic?0:Math.max(pressed('clutchPedal')?1:0,pad.clutch??0),handbrake:pressed('handbrake')||pad.handbrake?1:0,
+   upshift:!automatic&&up,downshift:!automatic&&down,
+   selectReverse:automatic?range==='selectReverse':pressed('selectReverse'),selectNeutral:automatic&&range==='selectNeutral',selectForward:automatic?range==='selectForward':pressed('selectForward'),
+   starter:pressed('starter'),heldDirections:Object.fromEntries(arrows.map((d,i)=>[d,pressed(d)||live&&Number(b[[12,13,14,15][i]])>.5]))};
+  return c;
+ }
+ function releaseAll(){keys.clear();pointers.clear();pendingRange=null;rangeStep=0;steppedRange=null;requestedRange=null;for(const b of buttons.values())b.dataset.held='false';}
+ function holdButton(parent,label,key,pedal=false){
+  const b=make(doc,'button',pedal?'pedal':'',label);b.type='button';b.setAttribute('aria-label',label);buttons.set(key,b);parent.append(b);
+  b.addEventListener('pointerdown',e=>{e.preventDefault();try{b.setPointerCapture(e.pointerId);}catch{}pointers.set(e.pointerId,key);queueRange(key);b.dataset.held='true';});
+  const release=e=>{pointers.delete(e.pointerId);b.dataset.held=String([...pointers.values()].includes(key));};
+  for(const type of ['pointerup','pointercancel','lostpointercapture'])b.addEventListener(type,release);
+  b.addEventListener('keydown',e=>{if(e.code==='Enter'||e.code==='Space'){e.preventDefault();keys.add(key);queueRange(key);b.dataset.held='true';}});
+  b.addEventListener('keyup',e=>{if(e.code==='Enter'||e.code==='Space'){e.preventDefault();keys.delete(key);b.dataset.held='false';}});
+ }
+ const gears=make(doc,'div','offline-gear');controls.append(gears);
+ if(player.transmission==='manual'){holdButton(gears,'− Gear','downshift');holdButton(gears,'+ Gear','upshift');holdButton(controls,'Clutch','clutchPedal',true);}
+ holdButton(controls,'Brake','footBrake',true);holdButton(controls,'Throttle','throttle',true);holdButton(controls,'Handbrake','handbrake');
+ holdButton(gears,'R','selectReverse');
+ if(automatic){holdButton(gears,'N','selectNeutral');holdButton(gears,'D','selectForward');for(const key of selectorKeys){const b=buttons.get(key);b.title=key==='selectNeutral'?'Neutral':'Hold brake and release throttle to select '+b.textContent;b.setAttribute('aria-pressed',String(key==='selectForward'));b.dataset.selected=String(key==='selectForward');}}
+ else holdButton(gears,'F','selectForward');
+ holdButton(gears,'Start','starter');
+ const qte=make(doc,'div','offline-gear');controls.append(qte);for(const [i,d] of arrows.entries())holdButton(qte,['↑','↓','←','→'][i],d);qte.hidden=true;
+ const pauseButton=button(controls,'Pause',()=>togglePause());
+ function keydown(e){if(phase!=='racing'){if(e.code==='Escape'&&!e.repeat&&dialogBack){e.preventDefault();e.stopImmediatePropagation();dialogBack();}return;}if(e.code==='Escape'&&!e.repeat){e.preventDefault();togglePause();return;}const k=heldKeys[e.code];if(k&&(automatic||!['KeyN','KeyD'].includes(e.code))){e.preventDefault();keys.add(k);if(!e.repeat){queueRange(k);queueRangeStep(k);}}}
+ function keyup(e){const k=heldKeys[e.code];if(k)keys.delete(k);}
+ win.addEventListener('keydown',keydown,true);win.addEventListener('keyup',keyup,true);win.addEventListener('blur',releaseAll);
+ const visibility=()=>{if(doc.hidden&&phase==='racing'&&!paused)togglePause();releaseAll();};doc.addEventListener('visibilitychange',visibility);
+ function togglePause(){
+  if(phase!=='racing'||!worker)return;
+  paused=!paused;releaseAll();accum=0;worker.postMessage({type:'pause',paused});
+  if(paused)modal('Paused',box=>{const a=make(doc,'div','offline-actions');box.append(a);button(a,'Resume',togglePause);button(a,'Abandon run',()=>{worker?.postMessage({type:'abort'});dismiss();});});
+  else dismiss();
+ }
+ function storeRecord(f){
+  // Device-local personal history only. Do not create or update any
+  // Firestore profile, official leaderboard or economy data.
+  const slip=f.result.slips.find(s=>s.laneId===f.myLane);if(!slip||!slip.finished)return;
+  const row={etS:slip.etS,rtS:slip.rtS,trapMph:slip.trapMph,valid:f.phase==='results'&&!slip.dq&&!slip.crashed,mode};
+  try{const k='mmc-offline-times:'+accountKey+':'+player.plate+':'+f.track.id,old=JSON.parse(win.localStorage.getItem(k)??'{}');win.localStorage.setItem(k,JSON.stringify({latest:row,best:row.valid&&(!old.best||row.etS<old.best.etS)?row:old.best??null}));}catch{}
+ }
+ function showResult(f){
+  if(scoreSaved)return;scoreSaved=true;releaseAll();
+  if(f.phase==='results')storeRecord(f);
+  const mine=f.result.slips.find(x=>x.laneId===f.myLane);
+  if(mine?.kickOut)onSafetyDQ?.(mine);
+  clearQueue();setPhase('results');paused=false;
+  const title=f.phase==='aborted'?f.reason??'Run abandoned':f.result.cancelled?'Staging cancelled':mode==='guest'?'Practice results':f.result.winnerLaneId===f.myLane?'You win':f.result.winnerLaneId===null?'Race complete':'Opponent wins';
+  modal(title,box=>{
+   if(f.phase==='results'&&!f.result.cancelled){
+    const table=make(doc,'table','offline-slip'),header=make(doc,'tr');for(const v of ['Driver','RT','ET','MPH'])header.append(make(doc,'th','',v));table.append(header);
+    for(const s of f.result.slips){const tr=make(doc,'tr',s.dq?'offline-loss':s.laneId===f.result.winnerLaneId?'offline-win':'');for(const v of [s.driverName+(s.dq?' · DQ':''),values(s.rtS),values(s.etS),values(s.trapMph,2)])tr.append(make(doc,'td','',v));table.append(tr);}
+    box.append(table);if(mine?.fouls.length)box.append(make(doc,'p','offline-loss',mine.fouls.map(x=>x.reason.replaceAll('-',' ')).join(', ')));
+   }
+   box.append(make(doc,'p','offline-notice','Offline result only. No official reward or public record.'));
+   const a=make(doc,'div','offline-actions');box.append(a);
+   if(!mine?.kickOut)button(a,mode==='guest'?'Race again':'Rematch',()=>void start());
+   button(a,mode==='guest'?'Continue':'Return to lobby',()=>{if(mode==='guest'||mine?.kickOut)close('track-map');else{worker?.terminate();worker=null;frame=null;setPhase('lobby');dismiss();selected=null;renderRoster();renderOfflineRace(canvas,atlas,null,player.transmission);}});
+   if(mode==='guest')button(a,'Return to garage',()=>close('garage'));else button(a,'Track map',()=>close('track-map'));
+  });
+  if(mode==='driver')message('Track',f.phase==='aborted'?'Run abandoned.':f.result.cancelled?'Staging cancelled.':title+'.');
+ }
+ async function start(){
+  if(closed||loading||phase==='racing'||(mode==='driver'&&!selected))return;
+  if(mode==='driver'&&!queued){queued={opponent:selected,laneChoice,state:'queued'};}
+  loading=true;renderRoster();modal('Preparing race',box=>box.append(make(doc,'p','','Loading car and inspection…')));
+  const token=++request;
+  try{
+   // On launch use existing garage inspection/service data, never write
+   // speculative offline damage back into the production account.
+   const latest=readService?await readService():player.service;
+   if(closed||token!==request)return;
+   worker?.terminate();worker=new Worker(new URL('./offline-race-worker.mjs',import.meta.url),{type:'module'});
+   frame=null;busy=true;paused=false;scoreSaved=false;accum=0;lastTime=0;releaseAll();
+   worker.onmessage=({data})=>{
+    busy=false;if(closed||token!==request)return;
+    if(data.type==='error'){worker.terminate();worker=null;clearQueue();setPhase('lobby');modal('Race unavailable',box=>{box.append(make(doc,'p','',data.message));button(box,'Back',dismiss);});return;}
+    if(data.type==='frame'){frame=data.frame;if(automatic){const own=frame.lanes?.find(l=>l.laneId===frame.myLane);if(own){for(const key of selectorKeys){const b=buttons.get(key),active=key===selectKey(own.gear);b.dataset.selected=String(active);b.setAttribute('aria-pressed',String(active));}}}if(frame.phase!=='racing')showResult(frame);}
+   };
+   worker.onerror=()=>{busy=false;worker?.terminate();worker=null;clearQueue();setPhase('lobby');modal('Race unavailable',box=>{box.append(make(doc,'p','','The local race worker could not start.'));button(box,'Back',dismiss);});};
+   if(queued)queued.state='active';setPhase('racing');dismiss();message('Track',mode==='guest'?'Solo practice starting.':player.driverName+' vs '+selected.name);
+   worker.postMessage({type:'start',config:{player:{...player,service:latest},opponentId:mode==='guest'?null:selected.id,laneChoice,coinBit:Math.random()<.5?0:1,randomUnit:Math.random(),mode}});
+  }catch(e){if(!closed&&token===request){clearQueue();setPhase('lobby');modal('Unable to start race',box=>{box.append(make(doc,'p','',e.message));button(box,'Back',dismiss);});}}
+  finally{loading=false;renderRoster();}
+ }
+ function tick(now){
+  if(closed)return;
+  if(lastTime>0&&phase==='racing'&&!paused)accum=Math.min(.25,accum+(now-lastTime)/1000);
+  lastTime=now;
+  if(phase==='racing'){
+   const pad=win.MMCInput?.getState?.().race??{},p=!!pad.pause;if(p&&!pauseEdge)togglePause();pauseEdge=p;
+   if(worker&&!busy&&!paused&&accum>=.016){const elapsedS=Math.min(.05,accum);accum-=elapsedS;busy=true;worker.postMessage({type:'step',controls:getControl(),elapsedS});}
+   qte.hidden=!frame?.lanes.find(l=>l.laneId===frame.myLane)?.qte;pauseButton.textContent=paused?'Resume':'Pause';
+  }
+  if(frame||phase==='lobby')renderOfflineRace(canvas,atlas,frame,player.transmission);
+  raf=win.requestAnimationFrame(tick);
+ }
+ function close(destination){
+  if(closed)return;closed=true;request++;if(dispatchTimer!==null)win.clearTimeout(dispatchTimer);worker?.terminate();win.cancelAnimationFrame(raf);win.removeEventListener('keydown',keydown,true);win.removeEventListener('keyup',keyup,true);win.removeEventListener('blur',releaseAll);win.removeEventListener('resize',resizeLobby);layoutObserver?.disconnect();doc.removeEventListener('visibilitychange',visibility);root.remove();onExit?.(destination);
+ }
+ exit.addEventListener('click',()=>{if(phase==='racing')togglePause();else close('track-map');});
+ setPhase('lobby');renderOfflineRace(canvas,atlas,null,player.transmission);raf=win.requestAnimationFrame(tick);
+ if(mode==='guest'){modal('Solo practice',box=>{box.append(make(doc,'p','',player.transmission==='manual'?'Start in neutral. Select first gear, hold clutch and release when ready.':'Drive to the staging beams. Hold the brake, release throttle, then use R/N/D to select the range.'));box.append(make(doc,'p','offline-notice','No damage or rewards persist. '+OFFLINE_CALIBRATION_NOTICE));const a=make(doc,'div','offline-actions');box.append(a);button(a,'Start',()=>void start());button(a,'Back to map',()=>close('track-map'));});}
+ return {close,back(){if(phase==='racing')togglePause();else if(dialogBack)dialogBack();else if(!overlay.hidden&&loading)return;else close('track-map');}};
+}

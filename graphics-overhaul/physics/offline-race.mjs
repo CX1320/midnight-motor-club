@@ -13,10 +13,34 @@ const clamp=(n,a,b)=>Math.max(a,Math.min(b,n));
 export function normalizeLocalControls(input){
  const c=neutral();
  for(const k of ['throttle','clutchPedal','footBrake','handbrake'])if(Number.isFinite(input?.[k]))c[k]=clamp(input[k],0,1);
- for(const k of ['upshift','downshift','selectReverse','selectForward','starter','manualDeploy','autoArmed','diffLock','bump','transbrake'])c[k]=input?.[k]===true;
+ for(const k of ['upshift','downshift','selectReverse','selectForward','selectNeutral','starter','manualDeploy','autoArmed','diffLock','bump','transbrake'])c[k]=input?.[k]===true;
+ // A digital brake is a held pedal request, not an instant 100% pressure.
+ // Analog trigger pressure stays under the driver’s control.
+ c.digitalBrake=input?.digitalBrake===true||(input?.digitalBrake!==false&&c.footBrake===1);
  c.starterTorqueNm=c.starter?110:0;
  for(const k of ['left','right','up','down'])c.heldDirections[k]=input?.heldDirections?.[k]===true;
  return c;
+}
+// Model the driver's progressive application of a binary brake input.
+// Common pedal pressure (not independent wheel ABS) is reduced if a tyre
+// approaches lock-up. Full pressure is available near rest to hold the car.
+export function progressiveLocalBrake(lane,controls,previousPressure,elapsedS){
+ if(!controls.digitalBrake||controls.footBrake<=0)return {controls,pressure:controls.footBrake};
+ const car=lane.car,speed=car.launch.planar.forwardSpeedMps,absSpeed=Math.abs(speed);
+ let target=controls.footBrake;
+ if(absSpeed>.3){
+  const worst=Math.max(...Object.entries(car.launch.wheel).map(([k,w])=>{
+   const radius=lane.spec.tyreDefinitions[k].referenceUnloadedRadiusM*(car.tyreStates[k].condition===0?.75:.97);
+   return Math.max(0,1-w.rimOmega*radius/speed);
+  }));
+  // Recover towards the ordinary rolling-brake range only after slip clears.
+  // Scale the allowed pressure towards full hold as the vehicle comes to rest.
+  const ordinary=.55+.45*clamp((.9-absSpeed)/.6,0,1);
+  target=Math.min(target,ordinary);
+  if(worst>.17&&absSpeed>.9)target=Math.min(target,Math.max(0,previousPressure-(worst-.15)*4*elapsedS));
+ }
+ const pressure=clamp(target,Math.max(0,previousPressure-10*elapsedS),Math.min(1,previousPressure+3*elapsedS));
+ return {controls:{...controls,footBrake:pressure},pressure};
 }
 // The AI only uses the same pedals / gears as the player, never sets car
 // pose, speed, staging beams or race result. All distances are observations.
@@ -58,14 +82,16 @@ export function createOfflineRace({player,opponentId=null,laneChoice='left',coin
  if(npc){const n=buildOfflineStarter({modelId:npc.id,transmission:'automatic',plate:npc.plate,laneId:otherLane,mode,seed:2});n.admission.driverName=npc.name;participants.push(n);}
  const timing=offlineTiming(randomUnit);
  let meeting=initialDragMeeting(timing,{mode,participants}),phase='racing',paused=false,reason=null;
+ const brakePressure=Object.fromEntries(Object.keys(meeting.lanes).map(id=>[id,0]));
  function view(){
   const result=dragMeetingResult(meeting),lanes=Object.entries(meeting.lanes).map(([id,l])=>{
    const t=meetingLaneView(meeting,id),car=l.car,p=car.launch.planar,v=car.launch.vertical;
    return {laneId:id,driverName:meeting.timing.lanes[id].driverName,plate:l.spec.plate,modelId:l.spec.build.vehicleId,paint:id===myLane?player.paint:npc?.paint,
     distanceM:p.distanceM,lateralM:p.lateralM,yawRad:p.yawRad,pitchRad:v.pitchRad,rollRad:v.rollRad,heaveM:v.heaveM,
-    speedMps:p.forwardSpeedMps,rpm:omegaToRpm(car.powertrain.engine.omega),gear:car.powertrain.gear,engineRunning:car.powertrain.engine.running,clutch:car.powertrain.coupler,
+    speedMps:p.forwardSpeedMps,rpm:omegaToRpm(car.powertrain.engine.omega),gear:car.powertrain.gear,targetGear:car.powertrain.targetGear,engineRunning:car.powertrain.engine.running,clutch:car.powertrain.coupler,
     phase:car.phase,stationaryS:l.stationaryS,tree:t.tree,geometry:t.geometry,stageM:t.stageM,preStageM:t.preStageM,stagingPopup:t.stagingPopup,
     finishOverlay:t.finishOverlay,slip:t.slip,winLight:t.winLight,qte:id===myLane?car.stability.cue:null,
+    wheelAngularSpeed:Object.fromEntries(Object.entries(car.launch.wheel).map(([k,w])=>[k,w.rimOmega])),
     wheelRotation:Object.fromEntries(Object.entries(car.launch.wheel).map(([k,w])=>[k,w.rimRotationRad]))};
   });
   const own=lanes.find(l=>l.laneId===myLane),other=lanes.find(l=>l.laneId!==myLane);
@@ -74,8 +100,13 @@ export function createOfflineRace({player,opponentId=null,laneChoice='left',coin
  }
  function advance(controls,elapsedS){
   if(phase!=='racing'||paused)return view();
-  const input=normalizeLocalControls(controls),npcInput=npc?npcControls(meeting,otherLane,.14+randomUnit*.16):null;
-  meeting=advanceDragMeeting(meeting,{[myLane]:input,...(npc?{[otherLane]:npcInput}:{})},elapsedS);
+  if(!Number.isFinite(elapsedS)||elapsedS<0||elapsedS>.25)throw new RangeError('Invalid race frame elapsed');
+  const raw={[myLane]:normalizeLocalControls(controls),...(npc?{[otherLane]:normalizeLocalControls(npcControls(meeting,otherLane,.14+randomUnit*.16))}:{})};
+  const inputs=Object.fromEntries(Object.entries(raw).map(([id,input])=>{
+   const applied=progressiveLocalBrake(meeting.lanes[id],input,brakePressure[id],elapsedS);
+   brakePressure[id]=applied.pressure;return [id,applied.controls];
+  }));
+  meeting=advanceDragMeeting(meeting,inputs,elapsedS);
   const status=dragMeetingResult(meeting);
   if(status.finalSlipReady){phase='results';reason=status.cancelled?'Staging cancelled':null;}
   // A first-impact state is not a physical stop. Never award a result or
