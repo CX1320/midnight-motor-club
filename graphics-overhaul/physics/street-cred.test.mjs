@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict';
-import {initialStreetCredRun,recordStreetCredEvent,streetCredLoss} from './street-cred.mjs';
+import {initialStreetCredRun,recordStreetCredEvent,streetCredLoss,streetCredStake,quotedStreetCredMatch,quotedMissedCallStreetCred,STREET_CRED_START} from './street-cred.mjs';
 // Arbitrary test amounts ONLY. The owner has not set production deductions.
 const penalties={great:1,normal:2,miss:3,dq:5,crash:10};
 const empty=initialStreetCredRun();
@@ -21,3 +21,29 @@ for(const kind of ['qte','dq','crash'])assert.equal(record(empty,kind,kind==='qt
 assert.throws(()=>streetCredLoss(events,{}),/Missing positive SC penalty/);
 assert.throws(()=>streetCredLoss(events,{...penalties,miss:0}),/Missing positive SC penalty/);
 console.log('SC: perfect free; imperfect, DQ and crash penalties; no duplicate outcomes or guest progression; explicit economy settings required.');
+
+assert.equal(STREET_CRED_START,0);
+assert.equal(streetCredStake(10000,10000),100);
+assert.equal(streetCredStake(1,10000),1);
+assert.equal(streetCredStake(0,100),0);
+assert.equal(streetCredStake(100,10),2);
+assert.equal(streetCredStake(10,100),1);
+assert.ok(streetCredStake(10000,1000)>streetCredStake(10000,10000));
+assert.ok(streetCredStake(10000,100000)<streetCredStake(10000,10000));
+const pair=(ratingA,ratingB,outcomeA,outcomeB)=>[{accountId:'a',rating:ratingA,outcome:outcomeA},{accountId:'b',rating:ratingB,outcome:outcomeB}];
+const quote=(a,b,o1,o2)=>quotedStreetCredMatch({mode:'driver',drivers:pair(a,b,o1,o2)}).map(d=>d.change||0);
+assert.deepEqual(quote(0,0,'win','loss'),[1,0]);
+assert.deepEqual(quote(10,100,'win','loss'),[2,-2]);
+assert.deepEqual(quote(10,100,'loss','win'),[-1,1]);
+assert.deepEqual(quote(10000,10000,'win','loss'),[100,-100]);
+assert.deepEqual(quote(10,100,'loss','loss'),[-1,-2]);
+assert.deepEqual(quote(10,100,'tie','tie'),[0,0]);
+assert.equal(quotedStreetCredMatch({mode:'guest',drivers:[{accountId:'g',rating:10}]}).at(0).change,0);
+const missed=(a,b)=>quotedMissedCallStreetCred({drivers:[{accountId:'a',rating:10,missedCall:a},{accountId:'b',rating:100,missedCall:b}]}).map(d=>d.change||0);
+assert.deepEqual(missed(true,false),[-1,0]);
+assert.deepEqual(missed(false,true),[0,-2]);
+assert.deepEqual(missed(true,true),[-1,-2]);
+assert.throws(()=>missed(false,false),/Invalid missed call/);
+assert.throws(()=>streetCredStake(-1,100),/Invalid SC/);
+assert.throws(()=>streetCredStake(100,100,{basePercent:90}),/Invalid SC stake/);
+console.log('Percentage SC: equal stakes, relative underdog/favourite, own-balance cap, zero starting rating, missed call loss with no opponent reward, guest unaffected.');

@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict';
 import {initialPublicTrackLobby,initialRaceLobbyRoom,enterRaceLobby,leaveRaceLobby,postRaceLobbyChat,raceLobbyRoomView,trackVisitMode,raceEntryDestination,LOBBY_CHAT_HISTORY} from './race-lobby-room.mjs';
 import {initialRaceQueue,joinRaceQueue,callNextRace,chooseQueuedLane,expireQueuedLaneChoice,resolveQueuedLanes} from './race-queue.mjs';
+import {quotedMissedCallStreetCred} from './street-cred.mjs';
 const check=(signature,plate='TST-001')=>({mode:'driver',signature,plate,declared:{etHundredths:1400,trapMph:100}});
 const guest={mode:'guest',signature:'Guest',plate:'TST-001',declared:null};
 assert.equal(trackVisitMode(null),'unchecked');
@@ -93,6 +94,7 @@ called=chooseQueuedLane(called,{matchId:calledId,accountId:'pub-0',choice:'left'
 assert.equal(expireQueuedLaneChoice(called,{nowMs:15999}).queue,called);
 const cancelled=expireQueuedLaneChoice(called,{nowMs:16000});
 assert.deepEqual(cancelled.cancellations.map(d=>[d.accountId,d.missedCall]),[['pub-0',false],['pub-1',true]]);
+assert.deepEqual(quotedMissedCallStreetCred({drivers:cancelled.cancellations.map(d=>({...d,rating:d.accountId==='pub-0'?10:100}))}).map(d=>d.change),[0,-2]);
 assert.equal(cancelled.queue.active,null);
 assert.equal(cancelled.queue.waiting.length,19);
 assert.equal(raceLobbyRoomView(publicLobby.room,cancelled.queue,'pub-0').position,null);

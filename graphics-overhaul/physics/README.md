@@ -148,3 +148,12 @@ Guest solo and future venue/mode combinations are separate. Bracket is a match
 format; tournaments and King of the Hill are future competition controllers over
 the same match/queue/result interfaces. None is enabled as a future public room
 yet. This is configuration and local coordination, not a running network service.
+
+SC match economy is now separate from the existing driving-event ledger.
+The chosen starting balance is 0, equal-match stake 1%, valid win minimum 1,
+no negative balances. The development relative stake curve scales 1% of
+own SC by 2*own/(own+opponent), rounds to whole points, and caps at the
+available rating. A missed call uses the same loss stake but grants no SC
+to the other driver. The curve is a tunable design decision, not a verified
+account settlement. A trusted coordinator must apply pre-match rating
+snapshots and exactly-once debits/credits before official online progression.

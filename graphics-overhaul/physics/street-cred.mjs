@@ -38,3 +38,54 @@ export function streetCredLoss(events,penalties){
  }
  return total;
 }
+
+// Development rating economy; separate from cash bets and driving mistakes.
+// Use ONLY verified pre-race ratings, not player-supplied balances. A loser
+// risks a percentage of their own rating scaled by opponent strength.
+// Equal ratings use the configured percentage; the factor approaches 2
+// for a very favoured driver and 0 for a very large underdog.
+export const STREET_CRED_START=0;
+export const STREET_CRED_BASE_PERCENT=1;
+const checkedRating=x=>{
+ if(!Number.isSafeInteger(x)||x<0)throw new RangeError('Invalid SC rating');
+ return x;
+};
+export function streetCredStake(rating,opponentRating,{basePercent=STREET_CRED_BASE_PERCENT}={}){
+ checkedRating(rating);checkedRating(opponentRating);
+ if(!Number.isFinite(basePercent)||basePercent<=0||basePercent>50)throw new RangeError('Invalid SC stake percentage');
+ if(rating===0)return 0;
+ const relative=2/(1+opponentRating/rating);
+ return Math.min(rating,Math.max(1,Math.round(rating*(basePercent/100)*relative)));
+}
+// Valid wins use the opponent's stake. A DQ counts as a loss, both DQs
+// permit both deductions but no winner credit. A genuine tie transfers none.
+// A server must apply all changes in one verified, idempotent transaction.
+export function quotedStreetCredMatch({mode,drivers,minimumWin=1,basePercent=STREET_CRED_BASE_PERCENT}){
+ if(!['driver','guest'].includes(mode)||!Array.isArray(drivers)||drivers.length!==(mode==='guest'?1:2))throw new RangeError('Invalid SC match');
+ if(!Number.isSafeInteger(minimumWin)||minimumWin<0||minimumWin>1)throw new RangeError('Invalid minimum SC win');
+ for(const d of drivers){
+  if(typeof d.accountId!=='string'||!d.accountId.trim())throw new RangeError('Invalid SC driver');
+  checkedRating(d.rating);
+ }
+ if(new Set(drivers.map(d=>d.accountId)).size!==drivers.length)throw new RangeError('Duplicate SC driver');
+ if(mode==='guest')return drivers.map(d=>({accountId:d.accountId,before:d.rating,change:0,after:d.rating}));
+ const [a,b]=drivers,types=drivers.map(d=>d.outcome).sort().join(',');
+ if(!['loss,win','loss,loss','tie,tie'].includes(types))throw new RangeError('Invalid SC match outcome');
+ return [[a,b],[b,a]].map(([d,o])=>{
+  const change=(d.outcome==='loss'?-streetCredStake(d.rating,o.rating,{basePercent}):d.outcome==='win'?Math.max(minimumWin,streetCredStake(o.rating,d.rating,{basePercent})):0)||0;
+  return {accountId:d.accountId,before:d.rating,change,after:checkedRating(d.rating+change)};
+ });
+}
+// Missed call is a loss quote only for absent drivers; the ready driver
+// receives no points. No actual race result or cash/EXP reward is produced.
+export function quotedMissedCallStreetCred({drivers,basePercent=STREET_CRED_BASE_PERCENT}){
+ if(!Array.isArray(drivers)||drivers.length!==2||new Set(drivers.map(d=>d.accountId)).size!==2||!drivers.some(d=>d.missedCall===true))throw new RangeError('Invalid missed call drivers');
+ for(const d of drivers){
+  if(typeof d.accountId!=='string'||!d.accountId.trim()||typeof d.missedCall!=='boolean')throw new RangeError('Invalid missed call driver');
+  checkedRating(d.rating);
+ }
+ return [[drivers[0],drivers[1]],[drivers[1],drivers[0]]].map(([d,o])=>{
+  const change=(d.missedCall?-streetCredStake(d.rating,o.rating,{basePercent}):0)||0;
+  return {accountId:d.accountId,before:d.rating,change,after:checkedRating(d.rating+change)};
+ });
+}

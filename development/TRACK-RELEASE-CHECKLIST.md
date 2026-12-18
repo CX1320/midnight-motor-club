@@ -24,7 +24,8 @@ Owner decision: finish every racetrack area before the next live major update. N
 - [ ] Mount real lobby using shared MMC menu, actual spectator race view, player list, queue and chat. Race call interrupts spectating.
 - [x] Owner-approved 15-second lane choice deadline: both drivers go back to the lobby unqueued if either misses the call; only non-responders lose SC. Development countdown, cancellation, rejoin and non-responding-driver flag tested. Actual account penalty requires the authoritative coordinator.
 - [x] Owner-approved first release: one public heads-up lobby for all checked-in drivers, one active race per strip; expected early concurrency ~20 players, not a hard cap. Development room and queue reject other formats for this initial public room. Guest remains separate solo staging.
-- [ ] Decide payout/EXP and SC rules with owner before enabling official progression.
+- [x] Owner-approved match SC: starts at 0, 1% base risk at equal SC, higher-rated favourite risks proportionally more, underdog less, minimum 1 SC for valid win and never negative; independent of cash wager. No-show loses normal opponent-relative SC without awarding opponent. Development quote functions tested; curve multiplier is a tunable development choice.
+- [ ] Decide QTE/DQ/crash penalty amounts and payout/EXP with owner; implement trusted match SC transaction and no-show SC debit.
 - [x] Venue-specific tech policy is separate from match format. Future street/non-track venues can omit scrutineering; official track leaderboards retain the valid multiplayer track-only rule.
 - [ ] Future scope (not a launch dependency): bracket, tournaments and King of the Hill on both street and track. Add competition coordinators over the shared heads-up/bracket match engine; venue-specific entry, records, rewards and event rules will be decided when introduced.
 
