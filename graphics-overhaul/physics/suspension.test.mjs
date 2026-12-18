@@ -45,7 +45,7 @@ const c={unsprungMassKg:35,staticNormalN:(250+35)*g,springRateNPerM:30000,spring
  bumpTravelM:.1,droopTravelM:.12,bumpStopRateNPerM:150000,droopStopRateNPerM:150000,
  verticalTyreRateNPerM:180000,verticalTyreDampingNsPerM:200};
 const corners=Object.fromEntries(WHEELS.map(key=>[key,{...c,xM:key.startsWith('front')?1.2:-1.2,yM:key.endsWith('Left')?-.7:.7}]));
-const raw={sprungMassKg:1000,pitchInertiaKgM2:1400,rollInertiaKgM2:600,corners,antiRollFrontNPerM:10000,antiRollRearNPerM:6000};
+const raw={sprungMassKg:1000,pitchInertiaKgM2:1400,rollInertiaKgM2:600,corners,antiRollFrontNPerM:10000,antiRollRearNPerM:6000,axleLayouts:{front:{layout:"independent",driven:false},rear:{layout:"independent",driven:true}}};
 const config=defineSuspension(raw),flat=Object.fromEntries(WHEELS.map(w=>[w,{heightM:0,velocityMps:0}]));
 const input={road:flat,verticalForceN:0,pitchMomentNm:0,rollMomentNm:0};
 const stationary=suspensionForces(config,initialSuspension(),input);
@@ -94,3 +94,13 @@ assert.equal(pose.positionM.lateral,.18);assert.equal(pose.orientationRad.yaw,.0
 assert.equal(pose.orientationRad.pitch,r.state.pitchRad);assert.equal(pose.wheels.frontLeft.hubTravelM,r.state.wheels.frontLeft.hubM);
 assert.equal(pose.wheels.frontLeft.rotationRad,1.7);
 console.log('Race visual pose derived directly from chassis motion and individual wheel states.');
+// Same surface bump, same scale-equivalent unsprung masses, different
+// architecture. A rigid housing couples the other endpoint's acceleration.
+const beamConfig=defineSuspension({...raw,axleLayouts:{...raw.axleLayouts,rear:{layout:'live-axle',driven:true,axleRollInertiaKgM2:18}}});
+const bumpRoad={...flat,rearLeft:{heightM:.02,velocityMps:0}};
+const irsBump=suspensionForces(config,initialSuspension(),{...input,road:bumpRoad});
+const beamBump=suspensionForces(beamConfig,initialSuspension(),{...input,road:bumpRoad});
+approx(irsBump.corners.rearRight.hubAccelerationMps2,0);
+assert.notEqual(beamBump.corners.rearRight.hubAccelerationMps2,0);
+assert.notEqual(beamBump.axleResponse.rear.axleRollRadS2,null);
+console.log('Live-axle beam inertia coupled into four-corner vertical suspension; IRS remains independent.');

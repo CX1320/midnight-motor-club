@@ -4,6 +4,7 @@
 // The fixed-step horizontal/yaw/large-angle chassis coupling is pending.
 import {GRAVITY_MPS2} from './vehicle-config.mjs';
 import {WHEELS} from './tyre.mjs';
+import {defineAxleLayout,axleVerticalAccelerations} from './axle-layout.mjs';
 const finite=(n,label,min=-Infinity,max=Infinity)=>{if(!Number.isFinite(n)||n<min||n>max)throw new RangeError('Invalid '+label);return n;};
 const clamp=(n,a,b)=>Math.min(b,Math.max(a,n));
 const g=GRAVITY_MPS2;
@@ -56,6 +57,7 @@ function cornerTyreNormal(spec,staticNormalN,hubM,hubVelocityMps,roadHeightM,roa
 // total static scale weight includes the unsprung wheel/axle share.
 export function defineSuspension(raw){
  const sprungMassKg=finite(raw.sprungMassKg,'sprung mass',.001),pitchInertiaKgM2=finite(raw.pitchInertiaKgM2,'pitch inertia',.001),rollInertiaKgM2=finite(raw.rollInertiaKgM2,'roll inertia',.001);
+ const axleLayouts=Object.freeze({front:defineAxleLayout(raw.axleLayouts?.front??{}),rear:defineAxleLayout(raw.axleLayouts?.rear??{})});
  const corners={};let supported=0,pitch=0,roll=0;
  for(const key of WHEELS){
   const c=raw.corners?.[key];if(!c)throw new RangeError('Missing '+key+' suspension');
@@ -92,8 +94,23 @@ export function defineSuspension(raw){
  }
  maxFrequency=Math.max(maxFrequency,Math.sqrt(kBody/sprungMassKg),Math.sqrt(kPitch/pitchInertiaKgM2),Math.sqrt(kRoll/rollInertiaKgM2));
  maxDampingRate=Math.max(maxDampingRate,cBody/sprungMassKg,cPitch/pitchInertiaKgM2,cRoll/rollInertiaKgM2);
+ // Rigid beam roll modes can be stiffer than independent hub modes.
+ for(const axle of ['front','rear']){
+  if(axleLayouts[axle].layout==='independent')continue;
+  const l=corners[axle+'Left'],r=corners[axle+'Right'],w=r.yM-l.yM;
+  const total=l.unsprungMassKg+r.unsprungMassKg;
+  const leftArm=-w*r.unsprungMassKg/total,rightArm=w*l.unsprungMassKg/total;
+  let rollK=0,rollC=0;
+  for(const [c,arm] of [[l,leftArm],[r,rightArm]]){
+   rollK+=(wheelRate(c.springRateNPerM,c.springMotionRatio)+c.verticalTyreRateNPerM+c.bumpStopRateNPerM+c.droopStopRateNPerM)*arm**2;
+   rollC+=(wheelRate(Math.max(c.compressionDamperNsPerM,c.reboundDamperNsPerM),c.damperMotionRatio)+c.verticalTyreDampingNsPerM)*arm**2;
+  }
+  rollK+=(axle==='front'?antiRollFrontNPerM:antiRollRearNPerM)*w*w;
+  maxFrequency=Math.max(maxFrequency,Math.sqrt(rollK/axleLayouts[axle].axleRollInertiaKgM2));
+  maxDampingRate=Math.max(maxDampingRate,rollC/axleLayouts[axle].axleRollInertiaKgM2);
+ }
  const maxStepS=Math.min(.002,.12/maxFrequency,maxDampingRate===0?.002:.12/maxDampingRate);
- return Object.freeze({sprungMassKg,pitchInertiaKgM2,rollInertiaKgM2,corners:Object.freeze(corners),antiRollFrontNPerM,antiRollRearNPerM,maxStepS});
+ return Object.freeze({sprungMassKg,pitchInertiaKgM2,rollInertiaKgM2,corners:Object.freeze(corners),antiRollFrontNPerM,antiRollRearNPerM,axleLayouts,maxStepS});
 }
 export function initialSuspension(){
  return {heaveM:0,heaveVelocityMps:0,pitchRad:0,pitchRateRadS:0,rollRad:0,rollRateRadS:0,
@@ -134,10 +151,18 @@ export function suspensionForces(spec,s,input,t=0){
   verticalN+=r.forceN;pitchNm+=c.xM*r.forceN;rollNm+=c.yM*r.forceN;
   r.hubAccelerationMps2=(r.normalLoadN-r.forceN-c.unsprungMassKg*g)/c.unsprungMassKg;
  }
+ const axleResponse={};
+ for(const axle of ['front','rear']){
+  const left=axle+'Left',right=axle+'Right',l=spec.corners[left],r=spec.corners[right];
+  const coupling=axleVerticalAccelerations(spec.axleLayouts[axle],{leftForceN:response[left].hubAccelerationMps2*l.unsprungMassKg,
+   rightForceN:response[right].hubAccelerationMps2*r.unsprungMassKg,leftMassKg:l.unsprungMassKg,rightMassKg:r.unsprungMassKg,trackWidthM:r.yM-l.yM});
+  response[left].hubAccelerationMps2=coupling.leftMps2;response[right].hubAccelerationMps2=coupling.rightMps2;
+  axleResponse[axle]=coupling;
+ }
  const normalLoadsN=Object.fromEntries(WHEELS.map(key=>[key,response[key].normalLoadN]));
  const frontAirborne=!response.frontLeft.inContact&&!response.frontRight.inContact;
  const rearAirborne=!response.rearLeft.inContact&&!response.rearRight.inContact;
- return {corners:response,normalLoadsN,frontAirborne,rearAirborne,requiresLargeAngleSolver:Math.abs(s.pitchRad)>.25||Math.abs(s.rollRad)>.25,
+ return {corners:response,normalLoadsN,axleResponse,frontAirborne,rearAirborne,requiresLargeAngleSolver:Math.abs(s.pitchRad)>.25||Math.abs(s.rollRad)>.25,
   heaveAccelerationMps2:verticalN/spec.sprungMassKg,pitchAccelerationRadS2:pitchNm/spec.pitchInertiaKgM2,rollAccelerationRadS2:rollNm/spec.rollInertiaKgM2};
 }
 export function stepSuspension(spec,previous,input,dt){
