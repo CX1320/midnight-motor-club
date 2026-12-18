@@ -2,7 +2,7 @@
 // physical cars. All staging position changes are actual driver inputs.
 import {tyreVerticalProperties,warmGaugePressurePa,WHEELS} from './tyre.mjs';
 import {initialRaceSimulation,advanceRaceSimulationStep,raceSimulationReport} from './race-simulation.mjs';
-import {initialDragTiming,advanceDragTiming,dragTreeView,timingSlip} from './drag-timing.mjs';
+import {initialDragTiming,advanceDragTiming,dragTreeView,timingSlip,disconnectDragTimingLane} from './drag-timing.mjs';
 import {recordStreetCredEvent} from './street-cred.mjs';
 import {inspectTrackVehicle,inspectTrackVehicleAutomatic,evaluateTrackRun,cleanTrackSafety} from '../../pwa/scrutineering-v1.3.29.mjs';
 const EPS=1e-9;
@@ -103,13 +103,25 @@ function recordSafety(s,id,timeS){
   :evaluateTrackRun(s.timing.mode,l.safety,{etHundredths:Math.max(1,Math.floor(tl.finish.etS*100+EPS)),trapMph:tl.finish.trapMph});
  return l.safetyOutcome.dq;
 }
+// Called only for a confirmed authoritative disconnect during a started
+// meeting. DQ is immediate, but do not teleport or stop its moving car:
+// brake through the same physical simulation until stationary.
+export function disconnectDragDriver(previous,laneId){
+ if(previous.timing.mode!=='driver'||!Object.hasOwn(previous.lanes,laneId))throw new RangeError('Invalid official disconnected driver');
+ if(dragMeetingResult(previous).finalSlipReady||previous.lanes[laneId].disconnected)return previous;
+ const lane=previous.lanes[laneId],car=lane.car;
+ const timing=disconnectDragTimingLane(previous.timingSpec,previous.timing,laneId);
+ const nextCar={...car,stability:{...car.stability,streetCredEvents:recordStreetCredEvent(car.stability.streetCredEvents,{mode:'driver',kind:'dq',reason:'disconnect'})}};
+ return {...previous,timing,lanes:{...previous.lanes,[laneId]:{...lane,car:nextCar,disconnected:true}}};
+}
 function oneMeetingStep(previous,controls){
  const tick=previous.tick+1,clockS=tick*previous.h,lanes={},samples={},retired=[],violations=[];
  for(const [id,l] of Object.entries(previous.lanes)){
   const {spec}=l;let car=l.car;
   if(car.phase==='running'){
-   if(!controls[id])throw new RangeError('Missing actual driver controls for '+id);
-   car=advanceRaceSimulationStep(spec,car,controls[id]);
+   const input=l.disconnected?{throttle:0,clutchPedal:1,footBrake:1,handbrake:0}:controls[id];
+   if(!input)throw new RangeError('Missing actual driver controls for '+id);
+   car=advanceRaceSimulationStep(spec,car,input);
    for(const e of car.events.slice(l.car.events.length)){
     if(e.kind==='centerline')violations.push({laneId:id,reason:'centerline',timeS:previous.clockS+previous.h*e.fraction});
    }
@@ -194,7 +206,7 @@ export function dragMeetingResult(meeting){
  const finalSlipReady=decided&&ids.every(id=>{
   const lane=meeting.lanes[id],t=timing.lanes[id];
   if(lane.car.phase==='impact')return false;
-  return lane.car.phase==='stopped'||t.fouls.length>0&&t.departedAtS===null&&lane.stationaryS>=lane.spec.launch.shutdownCourse.stopDwellS;
+  return lane.car.phase==='stopped'||t.fouls.length>0&&(t.departedAtS===null||lane.disconnected)&&lane.stationaryS>=lane.spec.launch.shutdownCourse.stopDwellS;
  });
  // Official loss and recheck disposition are explicit on the final slip.
  // A safety DQ counts as a loss even when BOTH lanes are disqualified.

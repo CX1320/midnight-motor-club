@@ -197,6 +197,16 @@ function handleEvent(spec,s,e){
  }
  updateReadiness(spec,s,t);
 }
+// Trusted coordinator disconnect event at the current shared clock.
+// This is not an absent frame or an unverified player claim.
+export function disconnectDragTimingLane(spec,previous,laneId){
+ if(previous.mode!=='driver'||!Object.hasOwn(previous.lanes,laneId))throw new RangeError('Invalid official disconnected lane');
+ const lane=previous.lanes[laneId];
+ if(lane.fouls.some(f=>f.reason==='disconnect'))return previous;
+ const s={...previous,events:[...previous.events],lanes:{...previous.lanes,[laneId]:{...lane,fouls:[...lane.fouls],retired:true}}};
+ foul(s,laneId,'disconnect',s.clockS);updateReadiness(spec,s,s.clockS);
+ return s;
+}
 export function advanceDragTiming(spec,previous,{timeS,samples,retired=[],violations=[]}){
  finite(timeS,'shared race clock',previous.clockS);
  if(timeS===previous.clockS)return previous;

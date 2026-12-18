@@ -38,7 +38,8 @@ Owner decision: finish every racetrack area before the next live major update. N
 - [ ] Complete measured/calibrated race-ready builds for all three starter models and both factory transmissions; actual fitment, tyres, brakes, fuel/boost/nitrous and upgrades. No guessed factory performance presented as verified.
 - [ ] Original MMC quarter-mile artwork/track scenery, shutdown zone and sand trap, race-ready left/right car sprites and separate rotating wheels, real physical movement (lift, pitch, yaw, wheelspin, shuffle), low fixed-offset chase camera and handover after stop. No burnout box or return road.
 - [ ] Connect race HUD (tachometer/speed/gear, pedals, supported clutch-slip slider, handbrake, nitrous, chute lever, stage wheel/beam popup, tree, arrow QTE). Real keyboard/touch/controller inputs, including supported analog controls.
-- [ ] Complete reverse corrections at staging, stalled/retired car, crash continuation, DNF, disconnect, safe abort, braking/chute/sand shutdown and both cars stopped before final slip; never release final result early.
+- [x] Owner-approved immediate DQ/forfeit for verified disconnect after race begins. Development shared-clock DQ and brake/throttle-cut behaviour tested; no position teleport, no automatic conduct strike.
+- [ ] Complete reverse corrections at staging, stalled/retired car, crash continuation, DNF, disconnect transport and settlement, safe abort, braking/chute/sand shutdown and both cars stopped before final slip; never release final result early.
 - [ ] In finish overlay show correct lane RT/ET/MPH and confirmed winner lights; original MMC time slip with splits, DQ/breakout, damage and race/return navigation. Guest no reward, credit or persistent damage.
 
 ## Timing booth

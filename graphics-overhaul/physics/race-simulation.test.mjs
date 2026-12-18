@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import {assembleRaceBuild,resolveRaceRecipe} from './race-build.mjs';
 import {defineRaceSimulation,initialRaceSimulation,advanceRaceSimulation,raceSimulationReport} from './race-simulation.mjs';
 import {defineDragTiming} from './drag-timing.mjs';
-import {initialDragMeeting,advanceDragMeeting,meetingLaneView} from './drag-meeting.mjs';
+import {initialDragMeeting,advanceDragMeeting,meetingLaneView,disconnectDragDriver,dragMeetingResult} from './drag-meeting.mjs';
 import {initialRaceQueue,joinRaceQueue,callNextRace,chooseQueuedLane,resolveQueuedLanes,beginQueuedRace,raceQueueView} from './race-queue.mjs';
 import {spectatorFrame} from './race-spectator.mjs';
 import {defineTrack} from './vehicle-config.mjs';
@@ -223,3 +223,18 @@ assert.equal(spectatorFrame(watchQueue,'wrong',autoMeeting,'watcher'),null);
 assert.ok(!Object.hasOwn(frame.lanes[0],'dialInS'));
 assert.ok(!JSON.stringify(frame).includes('driverA')&&!JSON.stringify(frame).includes('componentConditions'));
 console.log('Actual physical manual red-light, automatic foot-brake staging and public spectator projection verified.');
+
+// Explicit trusted disconnect, not a single missing input frame. A car
+// already moving is still observed/braked; no stale throttle or new ET.
+const movingBefore=autoMeeting.lanes.left.car.launch.planar.distanceM;
+const clockBefore=autoMeeting.clockS;
+let abandoned=disconnectDragDriver(autoMeeting,'left');
+assert.equal(abandoned.timing.lanes.left.fouls.at(-1).reason,'disconnect');
+assert.equal(abandoned.timing.lanes.left.fouls.at(-1).timeS,clockBefore);
+assert.equal(abandoned.lanes.left.car.launch.planar.distanceM,movingBefore);
+assert.equal(dragMeetingResult(abandoned).slips[0].dq,true);
+assert.equal(disconnectDragDriver(abandoned,'left'),abandoned);
+abandoned=advanceDragMeeting(abandoned,{},.05);
+assert.ok(abandoned.clockS>=clockBefore);
+assert.equal(abandoned.timing.lanes.left.retired,true);
+assert.ok(abandoned.lanes.left.car.stability.streetCredEvents.some(e=>e.kind==='dq'));
