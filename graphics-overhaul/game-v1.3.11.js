@@ -437,9 +437,15 @@ function renderServiceInspection(c){
  fluid('inspection-coolant','Radiator coolant',inspection.coolant,54,40);
  const filterLabels={unknown:'not inspected',missing:'not fitted',clean:'clean',dirty:'dirty',replace:'needs replacement'};
  setState('inspection-filter',inspection.filterState,'Panel air filter: '+filterLabels[inspection.filterState]);
- const shade=inspection.condition===null?100:inspection.condition;
+ const fittedCondition=inspection.filterState!=='missing'&&inspection.filterState!=='unknown';
+ const shade=fittedCondition?inspection.condition:100;
+ const dirt=1-shade/100;
  const lerp=(dirty,clean)=>Math.round(dirty+(clean-dirty)*shade/100);
- $('inspection-filter-media').setAttribute('fill','rgb('+[lerp(79,220),lerp(57,197),lerp(39,149)].join(',')+')');
+ $('inspection-filter-media').setAttribute('fill','rgb('+[lerp(64,243),lerp(43,230),lerp(27,199)].join(',')+')');
+ // Dirt is continuous, not just a clean/dirty toggle. A clogged element's
+ // media is almost blocked and its pleat pattern is partially obscured.
+ $('inspection-filter-grime').setAttribute('opacity',fittedCondition?Math.pow(dirt,.85):0);
+ $('inspection-filter-pleats').setAttribute('opacity',fittedCondition?1-.8*dirt:0);
  const plugLabel=inspection.plugState==='unknown'?'not inspected':inspection.plugState==='missing'?'not fitted':inspection.plugState.replaceAll('-',' ');
  setState('inspection-plug',inspection.plugState,'Spark plug: '+plugLabel);
  $('inspection-plug-tip').setAttribute('fill',inspection.plugColor||'#b6a48b');

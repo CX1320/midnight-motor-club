@@ -734,3 +734,23 @@ assert.match(html,/id="inspection-coolant-gradient"[^>]*><stop stop-color="#89e7
 assert.match(html,/id="inspection-coolant-fill"[^>]*fill="url\(#inspection-coolant-gradient\)"/);
 delete cg.window.MMCAccount.getVehicleInspection;
 console.log('Radiator: fixed green liquid, independent level, empty outline and unknown-level handling verified.');
+
+// Filter media starts spotless and light cream, with progressive dust
+// accumulation and visibly obscured pleats. Removed means outline only.
+const filterSample=(installed,condition)=>{
+ cg.window.MMCAccount.getVehicleInspection=()=>({filter:{installed,condition}});
+ vm.runInNewContext('renderServiceInspection(selected)',cg);
+ return {state:gauge('filter').dataset.state,colour:gauge('filter-media').fill,grime:gauge('filter-grime').opacity,pleats:gauge('filter-pleats').opacity};
+};
+const pristine=filterSample(true,100),slightlyDirty=filterSample(true,80),dusty=filterSample(true,50),clogged=filterSample(true,0);
+assert.equal(pristine.colour,'rgb(243,230,199)');assert.equal(pristine.grime,0);assert.equal(pristine.pleats,1);
+assert.ok(slightlyDirty.grime>0&&slightlyDirty.grime<dusty.grime&&dusty.grime<clogged.grime);
+assert.ok(slightlyDirty.pleats<pristine.pleats&&dusty.pleats<slightlyDirty.pleats&&clogged.pleats<dusty.pleats);
+assert.equal(clogged.colour,'rgb(64,43,27)');assert.equal(clogged.grime,1);
+for(const [installed,condition,expected] of [[false,100,'missing'],[false,0,'missing'],[true,null,'unknown'],[undefined,50,'unknown']]){
+ const result=filterSample(installed,condition);assert.equal(result.state,expected);assert.equal(result.grime,0);assert.equal(result.pleats,0);
+}
+assert.match(html,/id="inspection-filter-grime" opacity="0"[^>]*clip-path="url\(#inspection-filter-clip\)"/);
+assert.match(html,/#inspection-filter\[data-state="missing"\] #inspection-filter-grime/);
+delete cg.window.MMCAccount.getVehicleInspection;
+console.log('Air filter: clean cream media, continuous dust build-up, progressive pleat blockage and missing/unknown outline checked.');
