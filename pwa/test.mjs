@@ -4,20 +4,20 @@ import vm from 'node:vm';
 const read=path=>readFileSync(new URL('../'+path,import.meta.url),'utf8');
 const html=read('index.html'), manifest=JSON.parse(read('manifest.webmanifest'));
 assert.match(html,/<main id="game" hidden/);
-assert.match(html,/<script type="application\/json" src="graphics-overhaul\/game-v1\.3\.14\.js"/);
-assert.match(html,/<title>Midnight Motor Club V1\.3\.14<\/title>/);
+assert.match(html,/<script type="application\/json" src="graphics-overhaul\/game-v1\.3\.15\.js"/);
+assert.match(html,/<title>Midnight Motor Club V1\.3\.15<\/title>/);
 assert.equal(manifest.start_url,'./'); assert.equal(manifest.scope,'./'); assert.equal(manifest.display,'standalone');
 for(const icon of manifest.icons){
   const bytes=readFileSync(new URL('../'+icon.src,import.meta.url));
   assert.equal(bytes.subarray(1,4).toString(),'PNG');
   assert.equal(bytes.readUInt32BE(16)+'x'+bytes.readUInt32BE(20),icon.sizes);
 }
-const game=read('graphics-overhaul/game-v1.3.14.js');
+const game=read('graphics-overhaul/game-v1.3.15.js');
 assert.match(game,/SAVE='mmc-v1-profile:'\+window\.MMC_ACCOUNT_UID/);
 assert.match(game,/const profile=window\.MMCAccount\.getProfile\(\)/);
 assert.match(html,/<section id="choose" class="mmc-menu-screen" hidden>/);
 assert.match(game,/await window\.MMCAccount\.createProfile/);
-const {createProfileStore,cleanProfile,validTransmission}=await import('./profile-v1.3.14.mjs');
+const {createProfileStore,cleanProfile,validTransmission}=await import('./profile-v1.3.15.mjs');
 const remote=new Map(),local=new Map(),profileAuth={currentUser:{uid:'alice'}};
 const snapshot=uid=>({exists:()=>remote.has(uid),data:()=>remote.get(uid)});
 let reads=0,creates=0,updates=0,failRead=false,confirm=false;
@@ -58,7 +58,7 @@ assert.equal(request(base+'index.html?_update=123','cors'),undefined);
 assert.equal(request(base,'navigate','POST'),undefined);
 console.log('MMC PWA manifest, account-save isolation and offline navigation tests passed.');
 
-const css=read('pwa/account-v1.3.14.css');
+const css=read('pwa/account-v1.3.15.css');
 assert.match(css,/town-map\/town-map\.png/);
 assert.match(css,/#mmc-shell\[data-scene="map"\] #app-bar\{position:absolute/);
 assert.match(css,/\[data-scene="race"\],\[data-scene="racing"\]\) #app-bar\{display:none/);
@@ -66,7 +66,7 @@ assert.match(html,/<div id="mmc-shell" data-scene="login"><header id="app-bar"/)
 assert.equal((html.match(/id="hud"/g)||[]).length,1);
 assert.match(game,/window\.MMCMenu\.setScene\(name\)/);
 const events={}, docEvents={}, shell={dataset:{}}, panel={hidden:true,contains:()=>false}, toggle={setAttribute:(k,v)=>toggle[k]=v,contains:()=>false,focus:()=>{},addEventListener:(name,fn)=>events[name]=fn};
-const web={};vm.runInNewContext(read('pwa/top-bar-v1.3.14.js'),{window:web,document:{getElementById:id=>({'mmc-shell':shell,'options-toggle':toggle,'options-panel':panel}[id]),addEventListener:(name,fn)=>docEvents[name]=fn}});
+const web={};vm.runInNewContext(read('pwa/top-bar-v1.3.15.js'),{window:web,document:{getElementById:id=>({'mmc-shell':shell,'options-toggle':toggle,'options-panel':panel}[id]),addEventListener:(name,fn)=>docEvents[name]=fn}});
 events.click();assert.equal(panel.hidden,false);assert.equal(toggle['aria-expanded'],'true');
 web.MMCMenu.setScene('map');assert.equal(shell.dataset.scene,'map');assert.equal(panel.hidden,true);
 events.click();web.MMCMenu.setScene('race');assert.equal(shell.dataset.scene,'race');assert.equal(web.MMCMenu.isOpen(),false);
@@ -80,13 +80,13 @@ const loginMarkup=html.slice(html.indexOf('<section id="account-gate"'),html.ind
 assert.ok(!loginMarkup.includes('<img')&&!loginMarkup.includes('<canvas')&&!loginMarkup.includes('<h1'));
 console.log('Clean login backdrop, sign-in control, privacy disclosure and menu bar checks passed.');
 
-assert.equal(JSON.parse(read('release.json')).version,'1.3.14');
-assert.match(read('pwa/account-v1.3.14.js'),/VERSION = '1\.3\.14'/);
+assert.equal(JSON.parse(read('release.json')).version,'1.3.15');
+assert.match(read('pwa/account-v1.3.15.js'),/VERSION = '1\.3\.15'/);
 const updateCode=game.slice(game.indexOf('/* Auto-update:'),game.lastIndexOf('init().then'));
-function updateEnv({candidate='1.3.15',scene='garage',hidden=false,busy=false,menuOpen=false,htmlVersion=candidate,scriptVersion=candidate,failSave=false}={}){
+function updateEnv({candidate='1.3.16',scene='garage',hidden=false,busy=false,menuOpen=false,htmlVersion=candidate,scriptVersion=candidate,failSave=false}={}){
   const hits=[],nav=[],saved=[],handlers={},relogs=[];let now=0;const els=new Map();const byId=id=>{if(!els.has(id))els.set(id,{textContent:'',disabled:false,open:false,showModal(){this.open=true;},close(){this.open=false;},addEventListener(){}});return els.get(id);};const entry='graphics-overhaul/game-v'+htmlVersion+'.js';
   const context=vm.createContext({URL,AbortController,Date,JSON,console,
-    $:byId,performance:{now:()=>now},VERSION:'1.3.14',SAVE:'profile',scene,busy,buttonTimer:0,partCategory:'Consumables',state:{id:'01',cash:500,rep:0},
+    $:byId,performance:{now:()=>now},VERSION:'1.3.15',SAVE:'profile',scene,busy,buttonTimer:0,partCategory:'Consumables',state:{id:'01',cash:500,rep:0},
     window:{MMC_ACCOUNT_UID:'alice',MMCMenu:{isOpen:()=>menuOpen},MMCAccount:{relogForUpdate:async url=>{relogs.push(url);}},addEventListener:()=>{}},
     document:{hidden,querySelector:()=>null,addEventListener:(n,fn)=>handlers[n]=fn},navigator:{onLine:true},
     location:{href:'https://cx1320.github.io/midnight-motor-club/',replace:url=>nav.push(url)},
@@ -98,8 +98,8 @@ function updateEnv({candidate='1.3.15',scene='garage',hidden=false,busy=false,me
   vm.runInContext(updateCode,context);
   return {hits,nav,saved,relogs,byId,relog:()=>vm.runInContext('relogMajor()',context),defer:()=>vm.runInContext('deferMajor()',context),check:()=>vm.runInContext('checkForUpdate()',context),advance:n=>now+=n,scene:s=>{context.scene=s;vm.runInContext('onUpdateSceneChanged()',context);}};
 }
-let u=updateEnv({candidate:'1.3.14'});await u.check();assert.deepEqual(u.hits,['release.json']);assert.equal(u.nav.length,0);
-u=updateEnv();await u.check();assert.deepEqual(u.hits,['release.json','index.html','game-v1.3.15.js']);assert.equal(u.nav.length,1);assert.equal(u.saved[0][0],'profile');
+let u=updateEnv({candidate:'1.3.15'});await u.check();assert.deepEqual(u.hits,['release.json']);assert.equal(u.nav.length,0);
+u=updateEnv();await u.check();assert.deepEqual(u.hits,['release.json','index.html','game-v1.3.16.js']);assert.equal(u.nav.length,1);assert.equal(u.saved[0][0],'profile');
 u=updateEnv({scene:'parts'});await u.check();assert.equal(u.nav.length,1);assert.ok(u.saved.some(([key,value])=>key.startsWith('mmc-update-return-tote:')&&value==='Consumables'));
 u=updateEnv({scene:'race'});await u.check();assert.equal(u.hits.length,0);u.scene('map');await u.check();assert.equal(u.nav.length,1);
 u=updateEnv({hidden:true});await u.check();assert.equal(u.hits.length,0);
@@ -107,13 +107,13 @@ u=updateEnv({busy:true});await u.check();assert.equal(u.hits.length,0);
 u=updateEnv({candidate:'1.4.0'});await u.check();assert.equal(u.nav.length,0);assert.equal(u.byId('major-update-dialog').open,true);await u.relog();assert.equal(u.relogs.length,1);assert.equal(u.saved[0][0],'profile');
 u=updateEnv({candidate:'1.4.0'});await u.check();u.defer();assert.equal(u.byId('major-update-dialog').open,false);u.advance(5000);await u.check();assert.equal(u.byId('major-update-dialog').open,false);assert.equal(u.nav.length,0);
 u=updateEnv({menuOpen:true});await u.check();assert.equal(u.nav.length,0);assert.deepEqual(u.hits,['release.json']);
-u=updateEnv({htmlVersion:'1.3.14'});await u.check();assert.equal(u.nav.length,0);
-u=updateEnv({scriptVersion:'1.3.14'});await u.check();assert.equal(u.nav.length,0);
+u=updateEnv({htmlVersion:'1.3.15'});await u.check();assert.equal(u.nav.length,0);
+u=updateEnv({scriptVersion:'1.3.15'});await u.check();assert.equal(u.nav.length,0);
 u=updateEnv({failSave:true});await u.check();assert.equal(u.nav.length,0);
-u=updateEnv({candidate:'1.3.14'});await u.check();u.advance(4999);await u.check();assert.equal(u.hits.length,1);u.advance(1);await u.check();assert.equal(u.hits.length,2);
+u=updateEnv({candidate:'1.3.15'});await u.check();u.advance(4999);await u.check();assert.equal(u.hits.length,1);u.advance(1);await u.check();assert.equal(u.hits.length,2);
 console.log('Fast patch manifest poll, major relog prompt, racing exclusion, deployment and save safety checks passed.');
 
-for(const path of ['pwa/account-v1.3.14.css','pwa/account-v1.3.14.js','pwa/top-bar-v1.3.14.js','pwa/install-v1.3.14.js']){assert.ok(html.includes('"'+path+'"'));assert.ok(read(path).length>100);}
+for(const path of ['pwa/account-v1.3.15.css','pwa/account-v1.3.15.js','pwa/top-bar-v1.3.15.js','pwa/install-v1.3.15.js']){assert.ok(html.includes('"'+path+'"'));assert.ok(read(path).length>100);}
 assert.ok(!html.includes('href="pwa/account.css"')&&!html.includes('src="pwa/account.js"'));
 console.log('Fresh versioned interface assets and correct login stylesheet verified.');
 
@@ -130,7 +130,7 @@ for(const [w,h] of [[740,330],[800,400],[1920,1080],[1024,768]]){
   const bar=w*113/1448,room=h-bar;assert.ok(room>0);
   for(const ratio of [3/2,1448/973]){const [sw,sh]=fit(w,room,ratio);assert.ok(sw<=w+1e-8&&sh<=room+1e-8);assert.ok(Math.abs(sw/sh-ratio)<1e-8);}
 }
-const topBar=read('pwa/top-bar-v1.3.14.js');assert.match(topBar,/requestFullscreen\(\)/);assert.match(topBar,/exitFullscreen\(\)/);
+const topBar=read('pwa/top-bar-v1.3.15.js');assert.match(topBar,/requestFullscreen\(\)/);assert.match(topBar,/exitFullscreen\(\)/);
 console.log('Landscape viewport, intact scene proportions, map clipping and fullscreen/windowed control checks passed.');
 
 const fullHandlers={},fullDocHandlers={},fullButton={hidden:true,setAttribute:(k,v)=>fullButton[k]=v,addEventListener:(n,fn)=>fullHandlers[n]=fn};
@@ -141,7 +141,7 @@ await fullHandlers.click();assert.equal(fullButton.textContent,'Windowed mode');
 await fullHandlers.click();assert.equal(fullButton.textContent,'Fullscreen');assert.equal(fullButton['aria-pressed'],'false');
 console.log('Fullscreen/windowed toggle callbacks passed.');
 
-const input=read('pwa/input-v1.3.14.js');assert.match(html,/id="mmc-virtual-pointer"/);assert.match(html,/id="controls-toggle"/);assert.match(html,/pwa\/input-v1\.3\.14\.js/);
+const input=read('pwa/input-v1.3.15.js');assert.match(html,/id="mmc-virtual-pointer"/);assert.match(html,/id="controls-toggle"/);assert.match(html,/pwa\/input-v1\.3\.15\.js/);
 assert.match(input,/const left=stick\(axes\[0\],axes\[1\]\),right=stick\(axes\[2\],axes\[3\]\)/);
 assert.match(input,/if\(rising\(0\)\).*activate\(targetAtPoint\(\)\)/);
 assert.match(input,/if\(rising\(1\)\)\{back\(\)/);
@@ -286,7 +286,7 @@ for(const c of garageCars){
 console.log('Pop-out garage, owned thumbnail/highlight versus confirmation, registration display, close and sky navigation checked.');
 
 // Sequential atomic transaction mock with retry/duplicate simulation.
-const {plateFromIndex,randomPlate,createPlateStore}=await import('./plates-v1.3.14.mjs');
+const {plateFromIndex,randomPlate,createPlateStore}=await import('./plates-v1.3.15.mjs');
 assert.equal(plateFromIndex(123),'AAA-123');assert.equal(plateFromIndex(17575999),'ZZZ-999');
 assert.throws(()=>plateFromIndex(-1),/Invalid/);
 assert.equal(randomPlate({getRandomValues(a){a[0]=123;return a;}}),'AAA-123');
@@ -325,8 +325,8 @@ assert.match(plateRules,/match \/vehiclePlates\/\{plate\}/);
 assert.match(plateRules,/!exists\(\/databases\/\$\(database\)\/documents\/vehiclePlates\/\$\(plate\)\)/);
 assert.match(plateRules,/getAfter\(starter\)\.data\.plate == plate/);
 assert.match(plateRules,/request.resource.data.keys\(\).hasOnly\(\['issuedAt'\]\)/);
-assert.match(read('pwa/account-v1.3.14.js'),/registerOwnedStarter\(\)/);
-assert.match(read('pwa/account-v1.3.14.js'),/ensureStarterVehicle:ensureVehicle/);
+assert.match(read('pwa/account-v1.3.15.js'),/registerOwnedStarter\(\)/);
+assert.match(read('pwa/account-v1.3.15.js'),/ensureStarterVehicle:ensureVehicle/);
 console.log('Plate format, candidate collisions, one-time issuance, concurrent same-account registration, account isolation, and atomic registry rule structure checked.');
 
 const priorSource=read('graphics-overhaul/game-v1.3.0.js');
@@ -473,7 +473,7 @@ console.log('Consumable fluids grouped under Fluid; specific fluid kind retained
 
 // Menu click audio: native and controller clicks share the same short cached
 // waveform. Unlock through a real interaction, respect mute and race gating.
-function soundEnv(preference=null,volumePreference=null,source='pwa/sound-v1.3.14.js'){
+function soundEnv(preference=null,volumePreference=null,source='pwa/sound-v1.3.15.js'){
  const listeners={},toggleEvents={},sliderEvents={},stats={starts:0,buffers:0,resumes:0,contexts:0,disconnects:0},prefs=new Map();
  if(preference!==null)prefs.set('mmc-menu-sound',preference);if(volumePreference!==null)prefs.set('mmc-volume',volumePreference);
  const shell={dataset:{scene:'garage'}};
@@ -519,7 +519,7 @@ adjusted.slider.value='0';adjusted.sliderEvents.input();adjusted.fire();assert.e
 adjusted.slider.value='150';adjusted.sliderEvents.input();assert.equal(adjusted.slider.value,'100');assert.equal(adjusted.stats.master.gain.value,1);
 const clamped=soundEnv(null,'-30');assert.equal(clamped.slider.value,'0');const invalid=soundEnv(null,'oops');assert.equal(invalid.slider.value,'100');
 assert.match(html,/id="volume-slider" type="range" min="0" max="100"/);
-assert.match(html,/id="menu-sound-toggle"/);assert.match(html,/pwa\/sound-v1\.3\.14\.js/);
+assert.match(html,/id="menu-sound-toggle"/);assert.match(html,/pwa\/sound-v1\.3\.15\.js/);
 console.log('Menu sound waveform, one sound per button click, controller activation, autoplay unlock, mute/volume persistence, controller slider support and racing isolation checked.');
 
 const oldClick=soundEnv(null,null,'pwa/sound-v1.3.6.js');oldClick.listeners.pointerdown({isTrusted:true});oldClick.fire();const peak=wave=>Math.max(...wave.map(Math.abs));assert.ok(Math.abs(peak(sound.stats.waveform)/peak(oldClick.stats.waveform)-4)<.001);
@@ -797,15 +797,15 @@ const assertSelection=(target,heading,actions,pattern)=>{
 };
 assert.deepEqual(labels(),['Repair','Tune']);
 assertSelection('oil','Engine oil',['Drain','Fill'],/45%.*30%.*darkening/);
-assertSelection('coolant','Radiator coolant',['Top up'],/100%.*full/);
+assertSelection('coolant','Radiator coolant',['Drain','Fill'],/100%.*full/);
 assertSelection('filter','Air filter',['Replace','Remove'],/heavily clogged/);
-assertSelection('plug','Spark plug',['Replace'],/Dry black carbon deposits/);
+assertSelection('plug','Spark plug',['Clean & refit','Replace'],/Dry black carbon deposits/);
 assertSelection('vehicle','Vehicle',['Repair','Tune']);
 assert.equal(cg.$('service-faults').children[0].children[0].textContent,'Test engine fault');
 inspectionData={oilPercent:0,oilCondition:0,coolantPercent:0,filter:{installed:false,condition:100},sparkPlug:{installed:false,appearance:'normal'}};
 assertSelection('oil','Engine oil',['Drain','Fill'],/No engine oil present/);
 assert.equal(cg.$('service-faults').children.length,1);
-assertSelection('coolant','Radiator coolant',['Top up'],/No coolant present/);
+assertSelection('coolant','Radiator coolant',['Drain','Fill'],/No coolant present/);
 assertSelection('filter','Air filter',['Fit filter'],/No air filter fitted/);
 assertSelection('plug','Spark plug',['Fit plug'],/No spark plug fitted/);
 // On a late registration response preserve the chosen target and use only
@@ -833,10 +833,10 @@ let spares=[];cg.window.MMCAccount.getOwnedSpareParts=()=>spares;
 const stockButtons=target=>{callbacks['inspect-'+target+':click']();return cg.$('service-actions').children.map(b=>({label:b.textContent,stock:b.dataset.stock,disabled:b.disabled}));};
 assert.deepEqual(stockButtons('oil'),[{label:'Drain',stock:'not-required',disabled:true},{label:'Fill',stock:'available',disabled:true}]);
 assert.match(cg.$('service-actions-status').textContent,/not loaded yet/);
-assert.deepEqual(stockButtons('coolant'),[{label:'Top up',stock:'missing',disabled:true}]);
+assert.deepEqual(stockButtons('coolant'),[{label:'Drain',stock:'not-required',disabled:true},{label:'Fill',stock:'missing',disabled:true}]);
 assert.match(cg.$('service-actions-status').textContent,/No compatible stock/);
 assert.deepEqual(stockButtons('filter'),[{label:'Replace',stock:'missing',disabled:true},{label:'Remove',stock:'not-required',disabled:true}]);
-assert.deepEqual(stockButtons('plug'),[{label:'Replace',stock:'missing',disabled:true}]);
+assert.deepEqual(stockButtons('plug'),[{label:'Clean & refit',stock:'not-required',disabled:true},{label:'Replace',stock:'missing',disabled:true}]);
 assert.deepEqual(stockButtons('vehicle'),[{label:'Repair',stock:'unknown',disabled:true},{label:'Tune',stock:'not-required',disabled:true}]);
 spares=[
  {id:'wrong-fluid',name:'Brake fluid',category:'Consumables',type:'Fluid',fluidKind:'Brake fluid',quantity:5},
@@ -848,14 +848,14 @@ spares=[
  {id:'mismatched-plug',name:'Wrong plug',category:'Consumables',type:'Spark plugs',compatibleModelIds:['02'],universal:true},
  {id:'fake-quantity',name:'Invalid stock',category:'Consumables',type:'Spark plugs',compatibleModelIds:['01'],quantity:'2'}
 ];
-for(const target of ['coolant','filter','plug'])assert.equal(stockButtons(target)[0].stock,'missing');
+for(const target of ['coolant','filter','plug'])assert.equal(stockButtons(target)[target==='filter'?0:1].stock,'missing');
 spares.push(
  {id:'coolant',name:'Green coolant',category:'Consumables',type:'Coolant',volumeLitres:5,quantity:1},
  {id:'filter',name:'Panel filter',category:'Intake & boost',type:'Air filters',compatibleModelIds:['01'],quantity:1},
  {id:'plugs',name:'Plug set',category:'Fuel & ignition',type:'Spark plugs',modelId:'01',quantity:1}
 );
 for(const target of ['coolant','filter','plug']){
- const b=stockButtons(target)[0];assert.equal(b.stock,'available');assert.equal(b.disabled,true);assert.match(cg.$('service-actions-status').textContent,/Stock available/);
+ const b=stockButtons(target)[target==='filter'?0:1];assert.equal(b.stock,'available');assert.equal(b.disabled,true);assert.match(cg.$('service-actions-status').textContent,/Stock available/);
 }
 cg.window.MMCAccount.getVehicleInspection=()=>({filter:{installed:false},sparkPlug:{installed:false}});
 assert.deepEqual(stockButtons('filter'),[{label:'Fit filter',stock:'available',disabled:true}]);
@@ -871,7 +871,7 @@ delete cg.window.MMCAccount.getVehicleInspection;delete cg.window.MMCAccount.get
 console.log('Stock gate: Dad oil availability, missing/wrong/depleted/incompatible tote stock, matching parts from correct categories, fit actions, separate mechanics gate, and no inventory mutations checked.');
 
 // Firestore-style serialized transaction simulator (no live user account).
-const {createOilStore,cleanOilStock,cleanOilState,DAD_OIL_ID}=await import('./oil-v1.3.14.mjs');
+const {createOilStore,cleanOilStock,cleanOilState,DAD_OIL_ID}=await import('./oil-v1.3.15.mjs');
 const oilDb=new Map(),oilAuth={currentUser:{uid:'owner'}};
 const oilSnap=key=>({id:key.split('/').at(-1),exists:()=>oilDb.has(key),data:()=>oilDb.get(key)});
 let oilQueue=Promise.resolve(),oilOffline=false;
@@ -963,3 +963,87 @@ callbacks['inspect-coolant:click']();assert.ok(oilButtons().every(b=>b.disabled)
 assert.match(html,/id="oil-choice-dialog"/);assert.match(html,/#oil-choice-dialog\{[^}]*background:#141e28b8/);
 assert.match(input,/dialog\?\.id==='oil-choice-dialog'/);
 console.log('Working oil service: full-clean initial state, persisted drain/fill, black Dad oil, translucent choice dialog, purchased bottle consumed once, transaction retry/concurrency and offline safeguards checked.');
+
+// Independent component services use the same transaction simulator as oil.
+// Server-owned wear records let us exercise fault appearances without
+// activating mileage wear or starter grants.
+const {createServiceStore,cleanServiceStock,cleanComponent}=await import('./service-v1.3.15.mjs');
+let generated=0;
+const cs=createServiceStore({sdk:oilSdk,db:{},auth:oilAuth,newId:()=>String(++generated)});
+const uid='ui-owner',plate='XYZ-999',model='01',part=(id)=>'serviceStock/'+uid+'/items/'+id,component=(kind)=>'vehicleService/'+plate+'/items/'+kind;
+const loadComponents=()=>cs.load(uid,plate,model);
+const service=(kind,action,id)=>cs.operate(uid,plate,model,kind,action,id);
+assert.deepEqual((await loadComponents()).inspection,{coolantPercent:100,filter:{installed:true,condition:100},sparkPlug:{installed:true,appearance:'normal'}});
+await assert.rejects(service('coolant','fill','coolant'),/Drain/);
+await service('coolant','drain');assert.equal((await loadComponents()).inspection.coolantPercent,0);
+await assert.rejects(service('coolant','drain'),/already drained/);
+await assert.rejects(service('coolant','fill','coolant'),/not in stock/);
+oilDb.set(part('coolant'),{kind:'coolant',name:'Green coolant',quantity:1,condition:100,appearance:'',modelId:'any'});
+oilDb.set(part('wrong-filter'),{kind:'filter',name:'Wrong filter',quantity:1,condition:100,appearance:'',modelId:'02'});
+await assert.rejects(service('coolant','fill','wrong-filter'),/not compatible/);
+const results=await Promise.allSettled([service('coolant','fill','coolant'),service('coolant','fill','coolant')]);
+assert.equal(results.filter(r=>r.status==='fulfilled').length,1);assert.equal(oilDb.get(part('coolant')).quantity,0);assert.equal((await loadComponents()).inspection.coolantPercent,100);
+assert.ok(!(await loadComponents()).stock.some(p=>p.stockId==='coolant'));
+oilDb.set(component('filter'),{...cleanComponent('filter',{installed:true,condition:37,appearance:'',action:'wear',stockId:''}),updatedAt:99});
+const removed=await service('filter','remove');assert.equal(removed.returned.condition,37);
+assert.equal((await loadComponents()).inspection.filter.installed,false);
+await assert.rejects(service('filter','remove'),/No filter fitted/);
+await assert.rejects(service('filter','fit','wrong-filter'),/not compatible/);
+const refitted=await service('filter','fit',removed.returned.stockId);
+assert.equal(refitted.state.condition,37);assert.equal(oilDb.get(part(removed.returned.stockId)).quantity,0);
+assert.deepEqual((await loadComponents()).inspection.filter,{installed:true,condition:37});
+oilDb.set(part('new-filter'),{kind:'filter',name:'New filter',quantity:1,condition:100,appearance:'',modelId:model});
+await service('filter','fit','new-filter');assert.equal((await loadComponents()).inspection.filter.condition,100);
+await assert.rejects(service('plug','clean'),/Only fouled/);
+for(const appearance of ['carbon-fouled','oil-fouled','ash-fouled']){
+ oilDb.set(component('plug'),{installed:true,condition:62,appearance,action:'wear',stockId:'',updatedAt:99});
+ await service('plug','clean');assert.equal((await loadComponents()).inspection.sparkPlug.appearance,'normal');
+ assert.equal(oilDb.get(component('plug')).condition,62);
+}
+for(const appearance of ['overheated','worn']){
+ oilDb.set(component('plug'),{installed:true,condition:20,appearance,action:'wear',stockId:'',updatedAt:99});
+ await assert.rejects(service('plug','clean'),/Only fouled/);
+}
+oilDb.set(part('plugs'),{kind:'plug',name:'Factory plug set',quantity:1,condition:100,appearance:'normal',modelId:model});
+await service('plug','fit','plugs');assert.equal(oilDb.get(part('plugs')).quantity,0);assert.equal((await loadComponents()).inspection.sparkPlug.appearance,'normal');
+await assert.rejects(cs.operate('other',plate,model,'filter','remove'),/account changed/);
+oilOffline=true;await assert.rejects(service('filter','remove'),/offline/);oilOffline=false;
+assert.equal((await loadComponents()).inspection.filter.installed,true);
+assert.throws(()=>cleanServiceStock('bad',{kind:'plug',name:'bad',quantity:1,condition:100,appearance:'normal',modelId:'any'}),/Invalid part fitment/);
+assert.match(newRules,/match \/vehicleService\/\{plate\}\/items\/\{kind\}/);
+assert.match(newRules,/match \/serviceStock\/\{uid\}\/items\/\{id\}/);
+assert.match(newRules,/returned.quantity == 1 && returned.condition == oldCondition/);
+assert.match(newRules,/after.action == 'remove' && !after.installed && after.stockId == id/);
+// Exercise clicking each working icon and the existing translucent selector.
+let componentCache=await loadComponents();
+cg.window.MMCAccount.getVehicleInspection=()=>({...oilCache.inspection,...componentCache.inspection});
+cg.window.MMCAccount.getOwnedSpareParts=()=>[...oilCache.stock,...componentCache.stock];
+cg.window.MMCAccount.isComponentServiceReady=()=>true;
+cg.window.MMCAccount.loadServiceComponents=async()=>{componentCache=await loadComponents();return componentCache.inspection;};
+cg.window.MMCAccount.performComponentService=async(k,a,id)=>{await service(k,a,id);componentCache=await loadComponents();return componentCache.inspection;};
+cg.scene='service';cg.busy=false;
+callbacks['inspect-coolant:click']();assert.equal(oilButtons()[0].disabled,false);assert.equal(oilButtons()[1].disabled,true);
+await vm.runInNewContext("runComponentFlow('coolant','Drain')",cg);
+assert.equal(gauge('coolant-fill').height,0);assert.ok(oilButtons().every(b=>b.disabled));
+oilDb.set(part('test-ui-coolant'),{kind:'coolant',name:'Test coolant',quantity:1,condition:100,appearance:'',modelId:'any'});
+await cg.window.MMCAccount.loadServiceComponents();callbacks['inspect-coolant:click']();assert.equal(oilButtons()[1].disabled,false);
+await vm.runInNewContext("runComponentFlow('coolant','Fill')",cg);
+assert.equal(cg.$('oil-choice-dialog').open,true);assert.equal(cg.$('oil-choice-title').textContent,'Choose coolant');
+await vm.runInNewContext("runComponentFlow('coolant','Fill','test-ui-coolant')",cg);
+assert.equal(gauge('coolant-fill').height,40);assert.equal(oilDb.get(part('test-ui-coolant')).quantity,0);
+callbacks['inspect-filter:click']();assert.equal(oilButtons()[1].disabled,false);
+await vm.runInNewContext("runComponentFlow('filter','Remove')",cg);
+assert.equal(gauge('filter').dataset.state,'missing');assert.equal(oilButtons()[0].textContent,'Fit filter');
+assert.equal(oilButtons()[0].disabled,false);
+await vm.runInNewContext("runComponentFlow('filter','Fit filter')",cg);
+assert.equal(cg.$('oil-choice-dialog').open,true);
+const returnedStock=componentCache.stock.find(p=>p.kind==='filter'&&p.modelId===model);
+await vm.runInNewContext("runComponentFlow('filter','Fit filter',"+JSON.stringify(returnedStock.stockId)+")",cg);
+assert.equal(gauge('filter').dataset.state,'clean');
+oilDb.set(component('plug'),{installed:true,condition:60,appearance:'carbon-fouled',action:'wear',stockId:'',updatedAt:99});
+await cg.window.MMCAccount.loadServiceComponents();callbacks['inspect-plug:click']();
+assert.equal(oilButtons()[0].textContent,'Clean & refit');assert.equal(oilButtons()[0].disabled,false);
+await vm.runInNewContext("runComponentFlow('plug','Clean & refit')",cg);
+assert.equal(gauge('plug').dataset.state,'normal');assert.equal(oilButtons()[0].disabled,true);
+assert.equal(cg.state.cash,500);assert.equal(cg.state.rep,0);
+console.log('Coolant, filter and spark plug service transactions, exact stock consumption, retained filter condition, cleaning-only fouling, cross-account checks and working menu paths passed.');
