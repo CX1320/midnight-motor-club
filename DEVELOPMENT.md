@@ -228,3 +228,10 @@ The local two-car race immediately shows the time slip on the second measured qu
 - All twelve independent starter poses separate the complete rim/sidewall and tread assemblies from the body. Whole-face rotation and rolling tread use physical wheel angle, including stationary burnouts and reverse, with distinct street/drag radial/slick animation patterns. The existing body-paint mask and source car artwork are retained.
 - Per-wheel peak-slip telemetry supplies a dedicated amber SLIP telltale within the tachometer and world-space tyre smoke. Smoke only emits from loaded slipping tyres, decays after grip returns, and follows simulation time. No changes to drag timing rules, mechanical grip or transmission control.
 - Automated regression covers physical contact projection, both stage stripe coordinates, full-wheel compositing, warning/smoke decay, paired finish, automatic selection, staging HUD and PWA release behavior.
+
+
+### V1.5.9 — restore approved stable racing camera and artwork
+- Restore V1.5.7 camera horizon, height, longitudinal reference and focal lengths exactly. Remove V1.5.8 per-frame affine/piecewise deformation and mixed suspension/yaw motion: close and far sprites retain their native aspect ratio and are translated/ uniformly scaled. Real lateral position remains visible; a real front lift can use a rigid rotation only.
+- Align the visible front tyre contact with the physical staging geometry and place shadows under the measured artwork contact points. A fixed perspective sprite cannot match all three arbitrary world projections simultaneously without distortion, so preserve the approved artwork instead of reshaping its rear contacts.
+- Keep V1.5.8 complete wheel rotation, physically triggered amber SLIP lamp, both exact stage stripes and slip smoke. Smoke starts at the displayed tyre contact and stays world-space.
+- Regression probes original camera equality, proportional close/far sprites and shadow placement for all twelve poses, straight-line creep stability, genuine rigid lift, smoke/warning and the existing physics/PWA checks.
