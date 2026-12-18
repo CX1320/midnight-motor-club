@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import {initialPublicTrackLobby,enterRaceLobby,raceLobbyRoomView,leavePublicChallengeLobby} from './race-lobby-room.mjs';
-import {initialChallengeBoard,ownedChallengeCars,offerRaceChallenge,answerRaceChallenge,expireRaceChallenges,queueAcceptedRaceChallenge,challengeView,challengeSetupLock,assertChallengeSetupUnlocked} from './race-challenge.mjs';
+import {initialChallengeBoard,ownedChallengeCars,offerRaceChallenge,answerRaceChallenge,expireRaceChallenges,queueAcceptedRaceChallenge,challengeView,challengeSetupLock,assertChallengeSetupUnlocked,completeSettledRaceChallenge,offerRaceRematch,challengeRematchView} from './race-challenge.mjs';
 import {joinRaceQueue,callNextRace,chooseQueuedLane,expireQueuedLaneChoice,leaveRaceQueue,resolveQueuedLanes,beginQueuedRace} from './race-queue.mjs';
 const {room:base,queue:baseQueue}=initialPublicTrackLobby({requiresScrutineering:true,lanes:[{id:'left'},{id:'right'}]});
 let room=base;
@@ -84,3 +84,36 @@ assert.deepEqual(cancelled.cancellations.map(c=>[c.accountId,c.missedCall,c.stak
 assert.equal(challengeSetupLock(state.board,cancelled.queue,'private-0'),null);
 assert.deepEqual(callNextRace(cancelled.queue,{nowMs:15001}).active.entries.map(e=>e.accountId),['private-2','private-3']);
 console.log('Challenge-only public room, target-owned cars, lockouts, mutual consent, heads-up only, same agreed stake, pair queue, cancellation and no-show verified.');
+
+// The previous race is completely settled before a new challenge can be
+// offered. The other accepted pair remains first in line, and both rematch
+// drivers still need consent and new build/eligibility snapshots.
+const completion={matchId:started.active.matchId,result:{finalSlipReady:true},settlementCommitted:true};
+assert.throws(()=>completeSettledRaceChallenge(state.board,started,{...completion,settlementCommitted:false}),/Final settled/);
+assert.throws(()=>completeSettledRaceChallenge(state.board,started,{...completion,result:{finalSlipReady:false}}),/Final settled/);
+const ended=completeSettledRaceChallenge(state.board,started,completion);
+assert.equal(ended.board.challenges[0].status,'completed');
+assert.equal(ended.queue.active,null);
+assert.equal(challengeSetupLock(ended.board,ended.queue,'private-0'),null);
+const rematchArgs={completedChallengeId:'c1',challengeId:'rematch-1',accountId:'private-1',nowMs:20000,queue:ended.queue};
+assert.equal(challengeRematchView(ended.board,room,ended.queue,cars,rematchArgs).canRematch,true);
+assert.equal(challengeRematchView(ended.board,room,ended.queue,cars,{...rematchArgs,accountId:'private-2'}),null);
+assert.throws(()=>offerRaceRematch(state.board,room,cars,rematchArgs),/Completed challenge participant/);
+assert.throws(()=>offerRaceRematch(ended.board,room,cars.map(c=>c.plate==='BBB-101'?{...c,safetyLocked:true}:c),rematchArgs),/repair and recheck/);
+const absent=leavePublicChallengeLobby({room,board:ended.board,queue:ended.queue},'private-0');
+assert.throws(()=>offerRaceRematch(ended.board,absent.room,cars,rematchArgs),/not in the lobby/);
+let re=offerRaceRematch(ended.board,room,cars,rematchArgs);
+assert.equal(re.challenges.at(-1).status,'offered');
+assert.equal(re.challenges.at(-1).stakeCash,25);
+assert.equal(re.challenges.at(-1).rematchOf,'c1');
+assert.deepEqual(re.challenges.at(-1).drivers.map(d=>d.plate),['BBB-101','AAA-100']);
+assert.equal(re.challenges.at(-1).drivers[0].setupRevision,undefined);
+assert.throws(()=>queueAcceptedRaceChallenge(re,room,ended.queue,cars,{challengeId:'rematch-1'}),/Both drivers/);
+const afterRaceCars=cars.map(c=>c.plate==='BBB-101'?{...c,setupRevision:'alternate-after-race-v2'}:c);
+re=answerRaceChallenge(re,{challengeId:'rematch-1',accountId:'private-0',accept:true,nowMs:21000,room,verifiedCars:afterRaceCars,queue:ended.queue});
+const queuedRematch=queueAcceptedRaceChallenge(re,room,ended.queue,afterRaceCars,{challengeId:'rematch-1'});
+assert.deepEqual(queuedRematch.queue.waiting.map(e=>e.accountId),['private-2','private-3','private-1','private-0']);
+assert.equal(queuedRematch.queue.waiting[2].setupRevision,'alternate-after-race-v2');
+assert.deepEqual(callNextRace(queuedRematch.queue,{nowMs:22000}).active.entries.map(e=>e.accountId),['private-2','private-3']);
+assert.throws(()=>offerRaceRematch(queuedRematch.board,room,afterRaceCars,{...rematchArgs,challengeId:'rematch-2',queue:queuedRematch.queue}),/setups locked/);
+console.log('Rematch preserves agreed cars and virtual wager, requires new consent/verified eligibility, and appends behind existing accepted pairs.');

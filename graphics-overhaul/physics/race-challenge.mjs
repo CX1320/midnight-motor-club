@@ -1,7 +1,7 @@
 // Development-only direct challenges. The coordinator—not client input—
 // supplies verified room membership, owned cars, signed visit and lockout
 // status. No financial transaction or real transport is performed here.
-import {enqueueAcceptedChallenge,validRaceStake} from './race-queue.mjs';
+import {enqueueAcceptedChallenge,validRaceStake,finishQueuedRace} from './race-queue.mjs';
 export const CHALLENGE_OFFER_WINDOW_MS=15000;
 const trustedTime=t=>{if(!Number.isSafeInteger(t)||t<0)throw new RangeError('Trusted coordinator timestamp required');return t;};
 const platePattern=/^[A-Z]{3}-[0-9]{3}$/;
@@ -113,6 +113,42 @@ export function cancelChallengesOnLobbyExit(board,queue,accountId){
  const nextQueue={...queue,waiting:queue.waiting.filter(e=>!ids.has(e.challengeId)),active:active?.entries.some(e=>ids.has(e.challengeId))?null:active};
  const cancelled=affected.map(c=>({challengeId:c.challengeId,reason:'left-lobby',refundCandidates:c.status==='offered'?[]:c.drivers.map(d=>({accountId:d.accountId,refundCash:c.stakeCash})),scPenalty:false}));
  return {board:{...board,challenges:board.challenges.map(c=>ids.has(c.challengeId)?{...c,status:'cancelled',cancelReason:'left-lobby'}:c)},queue:nextQueue,cancelled,disconnectRequired:null};
+}
+// Capture only a real completed and settled accepted challenge. The server
+// must supply proof of an exactly-once financial/result commit; a client
+// time slip or a local claim of completion must never unlock a rematch.
+export function completeSettledRaceChallenge(board,queue,{matchId,result,settlementCommitted}){
+ const a=queue.active;
+ if(!queue.challengeOnly||a?.status!=='racing'||a.matchId!==matchId||result?.finalSlipReady!==true||settlementCommitted!==true)throw new RangeError('Final settled challenge required');
+ const c=board.challenges.find(c=>c.challengeId===a.entries[0]?.challengeId&&c.status==='queued');
+ if(!c||a.entries.length!==2||c.drivers.length!==2||a.entries.some(e=>e.challengeId!==c.challengeId||e.stakeCash!==c.stakeCash||e.format!==c.format||!c.drivers.some(d=>d.accountId===e.accountId&&d.plate===e.plate&&d.setupRevision===e.setupRevision)))throw new RangeError('Completed challenge identity mismatch');
+ return {board:{...board,challenges:board.challenges.map(x=>x===c?{...c,status:'completed',completedMatchId:matchId}:x)},queue:finishQueuedRace(queue,matchId,result)};
+}
+export function offerRaceRematch(board,room,verifiedCars,{completedChallengeId,challengeId,accountId,nowMs,queue}){
+ const previous=board.challenges.find(c=>c.challengeId===completedChallengeId&&c.status==='completed');
+ if(!previous||!previous.drivers.some(d=>d.accountId===accountId))throw new RangeError('Completed challenge participant required');
+ const own=previous.drivers.find(d=>d.accountId===accountId),opponent=previous.drivers.find(d=>d.accountId!==accountId);
+ // No old queue position, escrow or setup snapshot is reused. Normal
+ // offer/accept performs fresh membership, lock, ownership and tech checks,
+ // and the existing queue increments its sequence after waiting pairs.
+ const next=offerRaceChallenge(board,room,verifiedCars,{challengeId,challengerId:own.accountId,opponentId:opponent.accountId,challengerPlate:own.plate,opponentPlate:opponent.plate,format:previous.format,stakeCash:previous.stakeCash,nowMs,queue});
+ return {...next,challenges:next.challenges.map(c=>c.challengeId===challengeId?{...c,rematchOf:completedChallengeId}:c)};
+}
+export function challengeRematchView(board,room,queue,verifiedCars,{completedChallengeId,accountId}){
+ const c=board.challenges.find(c=>c.challengeId===completedChallengeId&&c.status==='completed'&&c.drivers.some(d=>d.accountId===accountId));
+ if(!c)return null;
+ const own=c.drivers.find(d=>d.accountId===accountId),opponent=c.drivers.find(d=>d.accountId!==accountId);
+ let unavailableReason=null;
+ try{
+  for(const d of [own,opponent]){
+   member(room,d.accountId);assertChallengeSetupUnlocked(board,queue,d.accountId);
+   const current=car(verifiedCars,d.accountId,d.plate);
+   if(current.safetyLocked)throw new RangeError('Safety DQ car requires repair and recheck');
+   if(room.requiresScrutineering&&current.driverVisitValid!==true)throw new RangeError('Driver must check in before racing');
+  }
+  if(board.challenges.some(x=>['offered','accepted'].includes(x.status)&&x.drivers.some(d=>d.accountId===accountId||d.accountId===opponent.accountId)))throw new RangeError('Challenge already pending');
+ }catch(e){unavailableReason=e.message;}
+ return {completedChallengeId:c.challengeId,opponentName:opponent.driverName,format:c.format,stakeCash:c.stakeCash,canRematch:unavailableReason===null,unavailableReason};
 }
 export function challengeView(board,accountId,{nowMs}={}){
  return board.challenges.filter(c=>['offered','accepted'].includes(c.status)&&c.drivers.some(d=>d.accountId===accountId)).map(c=>({

@@ -61,3 +61,5 @@
 .mmc-challenge-form{display:grid;gap:.45rem;margin:.4rem 0}
 .mmc-challenge-form label{display:grid;gap:.2rem;font-size:.82rem}
 .mmc-challenge-form select{font:inherit;background:#142336;color:#f5f7fa;padding:.4rem;border:1px solid #70849b}
+.mmc-timeslip-actions{display:flex;flex-wrap:wrap;gap:.5rem;justify-content:flex-end;align-items:center}
+.mmc-timeslip-action-status{width:100%;margin:0;color:#e3e9ef;font-size:.83rem;text-align:right}

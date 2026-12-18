@@ -212,3 +212,29 @@ export function mountRaceLobby(parent,{onJoin,onLeave,onLaneChoice,onSendChat,ra
  chatState();
  return {update,destroy(){disposed=true;spectatorRenderer?.destroy?.();root.remove();}};
 }
+
+// Development time-slip action bar. Real race renderer will mount this
+// only after the authoritative settlement; never creates a client payout.
+export function mountMultiplayerTimeSlipActions(parent,{onRematch,onReturnToLobby}){
+ const panel=node('div','mmc-timeslip-actions'),rematch=node('button','mmc-lobby-button','Rematch'),back=node('button','mmc-lobby-button','Return to lobby'),status=node('p','mmc-timeslip-action-status');
+ rematch.type=back.type='button';status.setAttribute('aria-live','polite');
+ panel.append(rematch,back,status);parent.append(panel);
+ let current=null,pending=false,sent=false,disposed=false;
+ function render(){
+  rematch.hidden=!current;rematch.disabled=!current?.canRematch||pending||sent;
+  if(!pending&&!sent)status.textContent=current?.unavailableReason??'';
+ }
+ rematch.onclick=async()=>{
+  if(!current?.canRematch||pending||sent||disposed)return;
+  const id=current.completedChallengeId;
+  pending=true;status.textContent='Sending rematch…';render();
+  try{
+   await onRematch({completedChallengeId:id});
+   if(!disposed&&current?.completedChallengeId===id){sent=true;status.textContent='Rematch sent — waiting for opponent. Accepted rematches join the back of the queue.';}
+  }catch(e){if(!disposed)status.textContent=e instanceof Error?e.message:'Unable to send rematch';}
+  finally{pending=false;if(!disposed){rematch.disabled=!current?.canRematch||sent;}}
+ };
+ back.onclick=()=>{if(!disposed)onReturnToLobby();};
+ render();
+ return {update(view){if(view?.completedChallengeId!==current?.completedChallengeId){sent=false;pending=false;}current=view;render();},destroy(){disposed=true;panel.remove();}};
+}

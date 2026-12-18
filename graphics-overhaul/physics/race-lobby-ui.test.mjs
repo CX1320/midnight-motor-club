@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict';
-import {mountRaceLobby} from './race-staging-ui.mjs';
+import {mountRaceLobby,mountMultiplayerTimeSlipActions} from './race-staging-ui.mjs';
 // Lightweight DOM contract fixture; NOT a browser layout test.
 class Element{
  constructor(tag){this.tagName=tag;this.children=[];this.listeners={};this.value='';this.hidden=false;this.className='';this.classList={add:c=>{this.className+=' '+c}};this.scrollHeight=0;this.scrollTop=0;this.clientHeight=0;}
@@ -72,3 +72,22 @@ lobby.destroy();
 assert.equal(root.children.length,0);
 delete globalThis.document;
 console.log('Lobby UI contract: spectator frame, roster, queue, plain-text chat, call interruption and one lane request verified.');
+
+const slipRoot=new Element('root'),rematches=[],returns=[];
+globalThis.document={createElement:tag=>new Element(tag),createTextNode:value=>({textContent:value,children:[]})};
+const slipActions=mountMultiplayerTimeSlipActions(slipRoot,{onRematch:async data=>rematches.push(data),onReturnToLobby:()=>returns.push(true)});
+const rematchButton=slipRoot.querySelectorAll('button').find(b=>b.textContent==='Rematch');
+const lobbyButton=slipRoot.querySelectorAll('button').find(b=>b.textContent==='Return to lobby');
+assert.equal(rematchButton.hidden,true);
+slipActions.update({completedChallengeId:'c1',canRematch:true});
+assert.equal(rematchButton.disabled,false);
+await rematchButton.onclick();await rematchButton.onclick();
+assert.deepEqual(rematches,[{completedChallengeId:'c1'}]);
+assert.match(text(slipRoot),/back of the queue/);
+assert.equal(rematchButton.disabled,true);
+slipActions.update({completedChallengeId:'c2',canRematch:false,unavailableReason:'Safety DQ car requires repair and recheck'});
+assert.equal(rematchButton.disabled,true);
+assert.match(text(slipRoot),/repair and recheck/);
+lobbyButton.onclick();assert.equal(returns.length,1);
+slipActions.destroy();delete globalThis.document;
+console.log('Settled time-slip rematch action, no duplicate offer, lockout reason and return to lobby verified.');
