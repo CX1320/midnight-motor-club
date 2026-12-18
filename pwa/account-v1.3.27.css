@@ -1,0 +1,156 @@
+/* Permanent neutral menu background: the approved default login treatment. */
+:root{--mmc-menu-backdrop:radial-gradient(ellipse at 46% 88%,#a4a7a9 0%,#85888b 27%,transparent 65%),linear-gradient(154deg,#575b60 0%,#353a40 50%,#5d6267 100%)}
+.mmc-menu-screen{background:var(--mmc-menu-backdrop)}
+/* Shared status bar: exact top 113 px of the approved 1448×1086 town-map art.
+   The original map already contains this strip, so on that screen the shared
+   header overlays it at identical native scale. Other menus use it above art. */
+body{display:flex;flex-direction:column;align-items:center;justify-content:center;min-height:100dvh}
+#mmc-shell{position:relative;container-type:inline-size;width:min(100vw,calc(100dvh * 1.3428));flex:none}
+#mmc-shell[data-scene="track-map"],#mmc-shell[data-scene="map"]{width:min(100vw,calc(100dvh * 1.333333))}
+#mmc-shell:is([data-scene="race"],[data-scene="racing"]){width:min(100vw,calc(100dvh * 1.5))}
+#app-bar{position:relative;z-index:5;width:100%;aspect-ratio:1448/113;background:#111923 url('../graphics-overhaul/assets/locations/town-map/town-map.png') center top/100% auto no-repeat}
+#mmc-shell[data-scene="track-map"] #app-bar,#mmc-shell[data-scene="map"] #app-bar{position:absolute;top:0;left:0}
+#mmc-shell:is([data-scene="race"],[data-scene="racing"]) #app-bar{display:none}
+#hud{position:absolute;left:7.5%;top:27%;width:43%;display:flex;gap:3cqw;align-items:center;white-space:nowrap;font-size:clamp(10px,2.3cqw,32px);font-weight:bold;text-shadow:0 1px 3px #000;pointer-events:none}
+#hud span{overflow:hidden;text-overflow:ellipsis}
+#version{position:absolute;right:11%;bottom:7%;font:bold clamp(7px,1.1cqw,16px) Arial;text-shadow:0 1px 3px #000;pointer-events:none}
+#options-toggle{position:absolute;left:91%;top:8%;width:8.5%;height:84%;display:grid;place-items:center;border:0;padding:0;background:transparent;color:#e0e4ea;font-size:clamp(15px,3.4cqw,42px);line-height:1;text-shadow:1px 2px 2px #000}
+#options-toggle:hover,#options-toggle[aria-expanded="true"]{color:#ffc94a}
+#options-panel{position:absolute;right:1%;top:calc(100% - 1px);width:min(250px,90%);padding:10px;display:grid;gap:7px;border:1px solid #8895a4;border-radius:0 0 7px 7px;background:linear-gradient(#303c49,#101821);box-shadow:0 5px 12px #000a}
+#options-panel button,#account-gate button{border:1px solid #718094;border-radius:7px;background:linear-gradient(#364454,#202a36);color:#fff;padding:9px 12px;font-weight:700}
+#options-panel button:hover,#options-panel button:focus-visible{border-color:#e9bc53}
+#account-status{font-size:12px;color:#d6e0eb;padding:3px 4px;min-width:0;overflow-wrap:anywhere}
+#game{width:100%;margin:0;background:var(--mmc-menu-backdrop)}
+#mmc-shell:is([data-scene="race"],[data-scene="racing"]) #game{background:#080b10}
+#mmc-shell[data-scene="login"] #hud{visibility:hidden}
+#account-gate{position:relative;display:grid;place-items:center;width:100%;aspect-ratio:3/2;min-height:210px;padding:clamp(14px,4cqw,40px);box-shadow:inset 0 0 28px #10131755}
+.account-panel{width:min(100%,300px);text-align:center;display:grid;gap:10px}
+.account-panel p{line-height:1.5;margin:0}
+#account-gate #google-login{background:linear-gradient(#fff,#e5e7e9);color:#252a2f;min-height:46px;border:1px solid #c5c9cd;border-radius:5px;width:100%;font-size:15px;font-weight:700;box-shadow:0 3px 9px #11161c55}
+#account-gate #google-login:not(:disabled):hover{background:#fff;border-color:#f4d071}
+#google-login:disabled{opacity:.65;cursor:default}
+#account-gate #retry-activity{width:100%}
+#login-status{color:#fff4d5;font-size:14px;text-shadow:0 1px 3px #14171b}
+#login-status:empty{display:none}
+.account-panel details{font-size:12px;color:#f4f5f5;text-shadow:0 1px 3px #14171b;text-align:center}
+.account-panel details[open]{text-align:left;padding:10px;background:#282d33cc;border:1px solid #93979a;border-radius:4px}
+.account-panel details[open] p{margin-top:6px;line-height:1.4}
+.account-panel summary{cursor:pointer;width:max-content;margin:auto}
+@media (max-height:370px){#account-gate{min-height:0;padding:12px}.account-panel{gap:6px}}
+
+/* Temporary custom confirmation until MMC's final popup artwork is approved. */
+#major-update-dialog{width:min(90vw,360px);padding:20px;color:#f4f6fa;border:1px solid #8b98a4;border-radius:8px;background:linear-gradient(#303b47,#131c26);box-shadow:0 8px 30px #0009}
+#major-update-dialog::backdrop{background:#030609a6}
+#major-update-dialog h2{font-size:20px;margin:0 0 12px}
+#major-update-dialog p{font-size:14px;line-height:1.4;margin:0 0 12px}
+#major-update-status:empty{display:none}
+#major-update-status{color:#ffcf7c}
+.major-update-actions{display:flex;gap:8px;justify-content:flex-end}
+.major-update-actions button{min-height:42px;border:1px solid #788592;border-radius:5px;padding:8px 14px;background:linear-gradient(#43505d,#24303b);font-weight:700;color:#fff}
+#major-update-relog{border-color:#d6a849;background:linear-gradient(#e4bf67,#b0802f);color:#14181d}
+.major-update-actions button:disabled{opacity:.5;cursor:default}
+
+/* Portrait keeps the original centered, aspect-correct screen. In landscape
+   the shell fills the usable viewport, with a full-width header and a scene
+   stage that preserves the native artwork and its normalized hot spots. */
+#scene-frame,#scene-mat{width:100%}
+#mmc-shell[data-scene="login"] #scene-frame{display:none}
+@media (orientation:landscape){
+ body{height:100dvh;min-height:0;padding:env(safe-area-inset-top,0px) env(safe-area-inset-right,0px) env(safe-area-inset-bottom,0px) env(safe-area-inset-left,0px);overflow:hidden;align-items:stretch;justify-content:flex-start}
+ #mmc-shell[data-scene]{display:flex;flex-direction:column;width:100%;height:100%;min-height:0;min-width:0}
+ #app-bar{flex:0 0 auto;width:100%}
+ #mmc-shell[data-scene="track-map"] #app-bar,#mmc-shell[data-scene="map"] #app-bar{position:relative;top:auto;left:auto}
+ #options-panel{max-height:70dvh;overflow:auto}
+ #account-gate{flex:1 1 auto;aspect-ratio:auto;min-height:0;overflow:auto;padding:clamp(10px,2cqw,24px);place-items:safe center}
+ #scene-frame{position:relative;flex:1 1 auto;display:grid;place-items:center;container-type:size;min-height:0;min-width:0;overflow:hidden;background:var(--mmc-menu-backdrop)}
+ #scene-frame::before{content:"";position:absolute;inset:-28px;pointer-events:none;background-position:center;background-size:cover;filter:blur(21px) brightness(.48);z-index:0}
+ #mmc-shell:is([data-scene="garage"],[data-scene="collection"]) #scene-frame::before{background-image:url('../graphics-overhaul/assets/locations/mum-and-dads-garage/garage.png')}
+ #mmc-shell[data-scene="track-map"] #scene-frame::before{background-image:url('../graphics-overhaul/assets/locations/racetrack/track-map.webp')}
+ #mmc-shell[data-scene="map"] #scene-frame::before{background-image:url('../graphics-overhaul/assets/locations/town-map/town-map.png')}
+ #scene-mat{position:relative;z-index:1;width:min(100%,calc(100cqh * var(--visible-ratio,1.5)));aspect-ratio:var(--visible-ratio,1.5);overflow:hidden}
+ #game{width:100%;margin:0;background:transparent}
+ #scene-frame .mmc-menu-screen{background:transparent}
+ /* The map art includes its own 113px top strip. Crop only that duplicate
+    header in landscape, preserving every map coordinate and the native 4:3 stage. */
+ #mmc-shell[data-scene="track-map"] #scene-mat,#mmc-shell[data-scene="map"] #scene-mat{--visible-ratio:1.4881808839}
+ #mmc-shell[data-scene="track-map"] #game,#mmc-shell[data-scene="map"] #game{transform:translateY(-10.40515654%)}
+ #mmc-shell:is([data-scene="race"],[data-scene="racing"]) #scene-frame{background:#080b10}
+}
+
+/* Functional in-game controller cursor. Not part of the scene artwork. */
+#mmc-virtual-pointer{position:fixed;left:0;top:0;width:19px;height:25px;z-index:2147483646;pointer-events:none;filter:drop-shadow(0 1px 2px #000)}
+#mmc-virtual-pointer::before,#mmc-virtual-pointer::after{content:"";position:absolute;inset:0;clip-path:polygon(0% 0%,97% 69%,59% 69%,74% 98%,53% 100%,36% 71%,0% 100%);}
+#mmc-virtual-pointer::before{background:#10151b}
+#mmc-virtual-pointer::after{background:#fff;inset:2px}
+.mmc-controller-hover{outline:2px solid #ffc947!important;outline-offset:-2px}
+#controls-dialog{width:min(90vw,390px);max-height:90dvh;overflow:auto;padding:20px;color:#f4f6fa;border:1px solid #8b98a4;border-radius:8px;background:linear-gradient(#303b47,#131c26);box-shadow:0 8px 30px #0009}
+#controls-dialog::backdrop{background:#030609a6}
+#controls-dialog h2{font-size:20px;margin:0 0 12px}
+#controls-dialog dl{font-size:14px;line-height:1.45;display:grid;grid-template-columns:90px 1fr;gap:10px;margin:0 0 12px}
+#controls-dialog dt{font-weight:700;color:#ffce69}
+#controls-dialog dd{margin:0}
+#controls-dialog p{font-size:12px;line-height:1.4;margin:0 0 12px;color:#d4dce5}
+
+/* Keep the standard neutral backdrop for the spare-parts menu in landscape. */
+#scene-frame #parts.mmc-menu-screen{background:var(--mmc-menu-backdrop)}
+
+/* Device-local master volume; native touch, mouse and keyboard range. */
+#volume-control{display:grid;grid-template-columns:1fr auto;align-items:center;gap:3px 8px;background:#1a2430;border:1px solid #718094;border-radius:7px;padding:8px 10px;color:#f0f4f8;font-size:13px;font-weight:700}
+#volume-value{font-variant-numeric:tabular-nums;color:#d2dce7}
+#volume-slider{grid-column:1/-1;width:100%;min-width:0;height:26px;margin:0;accent-color:#d43838;cursor:pointer;touch-action:pan-y}
+#volume-slider:focus-visible{outline:2px solid #ffca42;outline-offset:2px}
+
+#scene-frame #service.mmc-menu-screen{background:var(--mmc-menu-backdrop)}
+
+/* Shared MMC-styled installer selector. Browser install remains native only after Normal. */
+#install-dialog{width:min(90vw,460px);max-height:88dvh;overflow:auto;padding:16px;color:#f4f6fa;border:1px solid #8b98a4;border-radius:8px;background:linear-gradient(#303b47,#131c26);box-shadow:0 8px 30px #0009}
+#install-dialog::backdrop{background:#030609a6}
+.install-heading{display:flex;align-items:center;justify-content:space-between;gap:8px;margin-bottom:12px}
+.install-heading h2{margin:0;border-left:3px solid #d32429;padding-left:10px;font-size:20px;text-transform:uppercase;font-style:italic}
+#install-close{min-width:36px;min-height:36px;font-size:23px;line-height:1}
+.install-options{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:9px}
+#install-dialog button,#install-linux{border:1px solid #8995a1;border-radius:5px;background:linear-gradient(#43505d,#24303b);color:#fff;padding:8px 10px;font-weight:bold}
+.install-options button,#install-linux{min-height:62px;display:grid;align-content:center;justify-items:center;gap:4px;text-decoration:none;text-align:center}
+.install-options small{font-size:11px;font-weight:400;color:#dce3ea}
+#install-dialog button:hover,#install-dialog button:focus-visible,#install-linux:hover,#install-linux:focus-visible,#install-linux.mmc-controller-hover{border-color:#f6cb5a}
+#install-message,#install-linux-help p{font-size:13px;line-height:1.4;margin:10px 0}
+#install-linux-command{display:block;overflow-wrap:anywhere;background:#111923;border:1px solid #63717d;border-radius:4px;padding:8px;font-size:12px}
+#install-copy{margin-top:6px;min-height:34px}
+@media(max-height:480px){#install-dialog{padding:10px}.install-heading{margin-bottom:8px}.install-options button,#install-linux{min-height:44px}#install-linux-help p{margin:6px 0}}
+
+/* Graphics uses the same MMC dialog chrome and explicit display-mode checkbox. */
+#graphics-dialog{width:min(90vw,390px);max-height:88dvh;overflow:auto;padding:16px;color:#f4f6fa;border:1px solid #8b98a4;border-radius:8px;background:linear-gradient(#303b47,#131c26);box-shadow:0 8px 30px #0009}
+#graphics-dialog::backdrop{background:#030609a6}
+#graphics-close{min-width:36px;min-height:36px;font-size:23px;line-height:1;border:1px solid #8995a1;border-radius:5px;background:linear-gradient(#43505d,#24303b);color:#fff;font-weight:bold}
+.graphics-mode{display:flex;align-items:center;justify-content:space-between;gap:12px;min-height:60px;padding:12px;border:1px solid #718094;border-radius:7px;background:linear-gradient(#364454,#202a36);cursor:pointer}
+.graphics-mode span{display:grid;gap:4px}
+#graphics-mode-status{font-size:12px;color:#d2dce7}
+#fullscreen-toggle{width:26px;height:26px;margin:0;flex:0 0 auto;accent-color:#e3b759;cursor:pointer}
+#fullscreen-toggle:disabled{opacity:.55;cursor:default}
+.graphics-mode:focus-within,.graphics-mode:has(.mmc-controller-hover),.graphics-mode:hover,#graphics-close:hover{border-color:#f6cb5a}
+#fullscreen-toggle:focus-visible{outline:2px solid #ffca42;outline-offset:3px}
+#graphics-error{font-size:13px;line-height:1.4;color:#ffd18b;margin:10px 0 0}
+
+/* Controller bindings: consistent MMC dialog and visible menu-selection focus. */
+#keybind-dialog{width:min(94vw,440px);max-height:90dvh;overflow:auto;padding:16px;color:#f4f6fa;border:1px solid #8b98a4;border-radius:8px;background:linear-gradient(#303b47,#131c26);box-shadow:0 8px 30px #0009}
+#keybind-dialog::backdrop{background:#030609a6}
+#keybind-close{min-width:36px;min-height:36px;font-size:23px;line-height:1}
+#keybind-dialog button{border:1px solid #8995a1;border-radius:5px;background:linear-gradient(#43505d,#24303b);color:#fff;padding:8px 12px;font-weight:bold}
+#keybind-dialog button:focus-visible,#keybind-dialog button:hover{border-color:#f6cb5a}
+.bind-group{padding:8px 0;display:grid;gap:4px}
+.bind-group h3{font-size:12px;text-transform:uppercase;letter-spacing:.04em;color:#d3dce5;margin:3px 0}
+.bind-row{display:flex;justify-content:space-between;align-items:center;gap:8px;font-size:14px;min-height:38px;padding:4px 8px;border-bottom:1px solid #87929e40}
+.bind-row button{min-width:100px;min-height:36px}
+#keybind-status{font-size:13px;line-height:1.35;color:#ffce69;margin:8px 0}
+#keybind-dialog .major-update-actions{margin-top:10px}
+#keybind-cancel{margin-bottom:6px}
+.mmc-controller-focus{outline:2px solid #ffc947!important;outline-offset:-2px}
+#controller-controls-summary{white-space:pre-line}
+#controls-dialog .major-update-actions{flex-wrap:wrap}
+
+.controller-diagnostics{display:grid;gap:5px;background:#121b24;border:1px solid #718094;border-radius:5px;padding:9px;margin-bottom:12px;overflow-wrap:anywhere}
+.controller-diagnostics strong{font-size:13px;line-height:1.35;color:#e7d3a1}
+.controller-diagnostics output{font-size:12px;line-height:1.4;color:#dce1e8;font-variant-numeric:tabular-nums}
+
+#fullscreen-restore{position:fixed;z-index:9;right:max(12px,env(safe-area-inset-right));bottom:max(12px,env(safe-area-inset-bottom));min-height:42px;border:1px solid #c6a65b;border-radius:6px;background:linear-gradient(#364454,#202a36);color:#fff;padding:8px 14px;font-weight:bold;box-shadow:0 3px 12px #0008}
+#fullscreen-restore:hover,#fullscreen-restore:focus-visible{border-color:#ffca42}
