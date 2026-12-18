@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict';
-import {openOfflineTrack,createDriverPortrait} from './offline-track-ui-v1.5.2.mjs';
+import {openOfflineTrack,createDriverPortrait} from './offline-track-ui-v1.5.3.mjs';
 import {readFileSync} from 'node:fs';
 
 // Exercise the actual click handlers with lightweight DOM, canvas and race
@@ -14,7 +14,7 @@ class Node {
  getBoundingClientRect(){return this.className==='offline-driver-bubble'?{left:280,top:260,width:30,height:30}:{left:100,top:50,width:600,height:300};}
  focus(){this.ownerDocument.activeElement=this;}
  click(){if(!this.disabled)this.events.click?.();}
- getContext(){return {drawImage(){},clearRect(){},fillText(){},putImageData(){},getImageData:(_,__,w,h)=>({data:new Uint8ClampedArray(w*h*4).fill(100)})};}
+ getContext(){return {beginPath(){},moveTo(){},lineTo(){},closePath(){},fill(){},drawImage(){},clearRect(){},fillText(){},putImageData(){},getImageData:(_,__,w,h)=>({data:new Uint8ClampedArray(w*h*4).fill(100)})};}
 }
 function fixture(){
  const timers=new Map(),listeners=new Map();let next=0;
@@ -43,7 +43,7 @@ const photo=byClass(member,'offline-driver-photo');assert.equal(photo.src,'https
 assert.ok(photo.hidden);photo.events.load();assert.ok(!photo.hidden);assert.ok(byClass(member,'offline-driver-helmet').hidden);
 photo.events.error();assert.ok(!byClass(member,'offline-driver-helmet').hidden);assert.equal(byClass(member,'offline-driver-photo'),undefined);
 assert.equal(byClass(createDriverPortrait(f.doc,{name:'Invalid',photoURL:'javascript:alert(1)'}),'offline-driver-photo'),undefined);
-const css=readFileSync(new URL('./offline-track-v1.5.2.css',import.meta.url),'utf8');
+const css=readFileSync(new URL('./offline-track-v1.5.3.css',import.meta.url),'utf8');
 assert.match(css,/offline-driver-name\{[^}]*bottom:0;transform:translate\(-50%,50%\)/);
 assert.match(css,/offline-driver-name\{[^}]*color:#000/);assert.match(css,/offline-driver-name\[data-membership=member\]\{color:#08772c/);
 assert.match(css,/\[data-phase=lobby\]\[data-practice=false\] \.offline-bottom\{height:50%;min-height:0;flex:0 0 50%/);

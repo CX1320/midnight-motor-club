@@ -1,0 +1,72 @@
+.mmc-offline-track{position:absolute;inset:0;z-index:45;display:flex;flex-direction:column;min-height:0;overflow:hidden;background:#111923;color:#edf3fa;font:600 clamp(10px,1.05vw,15px)/1.25 Arial,sans-serif;text-shadow:0 1px #10151b;box-sizing:border-box}
+.mmc-offline-track *{box-sizing:border-box}
+.mmc-offline-track [hidden]{display:none!important}
+.mmc-offline-track button{color:#eaf3fb;background:linear-gradient(#4e5b66,#252e37);border:1px solid #889bab;border-radius:4px;padding:.52em .8em;font:inherit;cursor:pointer}
+.mmc-offline-track button:active,.mmc-offline-track button:focus-visible{outline:2px solid #facb63;outline-offset:-2px;color:#ffe4a3}
+.mmc-offline-track .offline-header{display:flex;align-items:center;justify-content:space-between;gap:8px;background:linear-gradient(115deg,#303c49,#141b24 70%);border-bottom:1px solid #8292a1;padding:.5em .8em}
+.mmc-offline-track .offline-header strong{font-size:1.12em;letter-spacing:.09em;text-transform:uppercase}
+.mmc-offline-track .offline-header small{color:#b8c9d7;font-size:.9em}
+.mmc-offline-track .offline-view{position:relative;flex:1;min-height:0;background:#0b1422;overflow:hidden}
+.mmc-offline-track canvas{display:block;width:100%;height:100%;object-fit:fill;touch-action:none}
+.mmc-offline-track .offline-bottom{height:31%;min-height:110px;display:grid;grid-template-columns:1fr 1.4fr 1.7fr;gap:4px;padding:4px;background:#1b242d;border-top:1px solid #929da5;overflow:hidden}
+.mmc-offline-track .offline-panel{min-width:0;min-height:0;background:#222c37;border:1px solid #526575;overflow:auto;display:flex;flex-direction:column}
+.mmc-offline-track .offline-panel h3{margin:0;background:linear-gradient(#3f5262,#2c3945);padding:.35em .5em;text-transform:uppercase;font-size:.92em;letter-spacing:.07em;border-bottom:1px solid #617483}
+.mmc-offline-track .offline-panel .panel-body{padding:.5em;display:flex;flex-direction:column;gap:.5em;overflow:auto;flex:1}
+/* Compact circular portraits; nameplate straddles the lower rim. */
+.mmc-offline-track .offline-panel .offline-driver-list{display:grid;grid-template-columns:repeat(auto-fill,minmax(66px,1fr));align-content:start;justify-items:center;gap:1em .3em;padding:.75em .35em 1em}
+.mmc-offline-track button.offline-driver{position:relative;display:grid;justify-items:center;align-content:start;width:100%;max-width:80px;min-width:0;background:none;border:0;border-radius:0;padding:0 0 .9em;outline:none;color:inherit;text-align:center}
+.mmc-offline-track .offline-driver-bubble{position:relative;display:block;width:clamp(46px,5vw,62px);aspect-ratio:1;flex:none}
+.mmc-offline-track .offline-driver-face{position:absolute;inset:0;display:grid;place-items:center;border:2px solid #9ca6ad;border-radius:50%;background:radial-gradient(circle at 35% 25%,#3d454b,#1b222a 67%,#12191f);box-shadow:inset 0 0 0 1px #101820,0 2px 4px #0007;overflow:hidden}
+.mmc-offline-track .offline-driver-photo{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;border-radius:50%}
+.mmc-offline-track .offline-driver-helmet{position:relative;display:block;width:77%;height:73%;background:linear-gradient(145deg,#676a6e 0%,#4a4d52 29%,#35383b 65%,#242628 100%);border:1px solid #9a9a9a;clip-path:polygon(1% 55%,3% 36%,11% 20%,23% 9%,38% 3%,58% 3%,73% 9%,85% 20%,92% 35%,90% 44%,100% 62%,98% 83%,84% 95%,49% 96%,24% 91%,8% 80%);border-radius:48% 48% 26% 34%;box-shadow:inset 0 2px 3px #b0b1b155,inset 0 -4px 5px #121416}
+.mmc-offline-track .offline-helmet-visor{position:absolute;left:24%;top:30%;width:75%;height:31%;background:linear-gradient(165deg,#909499 0%,#44484c 12%,#101316 34%,#171b20 80%,#393c40 100%);border:1px solid #1b1e21;border-radius:51% 13% 20% 47%;transform:rotate(5deg);box-shadow:0 1px 0 #7d808466}
+.mmc-offline-track .offline-helmet-vent{position:absolute;right:8%;bottom:16%;width:21%;height:8%;background:#1a1c1e;border-radius:2px;box-shadow:0 1px 0 #757779}
+.mmc-offline-track .offline-driver-name{position:absolute;left:50%;bottom:0;transform:translate(-50%,50%);z-index:1;width:max-content;min-width:75%;max-width:calc(100% + 15px);padding:.12em .42em;border:1px solid #a0a9ad;border-radius:4px;background:linear-gradient(#f0f2f3,#b7c0c7);box-shadow:0 2px 3px #0007;text-shadow:none;font-size:.83em;font-weight:800;line-height:1.2;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;color:#000}
+.mmc-offline-track .offline-driver-name[data-membership=member]{color:#08772c}
+.mmc-offline-track .offline-driver[aria-pressed=true] .offline-driver-face,.mmc-offline-track .offline-driver:focus-visible .offline-driver-face,.mmc-offline-track .offline-driver:active .offline-driver-face{border-color:#ffc55b;box-shadow:0 0 0 1px #fde2a3,0 0 7px #dfb04b88,inset 0 0 0 1px #242a30}
+.mmc-offline-track .offline-chat{background:#e9edf0;color:#20262c;text-shadow:none;flex:1;padding:.65em;overflow:auto;font-size:.9em}
+.mmc-offline-track .offline-chat p{margin:.2em 0 .55em}
+.mmc-offline-track .offline-notice{font-size:.78em;color:#b5c2cb;line-height:1.3}
+.mmc-offline-track .offline-controls{position:absolute;inset:auto 1% 1.5%;display:flex;align-items:end;justify-content:center;gap:.5em;pointer-events:none}
+.mmc-offline-track .offline-controls button{pointer-events:auto;touch-action:none;min-height:2.2em}
+.mmc-offline-track .offline-controls button[data-held=true]{background:#e5b24d;color:#201b15}
+.mmc-offline-track .offline-controls .pedal{padding:1.1em .7em;background:linear-gradient(#9ca9b0,#4b5c66);color:#0a1119;text-shadow:none;border:2px solid #d1dae0}
+.mmc-offline-track .offline-gear{display:flex;flex-wrap:wrap;gap:.3em;justify-content:center}
+.mmc-offline-track .offline-overlay{position:absolute;inset:0;display:grid;place-items:center;background:#0b111ba8;overflow:auto;padding:.6em}
+.mmc-offline-track .offline-dialog{width:min(93%,480px);padding:1.1em;background:linear-gradient(135deg,#334b5d,#141e2a);border:1px solid #a2bacb;border-radius:5px;box-shadow:0 12px 30px #0009}
+.mmc-offline-track .offline-dialog h2{font-size:1.35em;margin:0 0 .6em;color:#f6d18b}
+.mmc-offline-track .offline-dialog p{margin:.5em 0}
+.mmc-offline-track .offline-actions{display:flex;flex-wrap:wrap;gap:.45em;margin-top:.7em}
+.mmc-offline-track .offline-actions button{flex:1}
+.mmc-offline-track .offline-slip{border-collapse:collapse;width:100%;margin:.5em 0;font-variant-numeric:tabular-nums}
+.mmc-offline-track .offline-slip th,.mmc-offline-track .offline-slip td{text-align:left;padding:.3em;border-bottom:1px solid #65748355}
+.mmc-offline-track .offline-win{color:#9aeeb1}
+.mmc-offline-track .offline-loss{color:#ffaaaa}
+.mmc-offline-track[data-practice=true] .offline-bottom{height:auto;min-height:0;display:flex;padding:.45em;justify-content:space-between}
+.mmc-offline-track[data-practice=true] .offline-bottom .offline-panel{display:none}
+@media(max-width:640px){.mmc-offline-track .offline-bottom{min-height:88px;height:30%}.mmc-offline-track .offline-controls{gap:.2em}.mmc-offline-track .offline-controls button{padding:.35em}.mmc-offline-track .offline-controls .pedal{padding:.85em .48em}}
+
+/* Accepted pairings only; the existing left-hand panel is the queue. */
+.mmc-offline-track .offline-queue-entry{display:flex;flex-direction:column;gap:.5em;padding:.6em;background:linear-gradient(#3a4958,#202b35);border:1px solid #718596;border-radius:4px}
+.mmc-offline-track .offline-matchup{overflow-wrap:anywhere;font-size:.92em;color:#eaf3fb}
+.mmc-offline-track .offline-queue-state{color:#ffd38b;font-size:.8em}
+.mmc-offline-track .offline-driver:disabled,.mmc-offline-track button:disabled{cursor:default;opacity:.7}
+.mmc-offline-track .offline-dialog:focus{outline:none}
+.mmc-offline-track .offline-dialog>.offline-notice{display:block;margin:.75em 0}
+.mmc-offline-track .offline-dialog{max-height:100%;overflow:auto}
+
+/* Lobby-only split: track preview ends at the screen midpoint. */
+.mmc-offline-track[data-phase=lobby][data-practice=false] .offline-bottom{height:50%;min-height:0;flex:0 0 50%}
+/* Driver popup's lower-left corner is pinned to the clicked circle centre. */
+.mmc-offline-track .offline-driver-overlay{position:absolute;inset:0;z-index:4;display:block;padding:0;overflow:hidden;background:transparent}
+.mmc-offline-track .offline-driver-overlay .offline-dialog{position:absolute;width:236px;transform:translateY(-100%);margin:0;padding:.8em;display:flex;flex-direction:column;box-shadow:0 5px 20px #000b}
+.mmc-offline-track .offline-driver-overlay .offline-dialog h2{margin-bottom:.3em;font-size:1.17em}
+.mmc-offline-track .offline-driver-overlay .offline-actions{margin-top:.5em}
+
+.mmc-offline-track .offline-driver-overlay .offline-driver-popup-name{padding:.25em .45em;border:1px solid #a0a9ad;border-radius:4px;background:linear-gradient(#f0f2f3,#b7c0c7);color:#000;text-shadow:none;overflow-wrap:anywhere}
+.mmc-offline-track .offline-driver-overlay .offline-driver-popup-name[data-membership=member]{color:#08772c}
+
+/* Reuse the exact Service canvas, scale it down without warping or obscuring
+   the anchored dialog actions on narrow or short screen layouts. */
+.mmc-offline-track .offline-driver-overlay .offline-dialog>.offline-driver-car-preview{display:block;width:100%;height:auto;aspect-ratio:550/310;max-height:clamp(42px,calc(var(--driver-popup-height,320px) - 116px),124px);min-height:0;flex:0 1 auto;object-fit:contain;object-position:center;touch-action:auto;pointer-events:none}
+.mmc-offline-track .offline-driver-overlay .offline-dialog>h2,.mmc-offline-track .offline-driver-overlay .offline-dialog>p,.mmc-offline-track .offline-driver-overlay .offline-dialog>.offline-actions{flex:0 0 auto}
