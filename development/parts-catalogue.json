@@ -1,0 +1,3998 @@
+[
+  {
+    "id": "intake-01-bravex-r1",
+    "partId": "intake-01-bravex-r1",
+    "revision": "r1",
+    "enabled": true,
+    "brand": "Bravex",
+    "shopId": "rookline",
+    "family": "intake",
+    "slot": "intake",
+    "name": "Bravex Intake manifolds",
+    "category": "Intake & boost",
+    "type": "Intake manifolds",
+    "price": 90,
+    "initialCondition": 100,
+    "minimumRep": 0,
+    "fitmentModelIds": [
+      "01"
+    ],
+    "fitmentTransmissions": [
+      "manual",
+      "automatic"
+    ],
+    "physics": {
+      "low": 1.008,
+      "high": 1.059
+    },
+    "pitPrice": 99
+  },
+  {
+    "id": "intake-01-veltrix-r1",
+    "partId": "intake-01-veltrix-r1",
+    "revision": "r1",
+    "enabled": true,
+    "brand": "Veltrix",
+    "shopId": "vanta",
+    "family": "intake",
+    "slot": "intake",
+    "name": "Veltrix Intake manifolds",
+    "category": "Intake & boost",
+    "type": "Intake manifolds",
+    "price": 80,
+    "initialCondition": 100,
+    "minimumRep": 0,
+    "fitmentModelIds": [
+      "01"
+    ],
+    "fitmentTransmissions": [
+      "manual",
+      "automatic"
+    ],
+    "physics": {
+      "low": 0.94,
+      "high": 0.995
+    },
+    "pitPrice": 88
+  },
+  {
+    "id": "intake-01-korrin-r1",
+    "partId": "intake-01-korrin-r1",
+    "revision": "r1",
+    "enabled": true,
+    "brand": "Korrin",
+    "shopId": "overpass",
+    "family": "intake",
+    "slot": "intake",
+    "name": "Korrin Intake manifolds",
+    "category": "Intake & boost",
+    "type": "Intake manifolds",
+    "price": 100,
+    "initialCondition": 100,
+    "minimumRep": 0,
+    "fitmentModelIds": [
+      "01"
+    ],
+    "fitmentTransmissions": [
+      "manual",
+      "automatic"
+    ],
+    "physics": {
+      "low": 1.025,
+      "high": 1.075
+    },
+    "pitPrice": 110
+  },
+  {
+    "id": "intake-01-nexholt-r1",
+    "partId": "intake-01-nexholt-r1",
+    "revision": "r1",
+    "enabled": true,
+    "brand": "Nexholt",
+    "shopId": "rookline",
+    "family": "intake",
+    "slot": "intake",
+    "name": "Nexholt Intake manifolds",
+    "category": "Intake & boost",
+    "type": "Intake manifolds",
+    "price": 75,
+    "initialCondition": 100,
+    "minimumRep": 0,
+    "fitmentModelIds": [
+      "01"
+    ],
+    "fitmentTransmissions": [
+      "manual",
+      "automatic"
+    ],
+    "physics": {
+      "low": 0.974,
+      "high": 1.027
+    },
+    "pitPrice": 83
+  },
+  {
+    "id": "intake-01-tavrek-r1",
+    "partId": "intake-01-tavrek-r1",
+    "revision": "r1",
+    "enabled": true,
+    "brand": "Tavrek",
+    "shopId": "vanta",
+    "family": "intake",
+    "slot": "intake",
+    "name": "Tavrek Intake manifolds",
+    "category": "Intake & boost",
+    "type": "Intake manifolds",
+    "price": 85,
+    "initialCondition": 100,
+    "minimumRep": 0,
+    "fitmentModelIds": [
+      "01"
+    ],
+    "fitmentTransmissions": [
+      "manual",
+      "automatic"
+    ],
+    "physics": {
+      "low": 0.957,
+      "high": 1.011
+    },
+    "pitPrice": 94
+  },
+  {
+    "id": "intake-01-rivane-r1",
+    "partId": "intake-01-rivane-r1",
+    "revision": "r1",
+    "enabled": true,
+    "brand": "Rivane",
+    "shopId": "overpass",
+    "family": "intake",
+    "slot": "intake",
+    "name": "Rivane Intake manifolds",
+    "category": "Intake & boost",
+    "type": "Intake manifolds",
+    "price": 80,
+    "initialCondition": 100,
+    "minimumRep": 0,
+    "fitmentModelIds": [
+      "01"
+    ],
+    "fitmentTransmissions": [
+      "manual",
+      "automatic"
+    ],
+    "physics": {
+      "low": 0.991,
+      "high": 1.043
+    },
+    "pitPrice": 88
+  },
+  {
+    "id": "intake-02-bravex-r1",
+    "partId": "intake-02-bravex-r1",
+    "revision": "r1",
+    "enabled": true,
+    "brand": "Bravex",
+    "shopId": "rookline",
+    "family": "intake",
+    "slot": "intake",
+    "name": "Bravex Intake manifolds",
+    "category": "Intake & boost",
+    "type": "Intake manifolds",
+    "price": 80,
+    "initialCondition": 100,
+    "minimumRep": 0,
+    "fitmentModelIds": [
+      "02"
+    ],
+    "fitmentTransmissions": [
+      "manual",
+      "automatic"
+    ],
+    "physics": {
+      "low": 1.025,
+      "high": 1.075
+    },
+    "pitPrice": 88
+  },
+  {
+    "id": "intake-02-veltrix-r1",
+    "partId": "intake-02-veltrix-r1",
+    "revision": "r1",
+    "enabled": true,
+    "brand": "Veltrix",
+    "shopId": "vanta",
+    "family": "intake",
+    "slot": "intake",
+    "name": "Veltrix Intake manifolds",
+    "category": "Intake & boost",
+    "type": "Intake manifolds",
+    "price": 100,
+    "initialCondition": 100,
+    "minimumRep": 0,
+    "fitmentModelIds": [
+      "02"
+    ],
+    "fitmentTransmissions": [
+      "manual",
+      "automatic"
+    ],
+    "physics": {
+      "low": 0.974,
+      "high": 1.027
+    },
+    "pitPrice": 110
+  },
+  {
+    "id": "intake-02-korrin-r1",
+    "partId": "intake-02-korrin-r1",
+    "revision": "r1",
+    "enabled": true,
+    "brand": "Korrin",
+    "shopId": "overpass",
+    "family": "intake",
+    "slot": "intake",
+    "name": "Korrin Intake manifolds",
+    "category": "Intake & boost",
+    "type": "Intake manifolds",
+    "price": 75,
+    "initialCondition": 100,
+    "minimumRep": 0,
+    "fitmentModelIds": [
+      "02"
+    ],
+    "fitmentTransmissions": [
+      "manual",
+      "automatic"
+    ],
+    "physics": {
+      "low": 0.957,
+      "high": 1.011
+    },
+    "pitPrice": 83
+  },
+  {
+    "id": "intake-02-nexholt-r1",
+    "partId": "intake-02-nexholt-r1",
+    "revision": "r1",
+    "enabled": true,
+    "brand": "Nexholt",
+    "shopId": "rookline",
+    "family": "intake",
+    "slot": "intake",
+    "name": "Nexholt Intake manifolds",
+    "category": "Intake & boost",
+    "type": "Intake manifolds",
+    "price": 85,
+    "initialCondition": 100,
+    "minimumRep": 0,
+    "fitmentModelIds": [
+      "02"
+    ],
+    "fitmentTransmissions": [
+      "manual",
+      "automatic"
+    ],
+    "physics": {
+      "low": 0.991,
+      "high": 1.043
+    },
+    "pitPrice": 94
+  },
+  {
+    "id": "intake-02-tavrek-r1",
+    "partId": "intake-02-tavrek-r1",
+    "revision": "r1",
+    "enabled": true,
+    "brand": "Tavrek",
+    "shopId": "vanta",
+    "family": "intake",
+    "slot": "intake",
+    "name": "Tavrek Intake manifolds",
+    "category": "Intake & boost",
+    "type": "Intake manifolds",
+    "price": 80,
+    "initialCondition": 100,
+    "minimumRep": 0,
+    "fitmentModelIds": [
+      "02"
+    ],
+    "fitmentTransmissions": [
+      "manual",
+      "automatic"
+    ],
+    "physics": {
+      "low": 1.008,
+      "high": 1.059
+    },
+    "pitPrice": 88
+  },
+  {
+    "id": "intake-02-rivane-r1",
+    "partId": "intake-02-rivane-r1",
+    "revision": "r1",
+    "enabled": true,
+    "brand": "Rivane",
+    "shopId": "overpass",
+    "family": "intake",
+    "slot": "intake",
+    "name": "Rivane Intake manifolds",
+    "category": "Intake & boost",
+    "type": "Intake manifolds",
+    "price": 90,
+    "initialCondition": 100,
+    "minimumRep": 0,
+    "fitmentModelIds": [
+      "02"
+    ],
+    "fitmentTransmissions": [
+      "manual",
+      "automatic"
+    ],
+    "physics": {
+      "low": 0.94,
+      "high": 0.995
+    },
+    "pitPrice": 99
+  },
+  {
+    "id": "intake-03-bravex-r1",
+    "partId": "intake-03-bravex-r1",
+    "revision": "r1",
+    "enabled": true,
+    "brand": "Bravex",
+    "shopId": "rookline",
+    "family": "intake",
+    "slot": "intake",
+    "name": "Bravex Intake manifolds",
+    "category": "Intake & boost",
+    "type": "Intake manifolds",
+    "price": 100,
+    "initialCondition": 100,
+    "minimumRep": 0,
+    "fitmentModelIds": [
+      "03"
+    ],
+    "fitmentTransmissions": [
+      "manual",
+      "automatic"
+    ],
+    "physics": {
+      "low": 0.957,
+      "high": 1.011
+    },
+    "pitPrice": 110
+  },
+  {
+    "id": "intake-03-veltrix-r1",
+    "partId": "intake-03-veltrix-r1",
+    "revision": "r1",
+    "enabled": true,
+    "brand": "Veltrix",
+    "shopId": "vanta",
+    "family": "intake",
+    "slot": "intake",
+    "name": "Veltrix Intake manifolds",
+    "category": "Intake & boost",
+    "type": "Intake manifolds",
+    "price": 75,
+    "initialCondition": 100,
+    "minimumRep": 0,
+    "fitmentModelIds": [
+      "03"
+    ],
+    "fitmentTransmissions": [
+      "manual",
+      "automatic"
+    ],
+    "physics": {
+      "low": 0.991,
+      "high": 1.043
+    },
+    "pitPrice": 83
+  },
+  {
+    "id": "intake-03-korrin-r1",
+    "partId": "intake-03-korrin-r1",
+    "revision": "r1",
+    "enabled": true,
+    "brand": "Korrin",
+    "shopId": "overpass",
+    "family": "intake",
+    "slot": "intake",
+    "name": "Korrin Intake manifolds",
+    "category": "Intake & boost",
+    "type": "Intake manifolds",
+    "price": 85,
+    "initialCondition": 100,
+    "minimumRep": 0,
+    "fitmentModelIds": [
+      "03"
+    ],
+    "fitmentTransmissions": [
+      "manual",
+      "automatic"
+    ],
+    "physics": {
+      "low": 1.008,
+      "high": 1.059
+    },
+    "pitPrice": 94
+  },
+  {
+    "id": "intake-03-nexholt-r1",
+    "partId": "intake-03-nexholt-r1",
+    "revision": "r1",
+    "enabled": true,
+    "brand": "Nexholt",
+    "shopId": "rookline",
+    "family": "intake",
+    "slot": "intake",
+    "name": "Nexholt Intake manifolds",
+    "category": "Intake & boost",
+    "type": "Intake manifolds",
+    "price": 80,
+    "initialCondition": 100,
+    "minimumRep": 0,
+    "fitmentModelIds": [
+      "03"
+    ],
+    "fitmentTransmissions": [
+      "manual",
+      "automatic"
+    ],
+    "physics": {
+      "low": 0.94,
+      "high": 0.995
+    },
+    "pitPrice": 88
+  },
+  {
+    "id": "intake-03-tavrek-r1",
+    "partId": "intake-03-tavrek-r1",
+    "revision": "r1",
+    "enabled": true,
+    "brand": "Tavrek",
+    "shopId": "vanta",
+    "family": "intake",
+    "slot": "intake",
+    "name": "Tavrek Intake manifolds",
+    "category": "Intake & boost",
+    "type": "Intake manifolds",
+    "price": 90,
+    "initialCondition": 100,
+    "minimumRep": 0,
+    "fitmentModelIds": [
+      "03"
+    ],
+    "fitmentTransmissions": [
+      "manual",
+      "automatic"
+    ],
+    "physics": {
+      "low": 1.025,
+      "high": 1.075
+    },
+    "pitPrice": 99
+  },
+  {
+    "id": "intake-03-rivane-r1",
+    "partId": "intake-03-rivane-r1",
+    "revision": "r1",
+    "enabled": true,
+    "brand": "Rivane",
+    "shopId": "overpass",
+    "family": "intake",
+    "slot": "intake",
+    "name": "Rivane Intake manifolds",
+    "category": "Intake & boost",
+    "type": "Intake manifolds",
+    "price": 80,
+    "initialCondition": 100,
+    "minimumRep": 0,
+    "fitmentModelIds": [
+      "03"
+    ],
+    "fitmentTransmissions": [
+      "manual",
+      "automatic"
+    ],
+    "physics": {
+      "low": 0.974,
+      "high": 1.027
+    },
+    "pitPrice": 88
+  },
+  {
+    "id": "exhaust-01-bravex-r1",
+    "partId": "exhaust-01-bravex-r1",
+    "revision": "r1",
+    "enabled": true,
+    "brand": "Bravex",
+    "shopId": "rookline",
+    "family": "exhaust",
+    "slot": "exhaust",
+    "name": "Bravex Headers",
+    "category": "Exhaust & cooling",
+    "type": "Headers",
+    "price": 130,
+    "initialCondition": 100,
+    "minimumRep": 0,
+    "fitmentModelIds": [
+      "01"
+    ],
+    "fitmentTransmissions": [
+      "manual",
+      "automatic"
+    ],
+    "physics": {
+      "low": 0.955,
+      "high": 1.021
+    },
+    "pitPrice": 143
+  },
+  {
+    "id": "exhaust-01-veltrix-r1",
+    "partId": "exhaust-01-veltrix-r1",
+    "revision": "r1",
+    "enabled": true,
+    "brand": "Veltrix",
+    "shopId": "vanta",
+    "family": "exhaust",
+    "slot": "exhaust",
+    "name": "Veltrix Headers",
+    "category": "Exhaust & cooling",
+    "type": "Headers",
+    "price": 95,
+    "initialCondition": 100,
+    "minimumRep": 0,
+    "fitmentModelIds": [
+      "01"
+    ],
+    "fitmentTransmissions": [
+      "manual",
+      "automatic"
+    ],
+    "physics": {
+      "low": 1.015,
+      "high": 1.085
+    },
+    "pitPrice": 105
+  },
+  {
+    "id": "exhaust-01-korrin-r1",
+    "partId": "exhaust-01-korrin-r1",
+    "revision": "r1",
+    "enabled": true,
+    "brand": "Korrin",
+    "shopId": "overpass",
+    "family": "exhaust",
+    "slot": "exhaust",
+    "name": "Korrin Headers",
+    "category": "Exhaust & cooling",
+    "type": "Headers",
+    "price": 110,
+    "initialCondition": 100,
+    "minimumRep": 0,
+    "fitmentModelIds": [
+      "01"
+    ],
+    "fitmentTransmissions": [
+      "manual",
+      "automatic"
+    ],
+    "physics": {
+      "low": 0.97,
+      "high": 1.037
+    },
+    "pitPrice": 121
+  },
+  {
+    "id": "exhaust-01-nexholt-r1",
+    "partId": "exhaust-01-nexholt-r1",
+    "revision": "r1",
+    "enabled": true,
+    "brand": "Nexholt",
+    "shopId": "rookline",
+    "family": "exhaust",
+    "slot": "exhaust",
+    "name": "Nexholt Headers",
+    "category": "Exhaust & cooling",
+    "type": "Headers",
+    "price": 105,
+    "initialCondition": 100,
+    "minimumRep": 0,
+    "fitmentModelIds": [
+      "01"
+    ],
+    "fitmentTransmissions": [
+      "manual",
+      "automatic"
+    ],
+    "physics": {
+      "low": 0.94,
+      "high": 1.005
+    },
+    "pitPrice": 116
+  },
+  {
+    "id": "exhaust-01-tavrek-r1",
+    "partId": "exhaust-01-tavrek-r1",
+    "revision": "r1",
+    "enabled": true,
+    "brand": "Tavrek",
+    "shopId": "vanta",
+    "family": "exhaust",
+    "slot": "exhaust",
+    "name": "Tavrek Headers",
+    "category": "Exhaust & cooling",
+    "type": "Headers",
+    "price": 120,
+    "initialCondition": 100,
+    "minimumRep": 0,
+    "fitmentModelIds": [
+      "01"
+    ],
+    "fitmentTransmissions": [
+      "manual",
+      "automatic"
+    ],
+    "physics": {
+      "low": 1,
+      "high": 1.069
+    },
+    "pitPrice": 132
+  },
+  {
+    "id": "exhaust-01-rivane-r1",
+    "partId": "exhaust-01-rivane-r1",
+    "revision": "r1",
+    "enabled": true,
+    "brand": "Rivane",
+    "shopId": "overpass",
+    "family": "exhaust",
+    "slot": "exhaust",
+    "name": "Rivane Headers",
+    "category": "Exhaust & cooling",
+    "type": "Headers",
+    "price": 100,
+    "initialCondition": 100,
+    "minimumRep": 0,
+    "fitmentModelIds": [
+      "01"
+    ],
+    "fitmentTransmissions": [
+      "manual",
+      "automatic"
+    ],
+    "physics": {
+      "low": 0.985,
+      "high": 1.053
+    },
+    "pitPrice": 110
+  },
+  {
+    "id": "exhaust-02-bravex-r1",
+    "partId": "exhaust-02-bravex-r1",
+    "revision": "r1",
+    "enabled": true,
+    "brand": "Bravex",
+    "shopId": "rookline",
+    "family": "exhaust",
+    "slot": "exhaust",
+    "name": "Bravex Headers",
+    "category": "Exhaust & cooling",
+    "type": "Headers",
+    "price": 95,
+    "initialCondition": 100,
+    "minimumRep": 0,
+    "fitmentModelIds": [
+      "02"
+    ],
+    "fitmentTransmissions": [
+      "manual",
+      "automatic"
+    ],
+    "physics": {
+      "low": 0.97,
+      "high": 1.037
+    },
+    "pitPrice": 105
+  },
+  {
+    "id": "exhaust-02-veltrix-r1",
+    "partId": "exhaust-02-veltrix-r1",
+    "revision": "r1",
+    "enabled": true,
+    "brand": "Veltrix",
+    "shopId": "vanta",
+    "family": "exhaust",
+    "slot": "exhaust",
+    "name": "Veltrix Headers",
+    "category": "Exhaust & cooling",
+    "type": "Headers",
+    "price": 110,
+    "initialCondition": 100,
+    "minimumRep": 0,
+    "fitmentModelIds": [
+      "02"
+    ],
+    "fitmentTransmissions": [
+      "manual",
+      "automatic"
+    ],
+    "physics": {
+      "low": 0.94,
+      "high": 1.005
+    },
+    "pitPrice": 121
+  },
+  {
+    "id": "exhaust-02-korrin-r1",
+    "partId": "exhaust-02-korrin-r1",
+    "revision": "r1",
+    "enabled": true,
+    "brand": "Korrin",
+    "shopId": "overpass",
+    "family": "exhaust",
+    "slot": "exhaust",
+    "name": "Korrin Headers",
+    "category": "Exhaust & cooling",
+    "type": "Headers",
+    "price": 105,
+    "initialCondition": 100,
+    "minimumRep": 0,
+    "fitmentModelIds": [
+      "02"
+    ],
+    "fitmentTransmissions": [
+      "manual",
+      "automatic"
+    ],
+    "physics": {
+      "low": 1,
+      "high": 1.069
+    },
+    "pitPrice": 116
+  },
+  {
+    "id": "exhaust-02-nexholt-r1",
+    "partId": "exhaust-02-nexholt-r1",
+    "revision": "r1",
+    "enabled": true,
+    "brand": "Nexholt",
+    "shopId": "rookline",
+    "family": "exhaust",
+    "slot": "exhaust",
+    "name": "Nexholt Headers",
+    "category": "Exhaust & cooling",
+    "type": "Headers",
+    "price": 120,
+    "initialCondition": 100,
+    "minimumRep": 0,
+    "fitmentModelIds": [
+      "02"
+    ],
+    "fitmentTransmissions": [
+      "manual",
+      "automatic"
+    ],
+    "physics": {
+      "low": 0.985,
+      "high": 1.053
+    },
+    "pitPrice": 132
+  },
+  {
+    "id": "exhaust-02-tavrek-r1",
+    "partId": "exhaust-02-tavrek-r1",
+    "revision": "r1",
+    "enabled": true,
+    "brand": "Tavrek",
+    "shopId": "vanta",
+    "family": "exhaust",
+    "slot": "exhaust",
+    "name": "Tavrek Headers",
+    "category": "Exhaust & cooling",
+    "type": "Headers",
+    "price": 100,
+    "initialCondition": 100,
+    "minimumRep": 0,
+    "fitmentModelIds": [
+      "02"
+    ],
+    "fitmentTransmissions": [
+      "manual",
+      "automatic"
+    ],
+    "physics": {
+      "low": 0.955,
+      "high": 1.021
+    },
+    "pitPrice": 110
+  },
+  {
+    "id": "exhaust-02-rivane-r1",
+    "partId": "exhaust-02-rivane-r1",
+    "revision": "r1",
+    "enabled": true,
+    "brand": "Rivane",
+    "shopId": "overpass",
+    "family": "exhaust",
+    "slot": "exhaust",
+    "name": "Rivane Headers",
+    "category": "Exhaust & cooling",
+    "type": "Headers",
+    "price": 130,
+    "initialCondition": 100,
+    "minimumRep": 0,
+    "fitmentModelIds": [
+      "02"
+    ],
+    "fitmentTransmissions": [
+      "manual",
+      "automatic"
+    ],
+    "physics": {
+      "low": 1.015,
+      "high": 1.085
+    },
+    "pitPrice": 143
+  },
+  {
+    "id": "exhaust-03-bravex-r1",
+    "partId": "exhaust-03-bravex-r1",
+    "revision": "r1",
+    "enabled": true,
+    "brand": "Bravex",
+    "shopId": "rookline",
+    "family": "exhaust",
+    "slot": "exhaust",
+    "name": "Bravex Headers",
+    "category": "Exhaust & cooling",
+    "type": "Headers",
+    "price": 110,
+    "initialCondition": 100,
+    "minimumRep": 0,
+    "fitmentModelIds": [
+      "03"
+    ],
+    "fitmentTransmissions": [
+      "manual",
+      "automatic"
+    ],
+    "physics": {
+      "low": 1,
+      "high": 1.069
+    },
+    "pitPrice": 121
+  },
+  {
+    "id": "exhaust-03-veltrix-r1",
+    "partId": "exhaust-03-veltrix-r1",
+    "revision": "r1",
+    "enabled": true,
+    "brand": "Veltrix",
+    "shopId": "vanta",
+    "family": "exhaust",
+    "slot": "exhaust",
+    "name": "Veltrix Headers",
+    "category": "Exhaust & cooling",
+    "type": "Headers",
+    "price": 105,
+    "initialCondition": 100,
+    "minimumRep": 0,
+    "fitmentModelIds": [
+      "03"
+    ],
+    "fitmentTransmissions": [
+      "manual",
+      "automatic"
+    ],
+    "physics": {
+      "low": 0.985,
+      "high": 1.053
+    },
+    "pitPrice": 116
+  },
+  {
+    "id": "exhaust-03-korrin-r1",
+    "partId": "exhaust-03-korrin-r1",
+    "revision": "r1",
+    "enabled": true,
+    "brand": "Korrin",
+    "shopId": "overpass",
+    "family": "exhaust",
+    "slot": "exhaust",
+    "name": "Korrin Headers",
+    "category": "Exhaust & cooling",
+    "type": "Headers",
+    "price": 120,
+    "initialCondition": 100,
+    "minimumRep": 0,
+    "fitmentModelIds": [
+      "03"
+    ],
+    "fitmentTransmissions": [
+      "manual",
+      "automatic"
+    ],
+    "physics": {
+      "low": 0.955,
+      "high": 1.021
+    },
+    "pitPrice": 132
+  },
+  {
+    "id": "exhaust-03-nexholt-r1",
+    "partId": "exhaust-03-nexholt-r1",
+    "revision": "r1",
+    "enabled": true,
+    "brand": "Nexholt",
+    "shopId": "rookline",
+    "family": "exhaust",
+    "slot": "exhaust",
+    "name": "Nexholt Headers",
+    "category": "Exhaust & cooling",
+    "type": "Headers",
+    "price": 100,
+    "initialCondition": 100,
+    "minimumRep": 0,
+    "fitmentModelIds": [
+      "03"
+    ],
+    "fitmentTransmissions": [
+      "manual",
+      "automatic"
+    ],
+    "physics": {
+      "low": 1.015,
+      "high": 1.085
+    },
+    "pitPrice": 110
+  },
+  {
+    "id": "exhaust-03-tavrek-r1",
+    "partId": "exhaust-03-tavrek-r1",
+    "revision": "r1",
+    "enabled": true,
+    "brand": "Tavrek",
+    "shopId": "vanta",
+    "family": "exhaust",
+    "slot": "exhaust",
+    "name": "Tavrek Headers",
+    "category": "Exhaust & cooling",
+    "type": "Headers",
+    "price": 130,
+    "initialCondition": 100,
+    "minimumRep": 0,
+    "fitmentModelIds": [
+      "03"
+    ],
+    "fitmentTransmissions": [
+      "manual",
+      "automatic"
+    ],
+    "physics": {
+      "low": 0.97,
+      "high": 1.037
+    },
+    "pitPrice": 143
+  },
+  {
+    "id": "exhaust-03-rivane-r1",
+    "partId": "exhaust-03-rivane-r1",
+    "revision": "r1",
+    "enabled": true,
+    "brand": "Rivane",
+    "shopId": "overpass",
+    "family": "exhaust",
+    "slot": "exhaust",
+    "name": "Rivane Headers",
+    "category": "Exhaust & cooling",
+    "type": "Headers",
+    "price": 95,
+    "initialCondition": 100,
+    "minimumRep": 0,
+    "fitmentModelIds": [
+      "03"
+    ],
+    "fitmentTransmissions": [
+      "manual",
+      "automatic"
+    ],
+    "physics": {
+      "low": 0.94,
+      "high": 1.005
+    },
+    "pitPrice": 105
+  },
+  {
+    "id": "cam-01-bravex-r1",
+    "partId": "cam-01-bravex-r1",
+    "revision": "r1",
+    "enabled": true,
+    "brand": "Bravex",
+    "shopId": "rookline",
+    "family": "cam",
+    "slot": "cam",
+    "name": "Bravex Camshafts",
+    "category": "Engine",
+    "type": "Camshafts",
+    "price": 165,
+    "initialCondition": 100,
+    "minimumRep": 0,
+    "fitmentModelIds": [
+      "01"
+    ],
+    "fitmentTransmissions": [
+      "manual",
+      "automatic"
+    ],
+    "physics": {
+      "low": 0.941,
+      "high": 1.096
+    },
+    "pitPrice": 182
+  },
+  {
+    "id": "cam-01-veltrix-r1",
+    "partId": "cam-01-veltrix-r1",
+    "revision": "r1",
+    "enabled": true,
+    "brand": "Veltrix",
+    "shopId": "vanta",
+    "family": "cam",
+    "slot": "cam",
+    "name": "Veltrix Camshafts",
+    "category": "Engine",
+    "type": "Camshafts",
+    "price": 155,
+    "initialCondition": 100,
+    "minimumRep": 0,
+    "fitmentModelIds": [
+      "01"
+    ],
+    "fitmentTransmissions": [
+      "manual",
+      "automatic"
+    ],
+    "physics": {
+      "low": 0.887,
+      "high": 1.042
+    },
+    "pitPrice": 171
+  },
+  {
+    "id": "cam-01-korrin-r1",
+    "partId": "cam-01-korrin-r1",
+    "revision": "r1",
+    "enabled": true,
+    "brand": "Korrin",
+    "shopId": "overpass",
+    "family": "cam",
+    "slot": "cam",
+    "name": "Korrin Camshafts",
+    "category": "Engine",
+    "type": "Camshafts",
+    "price": 175,
+    "initialCondition": 100,
+    "minimumRep": 0,
+    "fitmentModelIds": [
+      "01"
+    ],
+    "fitmentTransmissions": [
+      "manual",
+      "automatic"
+    ],
+    "physics": {
+      "low": 0.86,
+      "high": 1.015
+    },
+    "pitPrice": 193
+  },
+  {
+    "id": "cam-01-nexholt-r1",
+    "partId": "cam-01-nexholt-r1",
+    "revision": "r1",
+    "enabled": true,
+    "brand": "Nexholt",
+    "shopId": "rookline",
+    "family": "cam",
+    "slot": "cam",
+    "name": "Nexholt Camshafts",
+    "category": "Engine",
+    "type": "Camshafts",
+    "price": 145,
+    "initialCondition": 100,
+    "minimumRep": 0,
+    "fitmentModelIds": [
+      "01"
+    ],
+    "fitmentTransmissions": [
+      "manual",
+      "automatic"
+    ],
+    "physics": {
+      "low": 0.968,
+      "high": 1.123
+    },
+    "pitPrice": 160
+  },
+  {
+    "id": "cam-01-tavrek-r1",
+    "partId": "cam-01-tavrek-r1",
+    "revision": "r1",
+    "enabled": true,
+    "brand": "Tavrek",
+    "shopId": "vanta",
+    "family": "cam",
+    "slot": "cam",
+    "name": "Tavrek Camshafts",
+    "category": "Engine",
+    "type": "Camshafts",
+    "price": 190,
+    "initialCondition": 100,
+    "minimumRep": 0,
+    "fitmentModelIds": [
+      "01"
+    ],
+    "fitmentTransmissions": [
+      "manual",
+      "automatic"
+    ],
+    "physics": {
+      "low": 0.995,
+      "high": 1.15
+    },
+    "pitPrice": 209
+  },
+  {
+    "id": "cam-01-rivane-r1",
+    "partId": "cam-01-rivane-r1",
+    "revision": "r1",
+    "enabled": true,
+    "brand": "Rivane",
+    "shopId": "overpass",
+    "family": "cam",
+    "slot": "cam",
+    "name": "Rivane Camshafts",
+    "category": "Engine",
+    "type": "Camshafts",
+    "price": 140,
+    "initialCondition": 100,
+    "minimumRep": 0,
+    "fitmentModelIds": [
+      "01"
+    ],
+    "fitmentTransmissions": [
+      "manual",
+      "automatic"
+    ],
+    "physics": {
+      "low": 0.914,
+      "high": 1.069
+    },
+    "pitPrice": 154
+  },
+  {
+    "id": "cam-02-bravex-r1",
+    "partId": "cam-02-bravex-r1",
+    "revision": "r1",
+    "enabled": true,
+    "brand": "Bravex",
+    "shopId": "rookline",
+    "family": "cam",
+    "slot": "cam",
+    "name": "Bravex Camshafts",
+    "category": "Engine",
+    "type": "Camshafts",
+    "price": 155,
+    "initialCondition": 100,
+    "minimumRep": 0,
+    "fitmentModelIds": [
+      "02"
+    ],
+    "fitmentTransmissions": [
+      "manual",
+      "automatic"
+    ],
+    "physics": {
+      "low": 0.86,
+      "high": 1.015
+    },
+    "pitPrice": 171
+  },
+  {
+    "id": "cam-02-veltrix-r1",
+    "partId": "cam-02-veltrix-r1",
+    "revision": "r1",
+    "enabled": true,
+    "brand": "Veltrix",
+    "shopId": "vanta",
+    "family": "cam",
+    "slot": "cam",
+    "name": "Veltrix Camshafts",
+    "category": "Engine",
+    "type": "Camshafts",
+    "price": 175,
+    "initialCondition": 100,
+    "minimumRep": 0,
+    "fitmentModelIds": [
+      "02"
+    ],
+    "fitmentTransmissions": [
+      "manual",
+      "automatic"
+    ],
+    "physics": {
+      "low": 0.968,
+      "high": 1.123
+    },
+    "pitPrice": 193
+  },
+  {
+    "id": "cam-02-korrin-r1",
+    "partId": "cam-02-korrin-r1",
+    "revision": "r1",
+    "enabled": true,
+    "brand": "Korrin",
+    "shopId": "overpass",
+    "family": "cam",
+    "slot": "cam",
+    "name": "Korrin Camshafts",
+    "category": "Engine",
+    "type": "Camshafts",
+    "price": 145,
+    "initialCondition": 100,
+    "minimumRep": 0,
+    "fitmentModelIds": [
+      "02"
+    ],
+    "fitmentTransmissions": [
+      "manual",
+      "automatic"
+    ],
+    "physics": {
+      "low": 0.995,
+      "high": 1.15
+    },
+    "pitPrice": 160
+  },
+  {
+    "id": "cam-02-nexholt-r1",
+    "partId": "cam-02-nexholt-r1",
+    "revision": "r1",
+    "enabled": true,
+    "brand": "Nexholt",
+    "shopId": "rookline",
+    "family": "cam",
+    "slot": "cam",
+    "name": "Nexholt Camshafts",
+    "category": "Engine",
+    "type": "Camshafts",
+    "price": 190,
+    "initialCondition": 100,
+    "minimumRep": 0,
+    "fitmentModelIds": [
+      "02"
+    ],
+    "fitmentTransmissions": [
+      "manual",
+      "automatic"
+    ],
+    "physics": {
+      "low": 0.914,
+      "high": 1.069
+    },
+    "pitPrice": 209
+  },
+  {
+    "id": "cam-02-tavrek-r1",
+    "partId": "cam-02-tavrek-r1",
+    "revision": "r1",
+    "enabled": true,
+    "brand": "Tavrek",
+    "shopId": "vanta",
+    "family": "cam",
+    "slot": "cam",
+    "name": "Tavrek Camshafts",
+    "category": "Engine",
+    "type": "Camshafts",
+    "price": 140,
+    "initialCondition": 100,
+    "minimumRep": 0,
+    "fitmentModelIds": [
+      "02"
+    ],
+    "fitmentTransmissions": [
+      "manual",
+      "automatic"
+    ],
+    "physics": {
+      "low": 0.941,
+      "high": 1.096
+    },
+    "pitPrice": 154
+  },
+  {
+    "id": "cam-02-rivane-r1",
+    "partId": "cam-02-rivane-r1",
+    "revision": "r1",
+    "enabled": true,
+    "brand": "Rivane",
+    "shopId": "overpass",
+    "family": "cam",
+    "slot": "cam",
+    "name": "Rivane Camshafts",
+    "category": "Engine",
+    "type": "Camshafts",
+    "price": 165,
+    "initialCondition": 100,
+    "minimumRep": 0,
+    "fitmentModelIds": [
+      "02"
+    ],
+    "fitmentTransmissions": [
+      "manual",
+      "automatic"
+    ],
+    "physics": {
+      "low": 0.887,
+      "high": 1.042
+    },
+    "pitPrice": 182
+  },
+  {
+    "id": "cam-03-bravex-r1",
+    "partId": "cam-03-bravex-r1",
+    "revision": "r1",
+    "enabled": true,
+    "brand": "Bravex",
+    "shopId": "rookline",
+    "family": "cam",
+    "slot": "cam",
+    "name": "Bravex Camshafts",
+    "category": "Engine",
+    "type": "Camshafts",
+    "price": 175,
+    "initialCondition": 100,
+    "minimumRep": 0,
+    "fitmentModelIds": [
+      "03"
+    ],
+    "fitmentTransmissions": [
+      "manual",
+      "automatic"
+    ],
+    "physics": {
+      "low": 0.995,
+      "high": 1.15
+    },
+    "pitPrice": 193
+  },
+  {
+    "id": "cam-03-veltrix-r1",
+    "partId": "cam-03-veltrix-r1",
+    "revision": "r1",
+    "enabled": true,
+    "brand": "Veltrix",
+    "shopId": "vanta",
+    "family": "cam",
+    "slot": "cam",
+    "name": "Veltrix Camshafts",
+    "category": "Engine",
+    "type": "Camshafts",
+    "price": 145,
+    "initialCondition": 100,
+    "minimumRep": 0,
+    "fitmentModelIds": [
+      "03"
+    ],
+    "fitmentTransmissions": [
+      "manual",
+      "automatic"
+    ],
+    "physics": {
+      "low": 0.914,
+      "high": 1.069
+    },
+    "pitPrice": 160
+  },
+  {
+    "id": "cam-03-korrin-r1",
+    "partId": "cam-03-korrin-r1",
+    "revision": "r1",
+    "enabled": true,
+    "brand": "Korrin",
+    "shopId": "overpass",
+    "family": "cam",
+    "slot": "cam",
+    "name": "Korrin Camshafts",
+    "category": "Engine",
+    "type": "Camshafts",
+    "price": 190,
+    "initialCondition": 100,
+    "minimumRep": 0,
+    "fitmentModelIds": [
+      "03"
+    ],
+    "fitmentTransmissions": [
+      "manual",
+      "automatic"
+    ],
+    "physics": {
+      "low": 0.941,
+      "high": 1.096
+    },
+    "pitPrice": 209
+  },
+  {
+    "id": "cam-03-nexholt-r1",
+    "partId": "cam-03-nexholt-r1",
+    "revision": "r1",
+    "enabled": true,
+    "brand": "Nexholt",
+    "shopId": "rookline",
+    "family": "cam",
+    "slot": "cam",
+    "name": "Nexholt Camshafts",
+    "category": "Engine",
+    "type": "Camshafts",
+    "price": 140,
+    "initialCondition": 100,
+    "minimumRep": 0,
+    "fitmentModelIds": [
+      "03"
+    ],
+    "fitmentTransmissions": [
+      "manual",
+      "automatic"
+    ],
+    "physics": {
+      "low": 0.887,
+      "high": 1.042
+    },
+    "pitPrice": 154
+  },
+  {
+    "id": "cam-03-tavrek-r1",
+    "partId": "cam-03-tavrek-r1",
+    "revision": "r1",
+    "enabled": true,
+    "brand": "Tavrek",
+    "shopId": "vanta",
+    "family": "cam",
+    "slot": "cam",
+    "name": "Tavrek Camshafts",
+    "category": "Engine",
+    "type": "Camshafts",
+    "price": 165,
+    "initialCondition": 100,
+    "minimumRep": 0,
+    "fitmentModelIds": [
+      "03"
+    ],
+    "fitmentTransmissions": [
+      "manual",
+      "automatic"
+    ],
+    "physics": {
+      "low": 0.86,
+      "high": 1.015
+    },
+    "pitPrice": 182
+  },
+  {
+    "id": "cam-03-rivane-r1",
+    "partId": "cam-03-rivane-r1",
+    "revision": "r1",
+    "enabled": true,
+    "brand": "Rivane",
+    "shopId": "overpass",
+    "family": "cam",
+    "slot": "cam",
+    "name": "Rivane Camshafts",
+    "category": "Engine",
+    "type": "Camshafts",
+    "price": 155,
+    "initialCondition": 100,
+    "minimumRep": 0,
+    "fitmentModelIds": [
+      "03"
+    ],
+    "fitmentTransmissions": [
+      "manual",
+      "automatic"
+    ],
+    "physics": {
+      "low": 0.968,
+      "high": 1.123
+    },
+    "pitPrice": 171
+  },
+  {
+    "id": "clutch-01-bravex-r1",
+    "partId": "clutch-01-bravex-r1",
+    "revision": "r1",
+    "enabled": true,
+    "brand": "Bravex",
+    "shopId": "rookline",
+    "family": "clutch",
+    "slot": "coupler",
+    "name": "Bravex Clutches",
+    "category": "Drivetrain",
+    "type": "Clutches",
+    "price": 140,
+    "initialCondition": 100,
+    "minimumRep": 0,
+    "fitmentModelIds": [
+      "01"
+    ],
+    "fitmentTransmissions": [
+      "manual"
+    ],
+    "physics": {
+      "clamp": 0.92,
+      "heat": 0.95
+    },
+    "pitPrice": 154
+  },
+  {
+    "id": "clutch-01-veltrix-r1",
+    "partId": "clutch-01-veltrix-r1",
+    "revision": "r1",
+    "enabled": true,
+    "brand": "Veltrix",
+    "shopId": "vanta",
+    "family": "clutch",
+    "slot": "coupler",
+    "name": "Veltrix Clutches",
+    "category": "Drivetrain",
+    "type": "Clutches",
+    "price": 120,
+    "initialCondition": 100,
+    "minimumRep": 0,
+    "fitmentModelIds": [
+      "01"
+    ],
+    "fitmentTransmissions": [
+      "manual"
+    ],
+    "physics": {
+      "clamp": 1.358,
+      "heat": 1.31
+    },
+    "pitPrice": 132
+  },
+  {
+    "id": "clutch-01-korrin-r1",
+    "partId": "clutch-01-korrin-r1",
+    "revision": "r1",
+    "enabled": true,
+    "brand": "Korrin",
+    "shopId": "overpass",
+    "family": "clutch",
+    "slot": "coupler",
+    "name": "Korrin Clutches",
+    "category": "Drivetrain",
+    "type": "Clutches",
+    "price": 155,
+    "initialCondition": 100,
+    "minimumRep": 0,
+    "fitmentModelIds": [
+      "01"
+    ],
+    "fitmentTransmissions": [
+      "manual"
+    ],
+    "physics": {
+      "clamp": 1.504,
+      "heat": 1.43
+    },
+    "pitPrice": 171
+  },
+  {
+    "id": "clutch-01-nexholt-r1",
+    "partId": "clutch-01-nexholt-r1",
+    "revision": "r1",
+    "enabled": true,
+    "brand": "Nexholt",
+    "shopId": "rookline",
+    "family": "clutch",
+    "slot": "coupler",
+    "name": "Nexholt Clutches",
+    "category": "Drivetrain",
+    "type": "Clutches",
+    "price": 110,
+    "initialCondition": 100,
+    "minimumRep": 0,
+    "fitmentModelIds": [
+      "01"
+    ],
+    "fitmentTransmissions": [
+      "manual"
+    ],
+    "physics": {
+      "clamp": 1.066,
+      "heat": 1.07
+    },
+    "pitPrice": 121
+  },
+  {
+    "id": "clutch-01-tavrek-r1",
+    "partId": "clutch-01-tavrek-r1",
+    "revision": "r1",
+    "enabled": true,
+    "brand": "Tavrek",
+    "shopId": "vanta",
+    "family": "clutch",
+    "slot": "coupler",
+    "name": "Tavrek Clutches",
+    "category": "Drivetrain",
+    "type": "Clutches",
+    "price": 135,
+    "initialCondition": 100,
+    "minimumRep": 0,
+    "fitmentModelIds": [
+      "01"
+    ],
+    "fitmentTransmissions": [
+      "manual"
+    ],
+    "physics": {
+      "clamp": 1.212,
+      "heat": 1.19
+    },
+    "pitPrice": 149
+  },
+  {
+    "id": "clutch-01-rivane-r1",
+    "partId": "clutch-01-rivane-r1",
+    "revision": "r1",
+    "enabled": true,
+    "brand": "Rivane",
+    "shopId": "overpass",
+    "family": "clutch",
+    "slot": "coupler",
+    "name": "Rivane Clutches",
+    "category": "Drivetrain",
+    "type": "Clutches",
+    "price": 125,
+    "initialCondition": 100,
+    "minimumRep": 0,
+    "fitmentModelIds": [
+      "01"
+    ],
+    "fitmentTransmissions": [
+      "manual"
+    ],
+    "physics": {
+      "clamp": 1.65,
+      "heat": 1.55
+    },
+    "pitPrice": 138
+  },
+  {
+    "id": "clutch-02-bravex-r1",
+    "partId": "clutch-02-bravex-r1",
+    "revision": "r1",
+    "enabled": true,
+    "brand": "Bravex",
+    "shopId": "rookline",
+    "family": "clutch",
+    "slot": "coupler",
+    "name": "Bravex Clutches",
+    "category": "Drivetrain",
+    "type": "Clutches",
+    "price": 120,
+    "initialCondition": 100,
+    "minimumRep": 0,
+    "fitmentModelIds": [
+      "02"
+    ],
+    "fitmentTransmissions": [
+      "manual"
+    ],
+    "physics": {
+      "clamp": 1.504,
+      "heat": 1.43
+    },
+    "pitPrice": 132
+  },
+  {
+    "id": "clutch-02-veltrix-r1",
+    "partId": "clutch-02-veltrix-r1",
+    "revision": "r1",
+    "enabled": true,
+    "brand": "Veltrix",
+    "shopId": "vanta",
+    "family": "clutch",
+    "slot": "coupler",
+    "name": "Veltrix Clutches",
+    "category": "Drivetrain",
+    "type": "Clutches",
+    "price": 155,
+    "initialCondition": 100,
+    "minimumRep": 0,
+    "fitmentModelIds": [
+      "02"
+    ],
+    "fitmentTransmissions": [
+      "manual"
+    ],
+    "physics": {
+      "clamp": 1.066,
+      "heat": 1.07
+    },
+    "pitPrice": 171
+  },
+  {
+    "id": "clutch-02-korrin-r1",
+    "partId": "clutch-02-korrin-r1",
+    "revision": "r1",
+    "enabled": true,
+    "brand": "Korrin",
+    "shopId": "overpass",
+    "family": "clutch",
+    "slot": "coupler",
+    "name": "Korrin Clutches",
+    "category": "Drivetrain",
+    "type": "Clutches",
+    "price": 110,
+    "initialCondition": 100,
+    "minimumRep": 0,
+    "fitmentModelIds": [
+      "02"
+    ],
+    "fitmentTransmissions": [
+      "manual"
+    ],
+    "physics": {
+      "clamp": 1.212,
+      "heat": 1.19
+    },
+    "pitPrice": 121
+  },
+  {
+    "id": "clutch-02-nexholt-r1",
+    "partId": "clutch-02-nexholt-r1",
+    "revision": "r1",
+    "enabled": true,
+    "brand": "Nexholt",
+    "shopId": "rookline",
+    "family": "clutch",
+    "slot": "coupler",
+    "name": "Nexholt Clutches",
+    "category": "Drivetrain",
+    "type": "Clutches",
+    "price": 135,
+    "initialCondition": 100,
+    "minimumRep": 0,
+    "fitmentModelIds": [
+      "02"
+    ],
+    "fitmentTransmissions": [
+      "manual"
+    ],
+    "physics": {
+      "clamp": 1.65,
+      "heat": 1.55
+    },
+    "pitPrice": 149
+  },
+  {
+    "id": "clutch-02-tavrek-r1",
+    "partId": "clutch-02-tavrek-r1",
+    "revision": "r1",
+    "enabled": true,
+    "brand": "Tavrek",
+    "shopId": "vanta",
+    "family": "clutch",
+    "slot": "coupler",
+    "name": "Tavrek Clutches",
+    "category": "Drivetrain",
+    "type": "Clutches",
+    "price": 125,
+    "initialCondition": 100,
+    "minimumRep": 0,
+    "fitmentModelIds": [
+      "02"
+    ],
+    "fitmentTransmissions": [
+      "manual"
+    ],
+    "physics": {
+      "clamp": 0.92,
+      "heat": 0.95
+    },
+    "pitPrice": 138
+  },
+  {
+    "id": "clutch-02-rivane-r1",
+    "partId": "clutch-02-rivane-r1",
+    "revision": "r1",
+    "enabled": true,
+    "brand": "Rivane",
+    "shopId": "overpass",
+    "family": "clutch",
+    "slot": "coupler",
+    "name": "Rivane Clutches",
+    "category": "Drivetrain",
+    "type": "Clutches",
+    "price": 140,
+    "initialCondition": 100,
+    "minimumRep": 0,
+    "fitmentModelIds": [
+      "02"
+    ],
+    "fitmentTransmissions": [
+      "manual"
+    ],
+    "physics": {
+      "clamp": 1.358,
+      "heat": 1.31
+    },
+    "pitPrice": 154
+  },
+  {
+    "id": "clutch-03-bravex-r1",
+    "partId": "clutch-03-bravex-r1",
+    "revision": "r1",
+    "enabled": true,
+    "brand": "Bravex",
+    "shopId": "rookline",
+    "family": "clutch",
+    "slot": "coupler",
+    "name": "Bravex Clutches",
+    "category": "Drivetrain",
+    "type": "Clutches",
+    "price": 155,
+    "initialCondition": 100,
+    "minimumRep": 0,
+    "fitmentModelIds": [
+      "03"
+    ],
+    "fitmentTransmissions": [
+      "manual"
+    ],
+    "physics": {
+      "clamp": 1.212,
+      "heat": 1.19
+    },
+    "pitPrice": 171
+  },
+  {
+    "id": "clutch-03-veltrix-r1",
+    "partId": "clutch-03-veltrix-r1",
+    "revision": "r1",
+    "enabled": true,
+    "brand": "Veltrix",
+    "shopId": "vanta",
+    "family": "clutch",
+    "slot": "coupler",
+    "name": "Veltrix Clutches",
+    "category": "Drivetrain",
+    "type": "Clutches",
+    "price": 110,
+    "initialCondition": 100,
+    "minimumRep": 0,
+    "fitmentModelIds": [
+      "03"
+    ],
+    "fitmentTransmissions": [
+      "manual"
+    ],
+    "physics": {
+      "clamp": 1.65,
+      "heat": 1.55
+    },
+    "pitPrice": 121
+  },
+  {
+    "id": "clutch-03-korrin-r1",
+    "partId": "clutch-03-korrin-r1",
+    "revision": "r1",
+    "enabled": true,
+    "brand": "Korrin",
+    "shopId": "overpass",
+    "family": "clutch",
+    "slot": "coupler",
+    "name": "Korrin Clutches",
+    "category": "Drivetrain",
+    "type": "Clutches",
+    "price": 135,
+    "initialCondition": 100,
+    "minimumRep": 0,
+    "fitmentModelIds": [
+      "03"
+    ],
+    "fitmentTransmissions": [
+      "manual"
+    ],
+    "physics": {
+      "clamp": 0.92,
+      "heat": 0.95
+    },
+    "pitPrice": 149
+  },
+  {
+    "id": "clutch-03-nexholt-r1",
+    "partId": "clutch-03-nexholt-r1",
+    "revision": "r1",
+    "enabled": true,
+    "brand": "Nexholt",
+    "shopId": "rookline",
+    "family": "clutch",
+    "slot": "coupler",
+    "name": "Nexholt Clutches",
+    "category": "Drivetrain",
+    "type": "Clutches",
+    "price": 125,
+    "initialCondition": 100,
+    "minimumRep": 0,
+    "fitmentModelIds": [
+      "03"
+    ],
+    "fitmentTransmissions": [
+      "manual"
+    ],
+    "physics": {
+      "clamp": 1.358,
+      "heat": 1.31
+    },
+    "pitPrice": 138
+  },
+  {
+    "id": "clutch-03-tavrek-r1",
+    "partId": "clutch-03-tavrek-r1",
+    "revision": "r1",
+    "enabled": true,
+    "brand": "Tavrek",
+    "shopId": "vanta",
+    "family": "clutch",
+    "slot": "coupler",
+    "name": "Tavrek Clutches",
+    "category": "Drivetrain",
+    "type": "Clutches",
+    "price": 140,
+    "initialCondition": 100,
+    "minimumRep": 0,
+    "fitmentModelIds": [
+      "03"
+    ],
+    "fitmentTransmissions": [
+      "manual"
+    ],
+    "physics": {
+      "clamp": 1.504,
+      "heat": 1.43
+    },
+    "pitPrice": 154
+  },
+  {
+    "id": "clutch-03-rivane-r1",
+    "partId": "clutch-03-rivane-r1",
+    "revision": "r1",
+    "enabled": true,
+    "brand": "Rivane",
+    "shopId": "overpass",
+    "family": "clutch",
+    "slot": "coupler",
+    "name": "Rivane Clutches",
+    "category": "Drivetrain",
+    "type": "Clutches",
+    "price": 120,
+    "initialCondition": 100,
+    "minimumRep": 0,
+    "fitmentModelIds": [
+      "03"
+    ],
+    "fitmentTransmissions": [
+      "manual"
+    ],
+    "physics": {
+      "clamp": 1.066,
+      "heat": 1.07
+    },
+    "pitPrice": 132
+  },
+  {
+    "id": "converter-01-bravex-r1",
+    "partId": "converter-01-bravex-r1",
+    "revision": "r1",
+    "enabled": true,
+    "brand": "Bravex",
+    "shopId": "rookline",
+    "family": "converter",
+    "slot": "coupler",
+    "name": "Bravex Torque converters",
+    "category": "Drivetrain",
+    "type": "Torque converters",
+    "price": 270,
+    "initialCondition": 100,
+    "minimumRep": 0,
+    "fitmentModelIds": [
+      "01"
+    ],
+    "fitmentTransmissions": [
+      "automatic"
+    ],
+    "physics": {
+      "stall": 1.26,
+      "multiplication": 1.12
+    },
+    "pitPrice": 297
+  },
+  {
+    "id": "converter-01-veltrix-r1",
+    "partId": "converter-01-veltrix-r1",
+    "revision": "r1",
+    "enabled": true,
+    "brand": "Veltrix",
+    "shopId": "vanta",
+    "family": "converter",
+    "slot": "coupler",
+    "name": "Veltrix Torque converters",
+    "category": "Drivetrain",
+    "type": "Torque converters",
+    "price": 200,
+    "initialCondition": 100,
+    "minimumRep": 0,
+    "fitmentModelIds": [
+      "01"
+    ],
+    "fitmentTransmissions": [
+      "automatic"
+    ],
+    "physics": {
+      "stall": 1.068,
+      "multiplication": 1.06
+    },
+    "pitPrice": 220
+  },
+  {
+    "id": "converter-01-korrin-r1",
+    "partId": "converter-01-korrin-r1",
+    "revision": "r1",
+    "enabled": true,
+    "brand": "Korrin",
+    "shopId": "overpass",
+    "family": "converter",
+    "slot": "coupler",
+    "name": "Korrin Torque converters",
+    "category": "Drivetrain",
+    "type": "Torque converters",
+    "price": 235,
+    "initialCondition": 100,
+    "minimumRep": 0,
+    "fitmentModelIds": [
+      "01"
+    ],
+    "fitmentTransmissions": [
+      "automatic"
+    ],
+    "physics": {
+      "stall": 1.004,
+      "multiplication": 1.06
+    },
+    "pitPrice": 259
+  },
+  {
+    "id": "converter-01-nexholt-r1",
+    "partId": "converter-01-nexholt-r1",
+    "revision": "r1",
+    "enabled": true,
+    "brand": "Nexholt",
+    "shopId": "rookline",
+    "family": "converter",
+    "slot": "coupler",
+    "name": "Nexholt Torque converters",
+    "category": "Drivetrain",
+    "type": "Torque converters",
+    "price": 225,
+    "initialCondition": 100,
+    "minimumRep": 0,
+    "fitmentModelIds": [
+      "01"
+    ],
+    "fitmentTransmissions": [
+      "automatic"
+    ],
+    "physics": {
+      "stall": 1.196,
+      "multiplication": 1
+    },
+    "pitPrice": 248
+  },
+  {
+    "id": "converter-01-tavrek-r1",
+    "partId": "converter-01-tavrek-r1",
+    "revision": "r1",
+    "enabled": true,
+    "brand": "Tavrek",
+    "shopId": "vanta",
+    "family": "converter",
+    "slot": "coupler",
+    "name": "Tavrek Torque converters",
+    "category": "Drivetrain",
+    "type": "Torque converters",
+    "price": 250,
+    "initialCondition": 100,
+    "minimumRep": 0,
+    "fitmentModelIds": [
+      "01"
+    ],
+    "fitmentTransmissions": [
+      "automatic"
+    ],
+    "physics": {
+      "stall": 0.94,
+      "multiplication": 1.09
+    },
+    "pitPrice": 275
+  },
+  {
+    "id": "converter-01-rivane-r1",
+    "partId": "converter-01-rivane-r1",
+    "revision": "r1",
+    "enabled": true,
+    "brand": "Rivane",
+    "shopId": "overpass",
+    "family": "converter",
+    "slot": "coupler",
+    "name": "Rivane Torque converters",
+    "category": "Drivetrain",
+    "type": "Torque converters",
+    "price": 210,
+    "initialCondition": 100,
+    "minimumRep": 0,
+    "fitmentModelIds": [
+      "01"
+    ],
+    "fitmentTransmissions": [
+      "automatic"
+    ],
+    "physics": {
+      "stall": 1.132,
+      "multiplication": 1.03
+    },
+    "pitPrice": 231
+  },
+  {
+    "id": "converter-02-bravex-r1",
+    "partId": "converter-02-bravex-r1",
+    "revision": "r1",
+    "enabled": true,
+    "brand": "Bravex",
+    "shopId": "rookline",
+    "family": "converter",
+    "slot": "coupler",
+    "name": "Bravex Torque converters",
+    "category": "Drivetrain",
+    "type": "Torque converters",
+    "price": 200,
+    "initialCondition": 100,
+    "minimumRep": 0,
+    "fitmentModelIds": [
+      "02"
+    ],
+    "fitmentTransmissions": [
+      "automatic"
+    ],
+    "physics": {
+      "stall": 1.004,
+      "multiplication": 1
+    },
+    "pitPrice": 220
+  },
+  {
+    "id": "converter-02-veltrix-r1",
+    "partId": "converter-02-veltrix-r1",
+    "revision": "r1",
+    "enabled": true,
+    "brand": "Veltrix",
+    "shopId": "vanta",
+    "family": "converter",
+    "slot": "coupler",
+    "name": "Veltrix Torque converters",
+    "category": "Drivetrain",
+    "type": "Torque converters",
+    "price": 235,
+    "initialCondition": 100,
+    "minimumRep": 0,
+    "fitmentModelIds": [
+      "02"
+    ],
+    "fitmentTransmissions": [
+      "automatic"
+    ],
+    "physics": {
+      "stall": 1.196,
+      "multiplication": 1.12
+    },
+    "pitPrice": 259
+  },
+  {
+    "id": "converter-02-korrin-r1",
+    "partId": "converter-02-korrin-r1",
+    "revision": "r1",
+    "enabled": true,
+    "brand": "Korrin",
+    "shopId": "overpass",
+    "family": "converter",
+    "slot": "coupler",
+    "name": "Korrin Torque converters",
+    "category": "Drivetrain",
+    "type": "Torque converters",
+    "price": 225,
+    "initialCondition": 100,
+    "minimumRep": 0,
+    "fitmentModelIds": [
+      "02"
+    ],
+    "fitmentTransmissions": [
+      "automatic"
+    ],
+    "physics": {
+      "stall": 0.94,
+      "multiplication": 1.03
+    },
+    "pitPrice": 248
+  },
+  {
+    "id": "converter-02-nexholt-r1",
+    "partId": "converter-02-nexholt-r1",
+    "revision": "r1",
+    "enabled": true,
+    "brand": "Nexholt",
+    "shopId": "rookline",
+    "family": "converter",
+    "slot": "coupler",
+    "name": "Nexholt Torque converters",
+    "category": "Drivetrain",
+    "type": "Torque converters",
+    "price": 250,
+    "initialCondition": 100,
+    "minimumRep": 0,
+    "fitmentModelIds": [
+      "02"
+    ],
+    "fitmentTransmissions": [
+      "automatic"
+    ],
+    "physics": {
+      "stall": 1.132,
+      "multiplication": 0.97
+    },
+    "pitPrice": 275
+  },
+  {
+    "id": "converter-02-tavrek-r1",
+    "partId": "converter-02-tavrek-r1",
+    "revision": "r1",
+    "enabled": true,
+    "brand": "Tavrek",
+    "shopId": "vanta",
+    "family": "converter",
+    "slot": "coupler",
+    "name": "Tavrek Torque converters",
+    "category": "Drivetrain",
+    "type": "Torque converters",
+    "price": 210,
+    "initialCondition": 100,
+    "minimumRep": 0,
+    "fitmentModelIds": [
+      "02"
+    ],
+    "fitmentTransmissions": [
+      "automatic"
+    ],
+    "physics": {
+      "stall": 1.26,
+      "multiplication": 1.06
+    },
+    "pitPrice": 231
+  },
+  {
+    "id": "converter-02-rivane-r1",
+    "partId": "converter-02-rivane-r1",
+    "revision": "r1",
+    "enabled": true,
+    "brand": "Rivane",
+    "shopId": "overpass",
+    "family": "converter",
+    "slot": "coupler",
+    "name": "Rivane Torque converters",
+    "category": "Drivetrain",
+    "type": "Torque converters",
+    "price": 270,
+    "initialCondition": 100,
+    "minimumRep": 0,
+    "fitmentModelIds": [
+      "02"
+    ],
+    "fitmentTransmissions": [
+      "automatic"
+    ],
+    "physics": {
+      "stall": 1.068,
+      "multiplication": 1
+    },
+    "pitPrice": 297
+  },
+  {
+    "id": "converter-03-bravex-r1",
+    "partId": "converter-03-bravex-r1",
+    "revision": "r1",
+    "enabled": true,
+    "brand": "Bravex",
+    "shopId": "rookline",
+    "family": "converter",
+    "slot": "coupler",
+    "name": "Bravex Torque converters",
+    "category": "Drivetrain",
+    "type": "Torque converters",
+    "price": 235,
+    "initialCondition": 100,
+    "minimumRep": 0,
+    "fitmentModelIds": [
+      "03"
+    ],
+    "fitmentTransmissions": [
+      "automatic"
+    ],
+    "physics": {
+      "stall": 0.94,
+      "multiplication": 0.97
+    },
+    "pitPrice": 259
+  },
+  {
+    "id": "converter-03-veltrix-r1",
+    "partId": "converter-03-veltrix-r1",
+    "revision": "r1",
+    "enabled": true,
+    "brand": "Veltrix",
+    "shopId": "vanta",
+    "family": "converter",
+    "slot": "coupler",
+    "name": "Veltrix Torque converters",
+    "category": "Drivetrain",
+    "type": "Torque converters",
+    "price": 225,
+    "initialCondition": 100,
+    "minimumRep": 0,
+    "fitmentModelIds": [
+      "03"
+    ],
+    "fitmentTransmissions": [
+      "automatic"
+    ],
+    "physics": {
+      "stall": 1.132,
+      "multiplication": 1.09
+    },
+    "pitPrice": 248
+  },
+  {
+    "id": "converter-03-korrin-r1",
+    "partId": "converter-03-korrin-r1",
+    "revision": "r1",
+    "enabled": true,
+    "brand": "Korrin",
+    "shopId": "overpass",
+    "family": "converter",
+    "slot": "coupler",
+    "name": "Korrin Torque converters",
+    "category": "Drivetrain",
+    "type": "Torque converters",
+    "price": 250,
+    "initialCondition": 100,
+    "minimumRep": 0,
+    "fitmentModelIds": [
+      "03"
+    ],
+    "fitmentTransmissions": [
+      "automatic"
+    ],
+    "physics": {
+      "stall": 1.26,
+      "multiplication": 1
+    },
+    "pitPrice": 275
+  },
+  {
+    "id": "converter-03-nexholt-r1",
+    "partId": "converter-03-nexholt-r1",
+    "revision": "r1",
+    "enabled": true,
+    "brand": "Nexholt",
+    "shopId": "rookline",
+    "family": "converter",
+    "slot": "coupler",
+    "name": "Nexholt Torque converters",
+    "category": "Drivetrain",
+    "type": "Torque converters",
+    "price": 210,
+    "initialCondition": 100,
+    "minimumRep": 0,
+    "fitmentModelIds": [
+      "03"
+    ],
+    "fitmentTransmissions": [
+      "automatic"
+    ],
+    "physics": {
+      "stall": 1.068,
+      "multiplication": 1.12
+    },
+    "pitPrice": 231
+  },
+  {
+    "id": "converter-03-tavrek-r1",
+    "partId": "converter-03-tavrek-r1",
+    "revision": "r1",
+    "enabled": true,
+    "brand": "Tavrek",
+    "shopId": "vanta",
+    "family": "converter",
+    "slot": "coupler",
+    "name": "Tavrek Torque converters",
+    "category": "Drivetrain",
+    "type": "Torque converters",
+    "price": 270,
+    "initialCondition": 100,
+    "minimumRep": 0,
+    "fitmentModelIds": [
+      "03"
+    ],
+    "fitmentTransmissions": [
+      "automatic"
+    ],
+    "physics": {
+      "stall": 1.004,
+      "multiplication": 1.12
+    },
+    "pitPrice": 297
+  },
+  {
+    "id": "converter-03-rivane-r1",
+    "partId": "converter-03-rivane-r1",
+    "revision": "r1",
+    "enabled": true,
+    "brand": "Rivane",
+    "shopId": "overpass",
+    "family": "converter",
+    "slot": "coupler",
+    "name": "Rivane Torque converters",
+    "category": "Drivetrain",
+    "type": "Torque converters",
+    "price": 200,
+    "initialCondition": 100,
+    "minimumRep": 0,
+    "fitmentModelIds": [
+      "03"
+    ],
+    "fitmentTransmissions": [
+      "automatic"
+    ],
+    "physics": {
+      "stall": 1.196,
+      "multiplication": 1.06
+    },
+    "pitPrice": 220
+  },
+  {
+    "id": "diff-01-bravex-r1",
+    "partId": "diff-01-bravex-r1",
+    "revision": "r1",
+    "enabled": true,
+    "brand": "Bravex",
+    "shopId": "rookline",
+    "family": "diff",
+    "slot": "diff",
+    "name": "Bravex Differentials",
+    "category": "Drivetrain",
+    "type": "Differentials",
+    "price": 245,
+    "initialCondition": 100,
+    "minimumRep": 0,
+    "fitmentModelIds": [
+      "01"
+    ],
+    "fitmentTransmissions": [
+      "manual",
+      "automatic"
+    ],
+    "physics": {
+      "ratio": 1.07,
+      "efficiency": 0.972
+    },
+    "pitPrice": 270
+  },
+  {
+    "id": "diff-01-veltrix-r1",
+    "partId": "diff-01-veltrix-r1",
+    "revision": "r1",
+    "enabled": true,
+    "brand": "Veltrix",
+    "shopId": "vanta",
+    "family": "diff",
+    "slot": "diff",
+    "name": "Veltrix Differentials",
+    "category": "Drivetrain",
+    "type": "Differentials",
+    "price": 235,
+    "initialCondition": 100,
+    "minimumRep": 0,
+    "fitmentModelIds": [
+      "01"
+    ],
+    "fitmentTransmissions": [
+      "manual",
+      "automatic"
+    ],
+    "physics": {
+      "ratio": 1.13,
+      "efficiency": 0.994
+    },
+    "pitPrice": 259
+  },
+  {
+    "id": "diff-01-korrin-r1",
+    "partId": "diff-01-korrin-r1",
+    "revision": "r1",
+    "enabled": true,
+    "brand": "Korrin",
+    "shopId": "overpass",
+    "family": "diff",
+    "slot": "diff",
+    "name": "Korrin Differentials",
+    "category": "Drivetrain",
+    "type": "Differentials",
+    "price": 260,
+    "initialCondition": 100,
+    "minimumRep": 0,
+    "fitmentModelIds": [
+      "01"
+    ],
+    "fitmentTransmissions": [
+      "manual",
+      "automatic"
+    ],
+    "physics": {
+      "ratio": 1.1,
+      "efficiency": 0.983
+    },
+    "pitPrice": 286
+  },
+  {
+    "id": "diff-01-nexholt-r1",
+    "partId": "diff-01-nexholt-r1",
+    "revision": "r1",
+    "enabled": true,
+    "brand": "Nexholt",
+    "shopId": "rookline",
+    "family": "diff",
+    "slot": "diff",
+    "name": "Nexholt Differentials",
+    "category": "Drivetrain",
+    "type": "Differentials",
+    "price": 220,
+    "initialCondition": 100,
+    "minimumRep": 0,
+    "fitmentModelIds": [
+      "01"
+    ],
+    "fitmentTransmissions": [
+      "manual",
+      "automatic"
+    ],
+    "physics": {
+      "ratio": 1.19,
+      "efficiency": 1.005
+    },
+    "pitPrice": 242
+  },
+  {
+    "id": "diff-01-tavrek-r1",
+    "partId": "diff-01-tavrek-r1",
+    "revision": "r1",
+    "enabled": true,
+    "brand": "Tavrek",
+    "shopId": "vanta",
+    "family": "diff",
+    "slot": "diff",
+    "name": "Tavrek Differentials",
+    "category": "Drivetrain",
+    "type": "Differentials",
+    "price": 285,
+    "initialCondition": 100,
+    "minimumRep": 0,
+    "fitmentModelIds": [
+      "01"
+    ],
+    "fitmentTransmissions": [
+      "manual",
+      "automatic"
+    ],
+    "physics": {
+      "ratio": 1.04,
+      "efficiency": 0.961
+    },
+    "pitPrice": 314
+  },
+  {
+    "id": "diff-01-rivane-r1",
+    "partId": "diff-01-rivane-r1",
+    "revision": "r1",
+    "enabled": true,
+    "brand": "Rivane",
+    "shopId": "overpass",
+    "family": "diff",
+    "slot": "diff",
+    "name": "Rivane Differentials",
+    "category": "Drivetrain",
+    "type": "Differentials",
+    "price": 205,
+    "initialCondition": 100,
+    "minimumRep": 0,
+    "fitmentModelIds": [
+      "01"
+    ],
+    "fitmentTransmissions": [
+      "manual",
+      "automatic"
+    ],
+    "physics": {
+      "ratio": 0.91,
+      "efficiency": 0.95
+    },
+    "pitPrice": 226
+  },
+  {
+    "id": "diff-02-bravex-r1",
+    "partId": "diff-02-bravex-r1",
+    "revision": "r1",
+    "enabled": true,
+    "brand": "Bravex",
+    "shopId": "rookline",
+    "family": "diff",
+    "slot": "diff",
+    "name": "Bravex Differentials",
+    "category": "Drivetrain",
+    "type": "Differentials",
+    "price": 235,
+    "initialCondition": 100,
+    "minimumRep": 0,
+    "fitmentModelIds": [
+      "02"
+    ],
+    "fitmentTransmissions": [
+      "manual",
+      "automatic"
+    ],
+    "physics": {
+      "ratio": 1.1,
+      "efficiency": 0.994
+    },
+    "pitPrice": 259
+  },
+  {
+    "id": "diff-02-veltrix-r1",
+    "partId": "diff-02-veltrix-r1",
+    "revision": "r1",
+    "enabled": true,
+    "brand": "Veltrix",
+    "shopId": "vanta",
+    "family": "diff",
+    "slot": "diff",
+    "name": "Veltrix Differentials",
+    "category": "Drivetrain",
+    "type": "Differentials",
+    "price": 260,
+    "initialCondition": 100,
+    "minimumRep": 0,
+    "fitmentModelIds": [
+      "02"
+    ],
+    "fitmentTransmissions": [
+      "manual",
+      "automatic"
+    ],
+    "physics": {
+      "ratio": 1.19,
+      "efficiency": 0.95
+    },
+    "pitPrice": 286
+  },
+  {
+    "id": "diff-02-korrin-r1",
+    "partId": "diff-02-korrin-r1",
+    "revision": "r1",
+    "enabled": true,
+    "brand": "Korrin",
+    "shopId": "overpass",
+    "family": "diff",
+    "slot": "diff",
+    "name": "Korrin Differentials",
+    "category": "Drivetrain",
+    "type": "Differentials",
+    "price": 220,
+    "initialCondition": 100,
+    "minimumRep": 0,
+    "fitmentModelIds": [
+      "02"
+    ],
+    "fitmentTransmissions": [
+      "manual",
+      "automatic"
+    ],
+    "physics": {
+      "ratio": 1.04,
+      "efficiency": 0.972
+    },
+    "pitPrice": 242
+  },
+  {
+    "id": "diff-02-nexholt-r1",
+    "partId": "diff-02-nexholt-r1",
+    "revision": "r1",
+    "enabled": true,
+    "brand": "Nexholt",
+    "shopId": "rookline",
+    "family": "diff",
+    "slot": "diff",
+    "name": "Nexholt Differentials",
+    "category": "Drivetrain",
+    "type": "Differentials",
+    "price": 285,
+    "initialCondition": 100,
+    "minimumRep": 0,
+    "fitmentModelIds": [
+      "02"
+    ],
+    "fitmentTransmissions": [
+      "manual",
+      "automatic"
+    ],
+    "physics": {
+      "ratio": 0.91,
+      "efficiency": 0.961
+    },
+    "pitPrice": 314
+  },
+  {
+    "id": "diff-02-tavrek-r1",
+    "partId": "diff-02-tavrek-r1",
+    "revision": "r1",
+    "enabled": true,
+    "brand": "Tavrek",
+    "shopId": "vanta",
+    "family": "diff",
+    "slot": "diff",
+    "name": "Tavrek Differentials",
+    "category": "Drivetrain",
+    "type": "Differentials",
+    "price": 205,
+    "initialCondition": 100,
+    "minimumRep": 0,
+    "fitmentModelIds": [
+      "02"
+    ],
+    "fitmentTransmissions": [
+      "manual",
+      "automatic"
+    ],
+    "physics": {
+      "ratio": 1.07,
+      "efficiency": 0.983
+    },
+    "pitPrice": 226
+  },
+  {
+    "id": "diff-02-rivane-r1",
+    "partId": "diff-02-rivane-r1",
+    "revision": "r1",
+    "enabled": true,
+    "brand": "Rivane",
+    "shopId": "overpass",
+    "family": "diff",
+    "slot": "diff",
+    "name": "Rivane Differentials",
+    "category": "Drivetrain",
+    "type": "Differentials",
+    "price": 245,
+    "initialCondition": 100,
+    "minimumRep": 0,
+    "fitmentModelIds": [
+      "02"
+    ],
+    "fitmentTransmissions": [
+      "manual",
+      "automatic"
+    ],
+    "physics": {
+      "ratio": 1.13,
+      "efficiency": 1.005
+    },
+    "pitPrice": 270
+  },
+  {
+    "id": "diff-03-bravex-r1",
+    "partId": "diff-03-bravex-r1",
+    "revision": "r1",
+    "enabled": true,
+    "brand": "Bravex",
+    "shopId": "rookline",
+    "family": "diff",
+    "slot": "diff",
+    "name": "Bravex Differentials",
+    "category": "Drivetrain",
+    "type": "Differentials",
+    "price": 260,
+    "initialCondition": 100,
+    "minimumRep": 0,
+    "fitmentModelIds": [
+      "03"
+    ],
+    "fitmentTransmissions": [
+      "manual",
+      "automatic"
+    ],
+    "physics": {
+      "ratio": 1.04,
+      "efficiency": 0.983
+    },
+    "pitPrice": 286
+  },
+  {
+    "id": "diff-03-veltrix-r1",
+    "partId": "diff-03-veltrix-r1",
+    "revision": "r1",
+    "enabled": true,
+    "brand": "Veltrix",
+    "shopId": "vanta",
+    "family": "diff",
+    "slot": "diff",
+    "name": "Veltrix Differentials",
+    "category": "Drivetrain",
+    "type": "Differentials",
+    "price": 220,
+    "initialCondition": 100,
+    "minimumRep": 0,
+    "fitmentModelIds": [
+      "03"
+    ],
+    "fitmentTransmissions": [
+      "manual",
+      "automatic"
+    ],
+    "physics": {
+      "ratio": 0.91,
+      "efficiency": 0.972
+    },
+    "pitPrice": 242
+  },
+  {
+    "id": "diff-03-korrin-r1",
+    "partId": "diff-03-korrin-r1",
+    "revision": "r1",
+    "enabled": true,
+    "brand": "Korrin",
+    "shopId": "overpass",
+    "family": "diff",
+    "slot": "diff",
+    "name": "Korrin Differentials",
+    "category": "Drivetrain",
+    "type": "Differentials",
+    "price": 285,
+    "initialCondition": 100,
+    "minimumRep": 0,
+    "fitmentModelIds": [
+      "03"
+    ],
+    "fitmentTransmissions": [
+      "manual",
+      "automatic"
+    ],
+    "physics": {
+      "ratio": 1.07,
+      "efficiency": 0.994
+    },
+    "pitPrice": 314
+  },
+  {
+    "id": "diff-03-nexholt-r1",
+    "partId": "diff-03-nexholt-r1",
+    "revision": "r1",
+    "enabled": true,
+    "brand": "Nexholt",
+    "shopId": "rookline",
+    "family": "diff",
+    "slot": "diff",
+    "name": "Nexholt Differentials",
+    "category": "Drivetrain",
+    "type": "Differentials",
+    "price": 205,
+    "initialCondition": 100,
+    "minimumRep": 0,
+    "fitmentModelIds": [
+      "03"
+    ],
+    "fitmentTransmissions": [
+      "manual",
+      "automatic"
+    ],
+    "physics": {
+      "ratio": 1.13,
+      "efficiency": 0.95
+    },
+    "pitPrice": 226
+  },
+  {
+    "id": "diff-03-tavrek-r1",
+    "partId": "diff-03-tavrek-r1",
+    "revision": "r1",
+    "enabled": true,
+    "brand": "Tavrek",
+    "shopId": "vanta",
+    "family": "diff",
+    "slot": "diff",
+    "name": "Tavrek Differentials",
+    "category": "Drivetrain",
+    "type": "Differentials",
+    "price": 245,
+    "initialCondition": 100,
+    "minimumRep": 0,
+    "fitmentModelIds": [
+      "03"
+    ],
+    "fitmentTransmissions": [
+      "manual",
+      "automatic"
+    ],
+    "physics": {
+      "ratio": 1.1,
+      "efficiency": 1.005
+    },
+    "pitPrice": 270
+  },
+  {
+    "id": "diff-03-rivane-r1",
+    "partId": "diff-03-rivane-r1",
+    "revision": "r1",
+    "enabled": true,
+    "brand": "Rivane",
+    "shopId": "overpass",
+    "family": "diff",
+    "slot": "diff",
+    "name": "Rivane Differentials",
+    "category": "Drivetrain",
+    "type": "Differentials",
+    "price": 235,
+    "initialCondition": 100,
+    "minimumRep": 0,
+    "fitmentModelIds": [
+      "03"
+    ],
+    "fitmentTransmissions": [
+      "manual",
+      "automatic"
+    ],
+    "physics": {
+      "ratio": 1.19,
+      "efficiency": 0.961
+    },
+    "pitPrice": 259
+  },
+  {
+    "id": "tyres-01-bravex-r1",
+    "partId": "tyres-01-bravex-r1",
+    "revision": "r1",
+    "enabled": true,
+    "brand": "Bravex",
+    "shopId": "rookline",
+    "family": "tyres",
+    "slot": "tyres",
+    "name": "Bravex Drag tyres",
+    "category": "Wheels & tyres",
+    "type": "Drag tyres",
+    "price": 155,
+    "initialCondition": 100,
+    "minimumRep": 0,
+    "fitmentModelIds": [
+      "01"
+    ],
+    "fitmentTransmissions": [
+      "manual",
+      "automatic"
+    ],
+    "physics": {
+      "grip": 1.016,
+      "wear": 0.88
+    },
+    "pitPrice": 171
+  },
+  {
+    "id": "tyres-01-veltrix-r1",
+    "partId": "tyres-01-veltrix-r1",
+    "revision": "r1",
+    "enabled": true,
+    "brand": "Veltrix",
+    "shopId": "vanta",
+    "family": "tyres",
+    "slot": "tyres",
+    "name": "Veltrix Drag tyres",
+    "category": "Wheels & tyres",
+    "type": "Drag tyres",
+    "price": 135,
+    "initialCondition": 100,
+    "minimumRep": 0,
+    "fitmentModelIds": [
+      "01"
+    ],
+    "fitmentTransmissions": [
+      "manual",
+      "automatic"
+    ],
+    "physics": {
+      "grip": 1.168,
+      "wear": 1.27
+    },
+    "pitPrice": 149
+  },
+  {
+    "id": "tyres-01-korrin-r1",
+    "partId": "tyres-01-korrin-r1",
+    "revision": "r1",
+    "enabled": true,
+    "brand": "Korrin",
+    "shopId": "overpass",
+    "family": "tyres",
+    "slot": "tyres",
+    "name": "Korrin Drag tyres",
+    "category": "Wheels & tyres",
+    "type": "Drag tyres",
+    "price": 170,
+    "initialCondition": 100,
+    "minimumRep": 0,
+    "fitmentModelIds": [
+      "01"
+    ],
+    "fitmentTransmissions": [
+      "manual",
+      "automatic"
+    ],
+    "physics": {
+      "grip": 1.32,
+      "wear": 0.88
+    },
+    "pitPrice": 187
+  },
+  {
+    "id": "tyres-01-nexholt-r1",
+    "partId": "tyres-01-nexholt-r1",
+    "revision": "r1",
+    "enabled": true,
+    "brand": "Nexholt",
+    "shopId": "rookline",
+    "family": "tyres",
+    "slot": "tyres",
+    "name": "Nexholt Drag tyres",
+    "category": "Wheels & tyres",
+    "type": "Drag tyres",
+    "price": 125,
+    "initialCondition": 100,
+    "minimumRep": 0,
+    "fitmentModelIds": [
+      "01"
+    ],
+    "fitmentTransmissions": [
+      "manual",
+      "automatic"
+    ],
+    "physics": {
+      "grip": 0.94,
+      "wear": 1.14
+    },
+    "pitPrice": 138
+  },
+  {
+    "id": "tyres-01-tavrek-r1",
+    "partId": "tyres-01-tavrek-r1",
+    "revision": "r1",
+    "enabled": true,
+    "brand": "Tavrek",
+    "shopId": "vanta",
+    "family": "tyres",
+    "slot": "tyres",
+    "name": "Tavrek Drag tyres",
+    "category": "Wheels & tyres",
+    "type": "Drag tyres",
+    "price": 150,
+    "initialCondition": 100,
+    "minimumRep": 0,
+    "fitmentModelIds": [
+      "01"
+    ],
+    "fitmentTransmissions": [
+      "manual",
+      "automatic"
+    ],
+    "physics": {
+      "grip": 1.092,
+      "wear": 0.75
+    },
+    "pitPrice": 165
+  },
+  {
+    "id": "tyres-01-rivane-r1",
+    "partId": "tyres-01-rivane-r1",
+    "revision": "r1",
+    "enabled": true,
+    "brand": "Rivane",
+    "shopId": "overpass",
+    "family": "tyres",
+    "slot": "tyres",
+    "name": "Rivane Drag tyres",
+    "category": "Wheels & tyres",
+    "type": "Drag tyres",
+    "price": 140,
+    "initialCondition": 100,
+    "minimumRep": 0,
+    "fitmentModelIds": [
+      "01"
+    ],
+    "fitmentTransmissions": [
+      "manual",
+      "automatic"
+    ],
+    "physics": {
+      "grip": 1.244,
+      "wear": 1.14
+    },
+    "pitPrice": 154
+  },
+  {
+    "id": "tyres-02-bravex-r1",
+    "partId": "tyres-02-bravex-r1",
+    "revision": "r1",
+    "enabled": true,
+    "brand": "Bravex",
+    "shopId": "rookline",
+    "family": "tyres",
+    "slot": "tyres",
+    "name": "Bravex Drag tyres",
+    "category": "Wheels & tyres",
+    "type": "Drag tyres",
+    "price": 135,
+    "initialCondition": 100,
+    "minimumRep": 0,
+    "fitmentModelIds": [
+      "02"
+    ],
+    "fitmentTransmissions": [
+      "manual",
+      "automatic"
+    ],
+    "physics": {
+      "grip": 1.32,
+      "wear": 1.4
+    },
+    "pitPrice": 149
+  },
+  {
+    "id": "tyres-02-veltrix-r1",
+    "partId": "tyres-02-veltrix-r1",
+    "revision": "r1",
+    "enabled": true,
+    "brand": "Veltrix",
+    "shopId": "vanta",
+    "family": "tyres",
+    "slot": "tyres",
+    "name": "Veltrix Drag tyres",
+    "category": "Wheels & tyres",
+    "type": "Drag tyres",
+    "price": 170,
+    "initialCondition": 100,
+    "minimumRep": 0,
+    "fitmentModelIds": [
+      "02"
+    ],
+    "fitmentTransmissions": [
+      "manual",
+      "automatic"
+    ],
+    "physics": {
+      "grip": 0.94,
+      "wear": 0.88
+    },
+    "pitPrice": 187
+  },
+  {
+    "id": "tyres-02-korrin-r1",
+    "partId": "tyres-02-korrin-r1",
+    "revision": "r1",
+    "enabled": true,
+    "brand": "Korrin",
+    "shopId": "overpass",
+    "family": "tyres",
+    "slot": "tyres",
+    "name": "Korrin Drag tyres",
+    "category": "Wheels & tyres",
+    "type": "Drag tyres",
+    "price": 125,
+    "initialCondition": 100,
+    "minimumRep": 0,
+    "fitmentModelIds": [
+      "02"
+    ],
+    "fitmentTransmissions": [
+      "manual",
+      "automatic"
+    ],
+    "physics": {
+      "grip": 1.092,
+      "wear": 1.27
+    },
+    "pitPrice": 138
+  },
+  {
+    "id": "tyres-02-nexholt-r1",
+    "partId": "tyres-02-nexholt-r1",
+    "revision": "r1",
+    "enabled": true,
+    "brand": "Nexholt",
+    "shopId": "rookline",
+    "family": "tyres",
+    "slot": "tyres",
+    "name": "Nexholt Drag tyres",
+    "category": "Wheels & tyres",
+    "type": "Drag tyres",
+    "price": 150,
+    "initialCondition": 100,
+    "minimumRep": 0,
+    "fitmentModelIds": [
+      "02"
+    ],
+    "fitmentTransmissions": [
+      "manual",
+      "automatic"
+    ],
+    "physics": {
+      "grip": 1.244,
+      "wear": 0.88
+    },
+    "pitPrice": 165
+  },
+  {
+    "id": "tyres-02-tavrek-r1",
+    "partId": "tyres-02-tavrek-r1",
+    "revision": "r1",
+    "enabled": true,
+    "brand": "Tavrek",
+    "shopId": "vanta",
+    "family": "tyres",
+    "slot": "tyres",
+    "name": "Tavrek Drag tyres",
+    "category": "Wheels & tyres",
+    "type": "Drag tyres",
+    "price": 140,
+    "initialCondition": 100,
+    "minimumRep": 0,
+    "fitmentModelIds": [
+      "02"
+    ],
+    "fitmentTransmissions": [
+      "manual",
+      "automatic"
+    ],
+    "physics": {
+      "grip": 1.016,
+      "wear": 1.4
+    },
+    "pitPrice": 154
+  },
+  {
+    "id": "tyres-02-rivane-r1",
+    "partId": "tyres-02-rivane-r1",
+    "revision": "r1",
+    "enabled": true,
+    "brand": "Rivane",
+    "shopId": "overpass",
+    "family": "tyres",
+    "slot": "tyres",
+    "name": "Rivane Drag tyres",
+    "category": "Wheels & tyres",
+    "type": "Drag tyres",
+    "price": 155,
+    "initialCondition": 100,
+    "minimumRep": 0,
+    "fitmentModelIds": [
+      "02"
+    ],
+    "fitmentTransmissions": [
+      "manual",
+      "automatic"
+    ],
+    "physics": {
+      "grip": 1.168,
+      "wear": 1.01
+    },
+    "pitPrice": 171
+  },
+  {
+    "id": "tyres-03-bravex-r1",
+    "partId": "tyres-03-bravex-r1",
+    "revision": "r1",
+    "enabled": true,
+    "brand": "Bravex",
+    "shopId": "rookline",
+    "family": "tyres",
+    "slot": "tyres",
+    "name": "Bravex Drag tyres",
+    "category": "Wheels & tyres",
+    "type": "Drag tyres",
+    "price": 170,
+    "initialCondition": 100,
+    "minimumRep": 0,
+    "fitmentModelIds": [
+      "03"
+    ],
+    "fitmentTransmissions": [
+      "manual",
+      "automatic"
+    ],
+    "physics": {
+      "grip": 1.092,
+      "wear": 1.01
+    },
+    "pitPrice": 187
+  },
+  {
+    "id": "tyres-03-veltrix-r1",
+    "partId": "tyres-03-veltrix-r1",
+    "revision": "r1",
+    "enabled": true,
+    "brand": "Veltrix",
+    "shopId": "vanta",
+    "family": "tyres",
+    "slot": "tyres",
+    "name": "Veltrix Drag tyres",
+    "category": "Wheels & tyres",
+    "type": "Drag tyres",
+    "price": 125,
+    "initialCondition": 100,
+    "minimumRep": 0,
+    "fitmentModelIds": [
+      "03"
+    ],
+    "fitmentTransmissions": [
+      "manual",
+      "automatic"
+    ],
+    "physics": {
+      "grip": 1.244,
+      "wear": 1.4
+    },
+    "pitPrice": 138
+  },
+  {
+    "id": "tyres-03-korrin-r1",
+    "partId": "tyres-03-korrin-r1",
+    "revision": "r1",
+    "enabled": true,
+    "brand": "Korrin",
+    "shopId": "overpass",
+    "family": "tyres",
+    "slot": "tyres",
+    "name": "Korrin Drag tyres",
+    "category": "Wheels & tyres",
+    "type": "Drag tyres",
+    "price": 150,
+    "initialCondition": 100,
+    "minimumRep": 0,
+    "fitmentModelIds": [
+      "03"
+    ],
+    "fitmentTransmissions": [
+      "manual",
+      "automatic"
+    ],
+    "physics": {
+      "grip": 1.016,
+      "wear": 1.14
+    },
+    "pitPrice": 165
+  },
+  {
+    "id": "tyres-03-nexholt-r1",
+    "partId": "tyres-03-nexholt-r1",
+    "revision": "r1",
+    "enabled": true,
+    "brand": "Nexholt",
+    "shopId": "rookline",
+    "family": "tyres",
+    "slot": "tyres",
+    "name": "Nexholt Drag tyres",
+    "category": "Wheels & tyres",
+    "type": "Drag tyres",
+    "price": 140,
+    "initialCondition": 100,
+    "minimumRep": 0,
+    "fitmentModelIds": [
+      "03"
+    ],
+    "fitmentTransmissions": [
+      "manual",
+      "automatic"
+    ],
+    "physics": {
+      "grip": 1.168,
+      "wear": 0.75
+    },
+    "pitPrice": 154
+  },
+  {
+    "id": "tyres-03-tavrek-r1",
+    "partId": "tyres-03-tavrek-r1",
+    "revision": "r1",
+    "enabled": true,
+    "brand": "Tavrek",
+    "shopId": "vanta",
+    "family": "tyres",
+    "slot": "tyres",
+    "name": "Tavrek Drag tyres",
+    "category": "Wheels & tyres",
+    "type": "Drag tyres",
+    "price": 155,
+    "initialCondition": 100,
+    "minimumRep": 0,
+    "fitmentModelIds": [
+      "03"
+    ],
+    "fitmentTransmissions": [
+      "manual",
+      "automatic"
+    ],
+    "physics": {
+      "grip": 1.32,
+      "wear": 1.14
+    },
+    "pitPrice": 171
+  },
+  {
+    "id": "tyres-03-rivane-r1",
+    "partId": "tyres-03-rivane-r1",
+    "revision": "r1",
+    "enabled": true,
+    "brand": "Rivane",
+    "shopId": "overpass",
+    "family": "tyres",
+    "slot": "tyres",
+    "name": "Rivane Drag tyres",
+    "category": "Wheels & tyres",
+    "type": "Drag tyres",
+    "price": 135,
+    "initialCondition": 100,
+    "minimumRep": 0,
+    "fitmentModelIds": [
+      "03"
+    ],
+    "fitmentTransmissions": [
+      "manual",
+      "automatic"
+    ],
+    "physics": {
+      "grip": 0.94,
+      "wear": 1.4
+    },
+    "pitPrice": 149
+  },
+  {
+    "id": "pads-01-bravex-r1",
+    "partId": "pads-01-bravex-r1",
+    "revision": "r1",
+    "enabled": true,
+    "brand": "Bravex",
+    "shopId": "rookline",
+    "family": "pads",
+    "slot": "brake-pads",
+    "name": "Bravex Pads",
+    "category": "Suspension & brakes",
+    "type": "Pads",
+    "price": 85,
+    "initialCondition": 100,
+    "minimumRep": 0,
+    "fitmentModelIds": [
+      "01"
+    ],
+    "fitmentTransmissions": [
+      "manual",
+      "automatic"
+    ],
+    "physics": {
+      "braking": 1.16,
+      "fade": 80
+    },
+    "pitPrice": 94
+  },
+  {
+    "id": "pads-01-veltrix-r1",
+    "partId": "pads-01-veltrix-r1",
+    "revision": "r1",
+    "enabled": true,
+    "brand": "Veltrix",
+    "shopId": "vanta",
+    "family": "pads",
+    "slot": "brake-pads",
+    "name": "Veltrix Pads",
+    "category": "Suspension & brakes",
+    "type": "Pads",
+    "price": 60,
+    "initialCondition": 100,
+    "minimumRep": 0,
+    "fitmentModelIds": [
+      "01"
+    ],
+    "fitmentTransmissions": [
+      "manual",
+      "automatic"
+    ],
+    "physics": {
+      "braking": 1.04,
+      "fade": 40
+    },
+    "pitPrice": 66
+  },
+  {
+    "id": "pads-01-korrin-r1",
+    "partId": "pads-01-korrin-r1",
+    "revision": "r1",
+    "enabled": true,
+    "brand": "Korrin",
+    "shopId": "overpass",
+    "family": "pads",
+    "slot": "brake-pads",
+    "name": "Korrin Pads",
+    "category": "Suspension & brakes",
+    "type": "Pads",
+    "price": 70,
+    "initialCondition": 100,
+    "minimumRep": 0,
+    "fitmentModelIds": [
+      "01"
+    ],
+    "fitmentTransmissions": [
+      "manual",
+      "automatic"
+    ],
+    "physics": {
+      "braking": 0.92,
+      "fade": 0
+    },
+    "pitPrice": 77
+  },
+  {
+    "id": "pads-01-nexholt-r1",
+    "partId": "pads-01-nexholt-r1",
+    "revision": "r1",
+    "enabled": true,
+    "brand": "Nexholt",
+    "shopId": "rookline",
+    "family": "pads",
+    "slot": "brake-pads",
+    "name": "Nexholt Pads",
+    "category": "Suspension & brakes",
+    "type": "Pads",
+    "price": 70,
+    "initialCondition": 100,
+    "minimumRep": 0,
+    "fitmentModelIds": [
+      "01"
+    ],
+    "fitmentTransmissions": [
+      "manual",
+      "automatic"
+    ],
+    "physics": {
+      "braking": 1.1,
+      "fade": 60
+    },
+    "pitPrice": 77
+  },
+  {
+    "id": "pads-01-tavrek-r1",
+    "partId": "pads-01-tavrek-r1",
+    "revision": "r1",
+    "enabled": true,
+    "brand": "Tavrek",
+    "shopId": "vanta",
+    "family": "pads",
+    "slot": "brake-pads",
+    "name": "Tavrek Pads",
+    "category": "Suspension & brakes",
+    "type": "Pads",
+    "price": 75,
+    "initialCondition": 100,
+    "minimumRep": 0,
+    "fitmentModelIds": [
+      "01"
+    ],
+    "fitmentTransmissions": [
+      "manual",
+      "automatic"
+    ],
+    "physics": {
+      "braking": 1.22,
+      "fade": 100
+    },
+    "pitPrice": 83
+  },
+  {
+    "id": "pads-01-rivane-r1",
+    "partId": "pads-01-rivane-r1",
+    "revision": "r1",
+    "enabled": true,
+    "brand": "Rivane",
+    "shopId": "overpass",
+    "family": "pads",
+    "slot": "brake-pads",
+    "name": "Rivane Pads",
+    "category": "Suspension & brakes",
+    "type": "Pads",
+    "price": 65,
+    "initialCondition": 100,
+    "minimumRep": 0,
+    "fitmentModelIds": [
+      "01"
+    ],
+    "fitmentTransmissions": [
+      "manual",
+      "automatic"
+    ],
+    "physics": {
+      "braking": 0.98,
+      "fade": 20
+    },
+    "pitPrice": 72
+  },
+  {
+    "id": "pads-02-bravex-r1",
+    "partId": "pads-02-bravex-r1",
+    "revision": "r1",
+    "enabled": true,
+    "brand": "Bravex",
+    "shopId": "rookline",
+    "family": "pads",
+    "slot": "brake-pads",
+    "name": "Bravex Pads",
+    "category": "Suspension & brakes",
+    "type": "Pads",
+    "price": 60,
+    "initialCondition": 100,
+    "minimumRep": 0,
+    "fitmentModelIds": [
+      "02"
+    ],
+    "fitmentTransmissions": [
+      "manual",
+      "automatic"
+    ],
+    "physics": {
+      "braking": 0.92,
+      "fade": 0
+    },
+    "pitPrice": 66
+  },
+  {
+    "id": "pads-02-veltrix-r1",
+    "partId": "pads-02-veltrix-r1",
+    "revision": "r1",
+    "enabled": true,
+    "brand": "Veltrix",
+    "shopId": "vanta",
+    "family": "pads",
+    "slot": "brake-pads",
+    "name": "Veltrix Pads",
+    "category": "Suspension & brakes",
+    "type": "Pads",
+    "price": 70,
+    "initialCondition": 100,
+    "minimumRep": 0,
+    "fitmentModelIds": [
+      "02"
+    ],
+    "fitmentTransmissions": [
+      "manual",
+      "automatic"
+    ],
+    "physics": {
+      "braking": 1.1,
+      "fade": 60
+    },
+    "pitPrice": 77
+  },
+  {
+    "id": "pads-02-korrin-r1",
+    "partId": "pads-02-korrin-r1",
+    "revision": "r1",
+    "enabled": true,
+    "brand": "Korrin",
+    "shopId": "overpass",
+    "family": "pads",
+    "slot": "brake-pads",
+    "name": "Korrin Pads",
+    "category": "Suspension & brakes",
+    "type": "Pads",
+    "price": 70,
+    "initialCondition": 100,
+    "minimumRep": 0,
+    "fitmentModelIds": [
+      "02"
+    ],
+    "fitmentTransmissions": [
+      "manual",
+      "automatic"
+    ],
+    "physics": {
+      "braking": 1.22,
+      "fade": 100
+    },
+    "pitPrice": 77
+  },
+  {
+    "id": "pads-02-nexholt-r1",
+    "partId": "pads-02-nexholt-r1",
+    "revision": "r1",
+    "enabled": true,
+    "brand": "Nexholt",
+    "shopId": "rookline",
+    "family": "pads",
+    "slot": "brake-pads",
+    "name": "Nexholt Pads",
+    "category": "Suspension & brakes",
+    "type": "Pads",
+    "price": 75,
+    "initialCondition": 100,
+    "minimumRep": 0,
+    "fitmentModelIds": [
+      "02"
+    ],
+    "fitmentTransmissions": [
+      "manual",
+      "automatic"
+    ],
+    "physics": {
+      "braking": 0.98,
+      "fade": 20
+    },
+    "pitPrice": 83
+  },
+  {
+    "id": "pads-02-tavrek-r1",
+    "partId": "pads-02-tavrek-r1",
+    "revision": "r1",
+    "enabled": true,
+    "brand": "Tavrek",
+    "shopId": "vanta",
+    "family": "pads",
+    "slot": "brake-pads",
+    "name": "Tavrek Pads",
+    "category": "Suspension & brakes",
+    "type": "Pads",
+    "price": 65,
+    "initialCondition": 100,
+    "minimumRep": 0,
+    "fitmentModelIds": [
+      "02"
+    ],
+    "fitmentTransmissions": [
+      "manual",
+      "automatic"
+    ],
+    "physics": {
+      "braking": 1.16,
+      "fade": 80
+    },
+    "pitPrice": 72
+  },
+  {
+    "id": "pads-02-rivane-r1",
+    "partId": "pads-02-rivane-r1",
+    "revision": "r1",
+    "enabled": true,
+    "brand": "Rivane",
+    "shopId": "overpass",
+    "family": "pads",
+    "slot": "brake-pads",
+    "name": "Rivane Pads",
+    "category": "Suspension & brakes",
+    "type": "Pads",
+    "price": 85,
+    "initialCondition": 100,
+    "minimumRep": 0,
+    "fitmentModelIds": [
+      "02"
+    ],
+    "fitmentTransmissions": [
+      "manual",
+      "automatic"
+    ],
+    "physics": {
+      "braking": 1.04,
+      "fade": 40
+    },
+    "pitPrice": 94
+  },
+  {
+    "id": "pads-03-bravex-r1",
+    "partId": "pads-03-bravex-r1",
+    "revision": "r1",
+    "enabled": true,
+    "brand": "Bravex",
+    "shopId": "rookline",
+    "family": "pads",
+    "slot": "brake-pads",
+    "name": "Bravex Pads",
+    "category": "Suspension & brakes",
+    "type": "Pads",
+    "price": 70,
+    "initialCondition": 100,
+    "minimumRep": 0,
+    "fitmentModelIds": [
+      "03"
+    ],
+    "fitmentTransmissions": [
+      "manual",
+      "automatic"
+    ],
+    "physics": {
+      "braking": 1.22,
+      "fade": 100
+    },
+    "pitPrice": 77
+  },
+  {
+    "id": "pads-03-veltrix-r1",
+    "partId": "pads-03-veltrix-r1",
+    "revision": "r1",
+    "enabled": true,
+    "brand": "Veltrix",
+    "shopId": "vanta",
+    "family": "pads",
+    "slot": "brake-pads",
+    "name": "Veltrix Pads",
+    "category": "Suspension & brakes",
+    "type": "Pads",
+    "price": 70,
+    "initialCondition": 100,
+    "minimumRep": 0,
+    "fitmentModelIds": [
+      "03"
+    ],
+    "fitmentTransmissions": [
+      "manual",
+      "automatic"
+    ],
+    "physics": {
+      "braking": 0.98,
+      "fade": 20
+    },
+    "pitPrice": 77
+  },
+  {
+    "id": "pads-03-korrin-r1",
+    "partId": "pads-03-korrin-r1",
+    "revision": "r1",
+    "enabled": true,
+    "brand": "Korrin",
+    "shopId": "overpass",
+    "family": "pads",
+    "slot": "brake-pads",
+    "name": "Korrin Pads",
+    "category": "Suspension & brakes",
+    "type": "Pads",
+    "price": 75,
+    "initialCondition": 100,
+    "minimumRep": 0,
+    "fitmentModelIds": [
+      "03"
+    ],
+    "fitmentTransmissions": [
+      "manual",
+      "automatic"
+    ],
+    "physics": {
+      "braking": 1.16,
+      "fade": 80
+    },
+    "pitPrice": 83
+  },
+  {
+    "id": "pads-03-nexholt-r1",
+    "partId": "pads-03-nexholt-r1",
+    "revision": "r1",
+    "enabled": true,
+    "brand": "Nexholt",
+    "shopId": "rookline",
+    "family": "pads",
+    "slot": "brake-pads",
+    "name": "Nexholt Pads",
+    "category": "Suspension & brakes",
+    "type": "Pads",
+    "price": 65,
+    "initialCondition": 100,
+    "minimumRep": 0,
+    "fitmentModelIds": [
+      "03"
+    ],
+    "fitmentTransmissions": [
+      "manual",
+      "automatic"
+    ],
+    "physics": {
+      "braking": 1.04,
+      "fade": 40
+    },
+    "pitPrice": 72
+  },
+  {
+    "id": "pads-03-tavrek-r1",
+    "partId": "pads-03-tavrek-r1",
+    "revision": "r1",
+    "enabled": true,
+    "brand": "Tavrek",
+    "shopId": "vanta",
+    "family": "pads",
+    "slot": "brake-pads",
+    "name": "Tavrek Pads",
+    "category": "Suspension & brakes",
+    "type": "Pads",
+    "price": 85,
+    "initialCondition": 100,
+    "minimumRep": 0,
+    "fitmentModelIds": [
+      "03"
+    ],
+    "fitmentTransmissions": [
+      "manual",
+      "automatic"
+    ],
+    "physics": {
+      "braking": 0.92,
+      "fade": 0
+    },
+    "pitPrice": 94
+  },
+  {
+    "id": "pads-03-rivane-r1",
+    "partId": "pads-03-rivane-r1",
+    "revision": "r1",
+    "enabled": true,
+    "brand": "Rivane",
+    "shopId": "overpass",
+    "family": "pads",
+    "slot": "brake-pads",
+    "name": "Rivane Pads",
+    "category": "Suspension & brakes",
+    "type": "Pads",
+    "price": 60,
+    "initialCondition": 100,
+    "minimumRep": 0,
+    "fitmentModelIds": [
+      "03"
+    ],
+    "fitmentTransmissions": [
+      "manual",
+      "automatic"
+    ],
+    "physics": {
+      "braking": 1.1,
+      "fade": 60
+    },
+    "pitPrice": 66
+  }
+]

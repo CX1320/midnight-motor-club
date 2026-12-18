@@ -514,9 +514,41 @@ service cloud.firestore {
         && after.pitReplacementAt == request.time && after.pitReplacementId == 'factory-' + kind
         && after.cash == before.cash - replacementPrice(kind) && after.cash >= 0;
     }
+    // Dedicated password-based CI identity, not a Google Cloud IAM data
+    // administrator. Existing revisions are immutable even to this identity.
+    function cataloguePublisher() {
+      return request.auth != null
+        && request.auth.uid == 'SunYaJPDDgRQ6gjIhZsXtAwk1GI3'
+        && request.auth.token.email == 'mmc-catalog-publisher@midnight-motor-club.invalid'
+        && request.auth.token.firebase.sign_in_provider == 'password';
+    }
+    function catalogueString(value) {
+      return value is string && value.size() >= 1 && value.size() <= 120;
+    }
+    function catalogueNewEntry(id) {
+      let d = request.resource.data;
+      let fields = ['partId','revision','enabled','brand','shopId','family','slot','name','category','type','price','pitPrice','initialCondition','minimumRep','fitmentModelIds','fitmentTransmissions','physics'];
+      return d.keys().hasAll(fields) && d.keys().hasOnly(fields)
+        && catalogIdValid(id) && d.partId == id
+        && catalogIdValid(d.revision) && catalogIdValid(d.shopId)
+        && catalogIdValid(d.family) && slotIdValid(d.slot)
+        && catalogueString(d.brand) && catalogueString(d.name)
+        && catalogueString(d.category) && catalogueString(d.type)
+        && d.enabled == true && d.price is int && d.price >= 1 && d.price <= 100000000
+        && d.pitPrice is int && d.pitPrice * 10 >= d.price * 11
+        && d.pitPrice * 10 < d.price * 11 + 10
+        && d.initialCondition == 100 && d.minimumRep == 0
+        && d.fitmentModelIds is list && d.fitmentModelIds.size() >= 1 && d.fitmentModelIds.size() <= 100
+        && d.fitmentTransmissions is list && d.fitmentTransmissions.size() >= 1
+        && d.fitmentTransmissions.size() <= 2
+        && d.fitmentTransmissions.hasOnly(['manual','automatic'])
+        && d.physics is map && d.physics.size() >= 1 && d.physics.size() <= 64;
+    }
     match /partsCatalog/{id} {
-      allow get, list: if verifiedGoogle();
-      allow write: if false;
+      allow get: if verifiedGoogle() || cataloguePublisher();
+      allow list: if verifiedGoogle();
+      allow create: if cataloguePublisher() && catalogueNewEntry(id);
+      allow update, delete: if false;
     }
     match /upgradeStock/{uid}/items/{id} {
       function owner() { return verifiedGoogle() && request.auth.uid == uid; }
