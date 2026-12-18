@@ -1,0 +1,50 @@
+/* Original MMC race control artwork, independent from menu chrome.
+   Mount this only on the live race view once the solver has been wired. */
+.mmc-pedal-panel {
+ position: absolute; bottom: max(8px, 2%); left: 50%; transform: translateX(-50%);
+ display:flex; align-items:flex-end; justify-content:center; gap:clamp(4px, .9vw, 12px);
+ padding:6px 12px 5px; border:1px solid #687784; border-radius:9px;
+ background:linear-gradient(160deg,#26313de8,#0c1119e8); color:#e7edf1;
+ font:600 clamp(10px, 1.2vw, 14px)/1.25 system-ui,sans-serif; z-index:3;
+ -webkit-user-select:none; user-select:none;
+}
+.mmc-pedal-panel[hidden]{display:none}
+.mmc-pedal-control {position:relative; display:flex; flex-direction:column; align-items:center; gap:3px; min-width:44px}
+.mmc-race-pedal {
+ --travel:0; width:clamp(42px,6.2vw,75px);height:clamp(56px,9vw,94px);
+ border:1px solid #526273; border-radius:6px; background:linear-gradient(160deg,#303944,#080c10);
+ position:relative; box-shadow:inset 0 0 6px #000; padding:0; touch-action:none;
+ cursor:pointer; perspective:180px;
+}
+.mmc-race-pedal:disabled{opacity:1;cursor:default}
+.mmc-race-pedal:focus-visible,.mmc-clutch-slip:focus-visible{outline:2px solid #ffb85d;outline-offset:2px}
+.mmc-pedal-motion {
+ display:block; position:absolute; inset:9px 8px 8px;
+ border:1px solid #a3aeb6; border-radius:5px;
+ background:repeating-linear-gradient(0deg,transparent 0 6px,#131d25 6px 9px,transparent 9px 14px),linear-gradient(115deg,#677989,#384450 48%,#8796a2);
+ box-shadow:0 3px 3px #000, inset 0 1px 1px #c4cdd4;
+ transform-origin:50% 5%; transform:rotateX(calc(var(--travel) * 42deg)) translateY(calc(var(--travel) * 6px));
+ transition:transform 45ms linear;
+}
+.mmc-race-throttle .mmc-pedal-motion {inset:5px 11px 8px;}
+.mmc-race-footBrake .mmc-pedal-motion {inset:18px 5px 11px;}
+.mmc-race-clutchPedal .mmc-pedal-motion {inset:15px 8px 11px;}
+.mmc-race-pedal[data-applied=true]{border-color:#bd8a50}
+.mmc-race-handbrake {width:clamp(47px,7vw,84px)}
+.mmc-race-handbrake .mmc-pedal-motion {
+ inset:auto auto 12px 18%; width:68%; height:12px; border:1px solid #8d99a6;
+ border-radius:6px; background:linear-gradient(#8797a5 0 20%,#2a333a 30% 75%,#485663);
+ transform-origin:9% 50%; transform:rotate(calc(-8deg - var(--travel) * 55deg));
+}
+.mmc-race-handbrake .mmc-pedal-motion::after {
+ content:''; position:absolute; right:0; top:-2px; bottom:-2px; width:56%;
+ border-radius:3px; background:repeating-linear-gradient(90deg,#252c32 0 4px,#505964 4px 6px);
+ border:1px solid #313940;
+}
+.mmc-travel-display {pointer-events:none}
+.mmc-clutch-slip {
+ position:absolute; top:5px; height:calc(100% - 24px); width:24px; left:50%; transform:translateX(-50%);
+ writing-mode:vertical-lr; direction:rtl; accent-color:#ee932b; margin:0;
+ touch-action:none; cursor:ns-resize; background:transparent;
+}
+@media (prefers-reduced-motion:reduce){.mmc-pedal-motion{transition:none}}
