@@ -1,3 +1,4 @@
+import {resolveFitted} from './performance-catalog.mjs';
 // Offline-only starter calibration. Published dimensions/power/ratios are
 // retained from source-backed anchors. Unknown detailed curves, masses,
 // gearing and mechanical parameters are explicit engineering estimates,
@@ -58,7 +59,7 @@ const makeCurve=(s,e)=>{
  const peak=s.torqueNm??e.torque,peakRpm=s.torqueRpm??e.torqueRpm,powerTorque=s.powerKW*1000/(s.powerRpm*Math.PI/30),end=e.cut===null?7300:e.cut+500;
  return [[0,0],[e.idle,peak*.57],[Math.round(peakRpm*.55),peak*.88],[peakRpm,peak],[s.powerRpm,powerTorque],[end,0]];
 };
-export function buildOfflineStarter({modelId,transmission,plate,laneId,tyreCondition=100,service=null,seed=1,cage='none',mode='driver',integrationSafety=.24}){
+export function buildOfflineStarter({modelId,transmission,plate,laneId,tyreCondition=100,service=null,upgrades=[],seed=1,cage='none',mode='driver',integrationSafety=.24}){
  const source=STARTER_SPECS[modelId],a=STARTER_CHASSIS_ANCHORS[modelId],e=estimate[modelId];
  if(!source||!['manual','automatic'].includes(transmission)||!['left','right'].includes(laneId)||!/^([A-Z]{3})-\d{3}$/.test(plate)||!Number.isInteger(tyreCondition)||tyreCondition<0||tyreCondition>100)throw new RangeError('Invalid offline car');
  const auto=transmission==='automatic',s=source.engine,t=source[transmission],d=a.dimensionsM,drive=source.drive==='RWD'?'rear':'front';
@@ -76,11 +77,29 @@ export function buildOfflineStarter({modelId,transmission,plate,laneId,tyreCondi
  const vertical={...vprofile,unloadedRadiusM:rad,patchWidthByPressure:[[100000,e.tyreWidth*.93],[200000,e.tyreWidth*.85]]};
  const tyres={...tyreSpec,surfaces:{dry:{intact:roadProfile,exposed:{...roadProfile,conditionFactor:[[0,.3],[1,.7]]},failed:{...roadProfile,rollingRadiusM:rad*.75,conditionFactor:[[0,.2],[1,.2]]}},sand:{intact:sandProfile,exposed:sandProfile,failed:{...sandProfile,rollingRadiusM:rad*.75}}},
   verticalProfiles:{intact:vertical,exposed:vertical,failed:{...vertical,unloadedRadiusM:rad*.75}}};
+ const fitted=resolveFitted(upgrades,modelId,transmission);
+ const modifier=(part,key,def=1)=>part ? (part.condition===0?def*.55:def+(part.physics[key]-def)*(.55+.45*part.condition/100)):def;
+ for(const k of ['intake','exhaust','cam']){
+  const p=fitted[k];if(!p)continue;
+  const maxRpm=e.cut??6500;
+  pEngine.torqueCurve=pEngine.torqueCurve.map(([rpm,nm])=>{const x=clamp((rpm-maxRpm*.28)/(maxRpm*.46),0,1);return [rpm,nm*(modifier(p,'low')*(1-x)+modifier(p,'high')*x)];});
+ }
+ if(fitted.coupler){const p=fitted.coupler;if(auto){
+  converter.driveMap=converter.driveMap.map(row=>({...row,kMetric:row.kMetric===null?null:row.kMetric*modifier(p,'stall'),torqueRatio:row.speedRatio===1?1:row.torqueRatio*modifier(p,'multiplication')}));
+ }else{clutchSpec.clampForceN*=modifier(p,'clamp');clutchSpec.thermalCapacityJPerC*=modifier(p,'heat');}}
+ if(fitted.diff){pGear.finalDrive*=modifier(fitted.diff,'ratio');pGear.finalDriveEfficiency*=modifier(fitted.diff,'efficiency');}
+ if(fitted.tyres){const p=fitted.tyres;const r=tyres.surfaces.dry;
+  for(const key of ['intact','exposed','failed'])r[key]={...r[key],driveMu:r[key].driveMu.map(([x,y])=>[x,y*modifier(p,'grip')]),brakeMu:r[key].brakeMu.map(([x,y])=>[x,y*modifier(p,'grip')]),lateralMu:r[key].lateralMu.map(([x,y])=>[x,y*modifier(p,'grip')])};
+  tyres.wearPerFrictionJ*=modifier(p,'wear');tyreCondition=fitted.tyres.condition;
+ }
+ const fittedBrake={...brakeDefinition};
+ if(fitted['brake-pads']){const p=fitted['brake-pads'];fittedBrake.fadeStartC+=p.physics.fade*p.condition/100;fittedBrake.fadeEndC+=p.physics.fade*p.condition/100;}
+ const brakeFactor=modifier(fitted['brake-pads'],'braking');
  const platform='starter-'+modelId,revision='offline-r1';
  const part=(slot,type,physics,massKg,position)=>({id:platform+'-'+transmission+'-'+slot,revision,name:slot,category:slot,componentType:type,price:0,available:true,fitments:[{platformId:platform,slot}],massAtMounts:[{massKg,inertiaKgM2:{roll:0,pitch:0,yaw:0}}],position,physics,service:{replaceable:true,replacementFamily:slot,laborHours:1,serviceMinimumCondition:.1}});
  const mount={xM:0,yM:0,zM:e.cgHeight};
  const list=[part('engine','complete-engine',{engine:pEngine,env},e.engineMass,mount),part('gearbox','gearbox',{transmission:pGear},35,mount),part('coupler',auto?'torque-converter':'clutch',{[auto?'converter':'clutch']:auto?converter:clutchSpec},8,mount),part('tyres','tyres',{definition:{tyreSpec:tyres,coldGaugePa:200000,coldTempC:20,referenceUnloadedRadiusM:rad,headingOffsetRad:0}},8,mount),
- part('front-brake','front-brakes',{brakeDefinition},2,mount),part('rear-brake','rear-brakes',{brakeDefinition},2,mount),part('diff','differential',{differential,thermal:diffThermal,finalDrive},14,mount)];
+ part('front-brake','front-brakes',{brakeDefinition:fittedBrake},2,mount),part('rear-brake','rear-brakes',{brakeDefinition:fittedBrake},2,mount),part('diff','differential',{differential,thermal:diffThermal,finalDrive:pGear.finalDrive},14,mount)];
  const parts=Object.fromEntries(list.map(p=>[p.id,p]));
  const vehicle={id:modelId,platformId:platform,variantId:transmission,revision,chassis:{aeroSlots:[]},
   baseMassComponents:[{massKg:baseSprung,position:mount,inertiaKgM2:{pitch:mass*(d.length**2+d.height**2)/16,roll:mass*(d.width**2+d.height**2)/14,yaw:mass*(d.length**2+d.width**2)/16}},...WHEELS.map(k=>({massKg:e.unsprung,position:{...geom[k],zM:rad},inertiaKgM2:{pitch:2,roll:2,yaw:2}}))],
@@ -92,7 +111,7 @@ export function buildOfflineStarter({modelId,transmission,plate,laneId,tyreCondi
   suspension:{antiRollFrontNPerM:mass*8,antiRollRearNPerM:mass*6,corners:per(()=>pCorner),axleLayouts:{front:axleLayout('front'),rear:axleLayout('rear')}},
   wheels:per(()=>pWheel),axles:{[drive]:{differential:ref('diff','differential')}},
   engine:ref('engine','engine'),engineEnvironment:ref('engine','env'),transmission:{$merge:[ref('gearbox','transmission'),{finalDrive:ref('diff','finalDrive'),[auto?'converter':'clutch']:ref('coupler',auto?'converter':'clutch')}]},
-  tyreDefinitions:per(()=>ref('tyres','definition')),brakes:{hardware:{frontServiceNmPerWheel:mass*rad*9.81*.36,rearServiceNmPerWheel:mass*rad*9.81*.22,rearParkingNmPerWheel:mass*rad*9.81*.18},wheels:per(k=>ref(k.startsWith('front')?'front-brake':'rear-brake','brakeDefinition'))},
+  tyreDefinitions:per(()=>ref('tyres','definition')),brakes:{hardware:{frontServiceNmPerWheel:mass*rad*9.81*.36*brakeFactor,rearServiceNmPerWheel:mass*rad*9.81*.22*brakeFactor,rearParkingNmPerWheel:mass*rad*9.81*.18},wheels:per(k=>ref(k.startsWith('front')?'front-brake':'rear-brake','brakeDefinition'))},
   damageBindings:{engine:Object.fromEntries(DAMAGE_PARTS.map(k=>[k,'engine'])),coupler:'coupler',gearbox:'gearbox',tyres:per(()=> 'tyres'),brakes:per(k=>k.startsWith('front')?'front-brake':'rear-brake'),diff:{[drive]:'diff'},chutes:{}},differentialThermal:{[drive]:ref('diff','thermal')}};
  const aeroPackages=[{vehicleId:modelId,variantId:transmission,vehicleRevision:revision,partRevisions:{},settings:{},id:'offline-estimate',frontReferenceRideHeightM:.13,rearReferenceRideHeightM:.13,
   elements:[{id:'body',originM:{xM:0,yM:0,zM:e.cgHeight},referenceAreaM2:d.width*d.height*e.frontAreaFactor,referenceLengthM:d.wheelbase,axes:{yawRad:[-Math.PI,Math.PI],frontRideHeightM:[0,.3],rearRideHeightM:[0,.3]},coefficients:Array.from({length:8},()=>({cd:STARTER_AERO_ANCHORS[modelId].cdHint,cy:0,cl:0,cp:0,cr:0,cn:0})),calibrationSource:OFFLINE_CALIBRATION_NOTICE}]}];
@@ -103,5 +122,7 @@ export function buildOfflineStarter({modelId,transmission,plate,laneId,tyreCondi
  const conditions=Object.fromEntries(Object.keys(spec.damageManifest.eligible).map(k=>[k,1]));
  // Confirm the actual damage binding ID, not a position in the catalogue.
  conditions[spec.damageBindings.tyres.frontLeft]=tyreCondition/100;
+ for(const [slot,binding] of [['coupler',spec.damageBindings.coupler],['diff',spec.damageBindings.diff[drive]]])if(fitted[slot])conditions[binding]=fitted[slot].condition/100;
+ if(fitted['brake-pads'])for(const binding of Object.values(spec.damageBindings.brakes))conditions[binding]=fitted['brake-pads'].condition/100;
  return {spec,initial:{mode,gear:auto?1:0,componentConditions:conditions,service:service?{...baseline,...service,plate}:baseline,temperature:{coolantC:95,oilC:95,tyresC:per(()=>20),brakesC:per(()=>20),couplerC:20,gearboxC:20,diffC:{rear:20,front:20}},engineRpm:e.idle},admission:{mode,inspection:'automatic',safety:{plate,cage,parachutes:0,tyreCondition,flag:null}},shiftRpm:e.shift};
 }

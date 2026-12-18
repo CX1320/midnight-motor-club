@@ -1,0 +1,63 @@
+import assert from 'node:assert/strict';
+import {createPerformanceStore} from './performance-store.mjs';
+import {CATALOG,SHOPS,pitPrice,fits} from '../graphics-overhaul/physics/performance-catalog.mjs';
+import {buildOfflineStarter} from '../graphics-overhaul/physics/offline-starter-build.mjs';
+const uid='test',plate='TST-001',db={},auth={currentUser:{uid}},data=new Map();
+const doc=(_, ...p)=>p.join('/'),snap=(ref,store=data)=>({id:ref.split('/').at(-1),exists:()=>store.has(ref),data:()=>structuredClone(store.get(ref))});
+data.set('profiles/test',{id:'01',transmission:'manual',cash:500,rep:0});
+for(const p of CATALOG)data.set('partsCatalog/'+p.id,{...p,pitPrice:pitPrice(p.price)});
+let timestamp=0;
+const sdk={doc,collection:doc,serverTimestamp:()=>++timestamp,getDocFromServer:async r=>snap(r),getDocsFromServer:async r=>({docs:[...data.keys()].filter(k=>k.startsWith(r+'/')&&k.slice(r.length+1).indexOf('/')===-1).map(k=>snap(k))}),runTransaction:async(_,fn)=>{
+ const writes=[];const tx={get:async r=>{assert.equal(writes.length,0,'Read after write');return snap(r);},update:(r,d)=>writes.push([r,{...data.get(r),...d}]),set:(r,d)=>writes.push([r,d])};
+ const result=await fn(tx);for(const [r,d] of writes)data.set(r,d);return result;
+}};
+const store=createPerformanceStore({sdk,db,auth});
+assert.equal(new Set(CATALOG.map(p=>p.brand)).size,6);
+assert.equal(new Set(CATALOG.map(p=>p.shopId)).size,3);
+for(const shop of Object.keys(SHOPS))for(const model of ['01','02','03'])for(const trans of ['manual','automatic'])assert.equal(CATALOG.filter(p=>p.shopId===shop&&fits(p,model,trans)).length,14);
+const offers=(await store.load(uid,plate,{includeCatalog:true})).offers;
+const [a,b]=offers.filter(p=>p.family==='intake');
+const first='instance-00000001',second='instance-00000002';
+const payload=(p,id)=>({id:p.id,shop:p.shopId,expectedPrice:p.price,instanceId:id});
+await assert.rejects(store.purchase(uid,{...payload(a,first),expectedPrice:1}),/Offer changed/);
+await assert.rejects(store.purchase(uid,{...payload(a,first),shop:Object.keys(SHOPS).find(k=>k!==a.shopId)}),/Offer changed/);
+await store.purchase(uid,payload(a,first));
+const balance=500-a.price;
+assert.equal(data.get('profiles/test').cash,balance);
+await store.purchase(uid,payload(a,first));assert.equal(data.get('profiles/test').cash,balance);
+await store.purchase(uid,payload(b,second));
+await store.fit(uid,plate,first);
+assert.equal((await store.load(uid,plate)).fitted[0].id,first);
+await store.fit(uid,plate,second);
+let inventory=(await store.load(uid,plate)).inventory;
+assert.equal(inventory.find(p=>p.id===first).fittedPlate,'');
+assert.equal(inventory.find(p=>p.id===second).fittedPlate,plate);
+await assert.rejects(store.replace(uid,plate,second,pitPrice(b.price)),/not failed/);
+assert.equal((await store.load(uid,plate,{pits:true})).replacements.length,0);
+data.get('upgradeStock/test/items/'+second).condition=0; // trusted damage fixture, never client action
+data.get('upgradeStock/test/items/'+first).condition=0; // failed spare is NOT a pit offer
+assert.equal((await store.load(uid,plate,{pits:true})).replacements.length,1);
+const cash=data.get('profiles/test').cash;
+await store.replace(uid,plate,second,pitPrice(b.price));
+assert.equal(data.get('profiles/test').cash,cash-pitPrice(b.price));
+assert.equal(data.get('upgradeStock/test/items/'+second).condition,100);
+await assert.rejects(store.replace(uid,plate,first,pitPrice(a.price)),/not fitted/);
+await store.fit(uid,plate,second,true);
+assert.equal((await store.load(uid,plate)).fitted.length,0);
+data.set('vehicleService/'+plate+'/items/filter',{installed:false,condition:0});
+assert.equal((await store.load(uid,plate,{pits:true})).replacements.length,0);
+await assert.rejects(store.replace(uid,plate,'factory-filter',33),/not fitted/);
+data.set('vehicleService/'+plate+'/items/filter',{installed:true,condition:0});
+assert.equal((await store.load(uid,plate,{pits:true})).replacements[0].id,'factory-filter');
+await store.replace(uid,plate,'factory-filter',33);
+assert.equal(data.get('vehicleService/'+plate+'/items/filter').condition,100);
+const base={modelId:'01',transmission:'manual',plate,laneId:'left'};
+for(const modelId of ['01','02','03'])for(const transmission of ['manual','automatic'])for(const brand of new Set(CATALOG.map(x=>x.brand))){
+ const upgrades=CATALOG.filter(p=>p.brand===brand&&fits(p,modelId,transmission)).map(p=>({catalogId:p.id,condition:100}));
+ assert.equal(buildOfflineStarter({...base,modelId,transmission,upgrades}).spec.build.vehicleId,modelId);
+}
+const stock=buildOfflineStarter(base),withA=buildOfflineStarter({...base,upgrades:[{catalogId:a.id,condition:100}]}),withB=buildOfflineStarter({...base,upgrades:[{catalogId:b.id,condition:100}]});
+assert.notDeepEqual(stock.spec.engine,withA.spec.engine);
+assert.notDeepEqual(withA.spec.engine,withB.spec.engine);
+assert.throws(()=>buildOfflineStarter({...base,upgrades:[{catalogId:CATALOG.find(p=>p.family==='converter').id,condition:100}]}),/Invalid fitted part/);
+console.log('Performance catalogue, transaction adapter, duplicate purchase, swap, replacement-only pits and 36 fitted physics builds passed.');
