@@ -1,0 +1,290 @@
+import { firebaseConfig } from './firebase-config.js';
+import { createProfileStore, validTransmission } from './profile-v1.3.24.mjs';
+import { createPlateStore } from './plates-v1.3.24.mjs';
+import { createOilStore } from './oil-v1.3.24.mjs';
+import { createShopStore } from './shop-v1.3.24.mjs';
+import { createServiceStore } from './service-v1.3.24.mjs';
+const $ = id => document.getElementById(id);
+const gate = $('account-gate'), game = $('game'), login = $('google-login'), logout = $('sign-out');
+const retry = $('retry-activity'), status = $('login-status'), accountStatus = $('account-status');
+const VERSION = '1.3.24', HEARTBEAT_MS = 5 * 60 * 1000;
+let auth, db, user = null, sdk, lastSeen = 0, pending = false, loaded = false, attempt = 0, relogTarget = null, relogNavigating = false, profileStore = null, accountProfile = undefined, plateStore = null, starterVehicle = null, platePending = null, oilStore=null, oilInspection=null, oilStock=[], oilLoaded=false, oilLoadPending=null, oilActionPending=null;
+let shopStore=null,shopPending=null;
+let componentStore=null,componentInspection=null,componentStock=[],componentsLoaded=false,componentLoadPending=null,componentActionPending=null;
+function showGate(message) {
+  gate.hidden = false; game.hidden = true; window.MMCMenu.setScene('login'); status.textContent = message;
+}
+function messageFor(error) {
+  switch(error?.code) {
+    case 'auth/popup-closed-by-user': return 'Sign-in cancelled. Try again when ready.';
+    case 'auth/popup-blocked': return 'Allow pop-ups for this site or open the game in your browser and try again.';
+    case 'auth/unauthorized-domain': return 'Login setup is incomplete. Contact the game owner.';
+    case 'auth/network-request-failed': return 'No connection to Google. Check your internet and try again.';
+    default: return 'Unable to sign in. Check your connection and try again.';
+  }
+}
+function deadline(promise, ms = 12000) {
+  let timer;
+  return Promise.race([promise,new Promise((_,reject)=>{timer=setTimeout(()=>reject(new Error('Connection timed out')),ms);})]).finally(()=>clearTimeout(timer));
+}
+async function track(current) {
+  if (!navigator.onLine) throw new Error('Offline');
+  await deadline(sdk.setDoc(sdk.doc(db,'players',current.uid),{
+    lastSeen: sdk.serverTimestamp(), version: VERSION
+  }));
+  lastSeen = Date.now();
+}
+async function ensureVehicle(){
+  if(!loaded||!accountProfile||auth?.currentUser?.uid!==window.MMC_ACCOUNT_UID)throw Error('Owned starter unavailable');
+  if(starterVehicle)return {...starterVehicle};
+  if(!platePending){
+    const uid=auth.currentUser.uid,modelId=accountProfile.id;
+    platePending=plateStore.ensureStarter(uid,modelId).then(vehicle=>{
+      if(auth.currentUser?.uid!==uid||accountProfile?.id!==modelId)throw Error('Player account changed');
+      starterVehicle=vehicle;return vehicle;
+    }).finally(()=>{platePending=null;});
+  }
+  return {...await platePending};
+}
+async function loadOilService(){
+ const uid=auth.currentUser?.uid,vehicle=await ensureVehicle();
+ if(auth.currentUser?.uid!==uid)throw Error('Player account changed');
+ if(oilActionPending)await oilActionPending;
+ if(!oilLoadPending){
+  oilLoaded=false;
+  oilLoadPending=oilStore.load(uid,vehicle.plate).then(data=>{
+   if(auth.currentUser?.uid!==uid||starterVehicle?.plate!==vehicle.plate)throw Error('Player account changed');
+   oilInspection=data.inspection;oilStock=data.stock;oilLoaded=true;
+   return {...oilInspection};
+  }).finally(()=>{oilLoadPending=null;});
+ }
+ return {...await oilLoadPending};
+}
+async function performOilService(action,stockId){
+ const uid=auth.currentUser?.uid,vehicle=await ensureVehicle();
+ if(oilActionPending)throw Error('Oil service in progress');
+ if(oilLoadPending)await oilLoadPending;
+ if(oilActionPending)throw Error('Oil service in progress');
+ if(!oilLoaded||auth.currentUser?.uid!==uid)throw Error('Oil service state unavailable');
+ oilActionPending=oilStore.operate(uid,vehicle.plate,action,stockId).then(result=>{
+  if(auth.currentUser?.uid!==uid||starterVehicle?.plate!==vehicle.plate)throw Error('Player account changed');
+  oilInspection=result.inspection;
+  if(result.used){
+   oilStock=oilStock.filter(p=>p.id!==result.used.id);
+   if(result.used.quantity>0)oilStock.push(result.used);
+  }
+  return {...oilInspection};
+ }).catch(error=>{oilLoaded=false;oilInspection=null;throw error;}).finally(()=>{oilActionPending=null;});
+ return {...await oilActionPending};
+}
+async function loadServiceComponents(){
+ const uid=auth.currentUser?.uid,vehicle=await ensureVehicle();
+ if(auth.currentUser?.uid!==uid)throw Error('Player account changed');
+ if(componentActionPending)await componentActionPending;
+ if(!componentLoadPending){
+  componentsLoaded=false;
+  componentLoadPending=componentStore.load(uid,vehicle.plate,vehicle.modelId).then(data=>{
+   if(auth.currentUser?.uid!==uid||starterVehicle?.plate!==vehicle.plate)throw Error('Player account changed');
+   componentInspection=data.inspection;componentStock=data.stock;componentsLoaded=true;
+   return {...componentInspection};
+  }).finally(()=>{componentLoadPending=null;});
+ }
+ return {...await componentLoadPending};
+}
+async function performComponentService(kind,action,id){
+ const uid=auth.currentUser?.uid,vehicle=await ensureVehicle();
+ if(componentActionPending)throw Error('Service already in progress');
+ if(componentLoadPending)await componentLoadPending;
+ if(componentActionPending||!componentsLoaded||auth.currentUser?.uid!==uid)throw Error('Service state unavailable');
+ componentActionPending=componentStore.operate(uid,vehicle.plate,vehicle.modelId,kind,action,id).then(result=>{
+  if(auth.currentUser?.uid!==uid||starterVehicle?.plate!==vehicle.plate)throw Error('Player account changed');
+  const d=result.state;
+  if(kind==='coolant')componentInspection.coolantPercent=d.condition;
+  if(kind==='filter')componentInspection.filter={installed:d.installed,condition:d.condition};
+  if(kind==='plug')componentInspection.sparkPlug={installed:d.installed,appearance:d.appearance};
+  if(result.used){componentStock=componentStock.filter(p=>p.id!==result.used.id);if(result.used.quantity>0)componentStock.push(result.used);}
+  if(result.returned)componentStock.push(result.returned);
+  return {...componentInspection};
+ }).catch(error=>{componentsLoaded=false;componentInspection=null;throw error;}).finally(()=>{componentActionPending=null;});
+ return {...await componentActionPending};
+}
+function registerOwnedStarter(){
+ if(accountProfile)ensureVehicle().then(()=>Promise.allSettled([loadOilService(),loadServiceComponents()])).catch(error=>console.warn('Starter service data deferred:',error?.code||error?.message));
+}
+function startGame(current,profile) {
+  if (loaded) return;
+  loaded = true; accountProfile=profile;
+  window.MMC_ACCOUNT_UID = current.uid;
+  status.textContent = ''; gate.hidden = true; game.hidden = false; retry.hidden = true; window.MMCMenu.setScene(profile?'garage':'choose');
+  login.disabled = true; logout.hidden = false; accountStatus.textContent = 'Signed in';
+  const script = document.createElement('script');
+  script.src = JSON.parse($('game-entry').textContent);
+  script.onerror = () => { showGate('Game failed to load. Refresh to try again.'); };
+  document.body.append(script);
+  registerOwnedStarter();
+}
+async function unlock(current) {
+  const currentAttempt = ++attempt;
+  login.disabled = true; retry.hidden = true; logout.hidden = false;
+  showGate('Connecting your player account…');
+  try {
+    await track(current);
+    if (currentAttempt !== attempt || auth.currentUser?.uid !== current.uid) return;
+    showGate('Checking your saved profile…');
+    const profile=await profileStore.load(current.uid);
+    if (currentAttempt !== attempt || auth.currentUser?.uid !== current.uid) return;
+    startGame(current,profile);
+  } catch(error) {
+    if (currentAttempt !== attempt) return;
+    showGate('Could not verify your saved profile. Check your connection and retry. No new profile has been created.');
+    retry.hidden = false;
+    console.warn('MMC activity connection failed:', error?.code || error?.message);
+  }
+}
+async function heartbeat() {
+  if (!loaded || !user || document.hidden || pending || Date.now()-lastSeen < HEARTBEAT_MS) return;
+  pending = true;
+  try { await track(user); accountStatus.textContent = 'Signed in'; }
+  catch { accountStatus.textContent = 'Signed in · activity sync delayed'; }
+  finally { pending = false; }
+}
+async function boot() {
+  if (!firebaseConfig?.apiKey || !firebaseConfig?.authDomain || !firebaseConfig?.projectId || !firebaseConfig?.appId) {
+    showGate('Google sign-in has not been configured yet. The game owner needs to complete setup.');
+    return;
+  }
+  try {
+    const base = 'https://www.gstatic.com/firebasejs/11.10.0/';
+    const [appModule, authModule, firestoreModule] = await Promise.all([
+      import(base+'firebase-app.js'), import(base+'firebase-auth.js'), import(base+'firebase-firestore.js')
+    ]);
+    sdk = {...authModule,...firestoreModule};
+    const app = appModule.initializeApp(firebaseConfig);
+    auth = sdk.getAuth(app); db = sdk.getFirestore(app);
+    profileStore=createProfileStore({sdk,db,auth,storage:localStorage,confirmImport:()=>window.confirm('Import the existing save on this device into your signed-in account?'),deadline});
+    plateStore=createPlateStore({sdk,db,auth,deadline});
+    oilStore=createOilStore({sdk,db,auth,deadline});
+    componentStore=createServiceStore({sdk,db,auth,deadline});
+    shopStore=createShopStore({sdk,db,auth,deadline});
+    // Default Google scopes only; no Gmail permissions.
+    const provider = new sdk.GoogleAuthProvider();
+    provider.setCustomParameters({prompt:'select_account'});
+    login.addEventListener('click',async()=>{
+      login.disabled = true; status.textContent = 'Continue in the Google sign-in window…';
+      try { await sdk.signInWithPopup(auth,provider); }
+      catch(error){ if(!auth.currentUser){status.textContent = messageFor(error);login.disabled=false;} }
+    });
+    logout.addEventListener('click',async()=>{
+      ++attempt; showGate('Signing out…'); logout.disabled = true;
+      try { await sdk.signOut(auth); location.reload(); }
+      catch { logout.disabled=false;status.textContent='Sign-out failed. Try again.'; }
+    });
+    retry.addEventListener('click',()=>{if(auth.currentUser)unlock(auth.currentUser);});
+    sdk.onAuthStateChanged(auth,current=>{
+      ++attempt;
+      if(loaded && (!current || current.uid!==user?.uid)){game.hidden=true;if(relogTarget)navigateRelog();else location.reload();return;}
+      user=current;
+      if(!current){logout.hidden=true;login.disabled=false;retry.hidden=true;accountStatus.textContent='Not signed in';showGate('');return;}
+      if(!current.providerData.some(p=>p.providerId==='google.com') || !current.emailVerified){login.disabled=true;
+        showGate('Use a verified Google account.');logout.hidden=false;return;
+      }
+      if(!loaded)unlock(current);
+    },()=>showGate('Account connection unavailable. Refresh to retry.'));
+    setInterval(heartbeat,60000);
+    document.addEventListener('visibilitychange',heartbeat);
+    window.addEventListener('online',heartbeat);
+  } catch(error) {
+    showGate('Google sign-in could not load. Check your internet connection and refresh.');
+    console.warn('MMC authentication startup failed:',error?.code||error?.message);
+  }
+}
+function navigateRelog(){
+  if(relogNavigating || !relogTarget)return;
+  relogNavigating=true;location.replace(relogTarget);
+}
+window.MMCAccount={
+  getProfile(){
+    if(!loaded||auth?.currentUser?.uid!==window.MMC_ACCOUNT_UID||accountProfile===undefined)throw Error('Profile has not been verified');
+    return accountProfile?{...accountProfile}:null;
+  },
+  ensureStarterVehicle:ensureVehicle,
+  loadOilService,
+  performOilService,
+  isOilServiceReady(){return !!(oilLoaded&&loaded&&auth?.currentUser?.uid===window.MMC_ACCOUNT_UID&&starterVehicle);},
+  async loadShop(){
+    const uid=auth.currentUser?.uid,vehicle=await ensureVehicle();
+    const result=await shopStore.load(uid,vehicle.modelId);
+    if(auth.currentUser?.uid!==uid||starterVehicle?.plate!==vehicle.plate)throw Error('Player account changed');
+    accountProfile=result.profile;
+    // Catalog quantities reflect current totes, not stock from another session.
+    await Promise.allSettled([loadOilService(),loadServiceComponents()]);
+    if(auth.currentUser?.uid!==uid)throw Error('Player account changed');
+    return result;
+  },
+  async purchaseShopItem(id){
+    const uid=auth.currentUser?.uid,vehicle=await ensureVehicle();
+    if(shopPending)throw Error('Purchase already in progress');
+    shopPending=shopStore.purchase(uid,vehicle.modelId,id).then(result=>{
+      if(auth.currentUser?.uid!==uid||starterVehicle?.plate!==vehicle.plate)throw Error('Player account changed');
+      accountProfile=result.profile;
+      for(const part of result.stock){
+        if(part.source==='oilStock'){oilStock=oilStock.filter(p=>p.id!==part.id);oilStock.push(part);}
+        else{componentStock=componentStock.filter(p=>p.id!==part.id);componentStock.push(part);}
+      }
+      return result;
+    }).finally(()=>{shopPending=null;});
+    return await shopPending;
+  },
+  async loadTiming(){
+    const uid=auth.currentUser?.uid,vehicle=await ensureVehicle();
+    return componentStore.loadTiming(uid,vehicle.plate,vehicle.modelId);
+  },
+  async saveTiming(timing){
+    const uid=auth.currentUser?.uid,vehicle=await ensureVehicle();
+    return componentStore.saveTiming(uid,vehicle.plate,vehicle.modelId,timing);
+  },
+  async loadPlugSettings(){
+    const uid=auth.currentUser?.uid,vehicle=await ensureVehicle();
+    return componentStore.loadPlugSettings(uid,vehicle.plate,vehicle.modelId);
+  },
+  async savePlugSettings(gap,heatRange){
+    const uid=auth.currentUser?.uid,vehicle=await ensureVehicle();
+    return componentStore.savePlugSettings(uid,vehicle.plate,vehicle.modelId,gap,heatRange);
+  },
+  loadServiceComponents,
+  performComponentService,
+  isComponentServiceReady(){return !!(componentsLoaded&&loaded&&auth?.currentUser?.uid===window.MMC_ACCOUNT_UID&&starterVehicle);},
+  getVehicleInspection(plate){
+    if(!loaded||auth?.currentUser?.uid!==window.MMC_ACCOUNT_UID||starterVehicle?.plate!==plate)return null;
+    return {...(oilLoaded&&oilInspection?{oilPercent:oilInspection.oilPercent,oilCondition:oilInspection.oilCondition}:{}),...(componentsLoaded&&componentInspection?componentInspection:{})};
+  },
+  getOwnedSpareParts(){
+    if(!loaded||auth?.currentUser?.uid!==window.MMC_ACCOUNT_UID)return [];
+    return [...(oilLoaded?oilStock:[]),...(componentsLoaded?componentStock:[])].map(p=>({...p}));
+  },
+  async createProfile(candidate){
+    if(!loaded||auth?.currentUser?.uid!==window.MMC_ACCOUNT_UID||accountProfile===undefined)throw Error('Profile has not been verified');
+    if(accountProfile)return {...accountProfile};
+    if(!validTransmission(candidate?.transmission))throw Error('Select a transmission');
+    const uid=auth.currentUser.uid;
+    accountProfile=await profileStore.createOnce(uid,candidate);
+    registerOwnedStarter();
+    return {...accountProfile};
+  },
+  async assignStarterTransmission(modelId,transmission){
+    if(!loaded||auth?.currentUser?.uid!==window.MMC_ACCOUNT_UID||!accountProfile||accountProfile.id!==modelId)throw Error('Owned starter unavailable');
+    if(accountProfile.transmission)return {...accountProfile};
+    const uid=auth.currentUser.uid;
+    accountProfile=await profileStore.assignTransmissionOnce(uid,modelId,transmission);
+    return {...accountProfile};
+  },
+  async relogForUpdate(url){
+    if(!auth?.currentUser || !sdk)throw Error('Signed-in account unavailable');
+    const target=new URL(url,location.href);
+    if(target.origin!==location.origin||target.pathname!==new URL('index.html',location.href).pathname)throw Error('Invalid update address');
+    relogTarget=target.href;
+    try{await sdk.signOut(auth);navigateRelog();}
+    catch(error){relogTarget=null;relogNavigating=false;throw error;}
+  }
+};
+boot();

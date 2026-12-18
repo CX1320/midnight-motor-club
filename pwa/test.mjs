@@ -4,20 +4,20 @@ import vm from 'node:vm';
 const read=path=>readFileSync(new URL('../'+path,import.meta.url),'utf8');
 const html=read('index.html'), manifest=JSON.parse(read('manifest.webmanifest'));
 assert.match(html,/<main id="game" hidden/);
-assert.match(html,/<script type="application\/json" src="graphics-overhaul\/game-v1\.3\.23\.js"/);
-assert.match(html,/<title>Midnight Motor Club V1\.3\.23<\/title>/);
+assert.match(html,/<script type="application\/json" src="graphics-overhaul\/game-v1\.3\.24\.js"/);
+assert.match(html,/<title>Midnight Motor Club V1\.3\.24<\/title>/);
 assert.equal(manifest.start_url,'./'); assert.equal(manifest.scope,'./'); assert.equal(manifest.display,'standalone');
 for(const icon of manifest.icons){
   const bytes=readFileSync(new URL('../'+icon.src,import.meta.url));
   assert.equal(bytes.subarray(1,4).toString(),'PNG');
   assert.equal(bytes.readUInt32BE(16)+'x'+bytes.readUInt32BE(20),icon.sizes);
 }
-const game=read('graphics-overhaul/game-v1.3.23.js');
+const game=read('graphics-overhaul/game-v1.3.24.js');
 assert.match(game,/SAVE='mmc-v1-profile:'\+window\.MMC_ACCOUNT_UID/);
 assert.match(game,/const profile=window\.MMCAccount\.getProfile\(\)/);
 assert.match(html,/<section id="choose" class="mmc-menu-screen" hidden>/);
 assert.match(game,/await window\.MMCAccount\.createProfile/);
-const {createProfileStore,cleanProfile,validTransmission}=await import('./profile-v1.3.23.mjs');
+const {createProfileStore,cleanProfile,validTransmission}=await import('./profile-v1.3.24.mjs');
 const remote=new Map(),local=new Map(),profileAuth={currentUser:{uid:'alice'}};
 const snapshot=uid=>({exists:()=>remote.has(uid),data:()=>remote.get(uid)});
 let reads=0,creates=0,updates=0,failRead=false,confirm=false;
@@ -58,7 +58,7 @@ assert.equal(request(base+'index.html?_update=123','cors'),undefined);
 assert.equal(request(base,'navigate','POST'),undefined);
 console.log('MMC PWA manifest, account-save isolation and offline navigation tests passed.');
 
-const css=read('pwa/account-v1.3.23.css');
+const css=read('pwa/account-v1.3.24.css');
 assert.match(css,/town-map\/town-map\.png/);
 assert.match(css,/#mmc-shell\[data-scene="map"\] #app-bar\{position:absolute/);
 assert.match(css,/\[data-scene="race"\],\[data-scene="racing"\]\) #app-bar\{display:none/);
@@ -66,7 +66,7 @@ assert.match(html,/<div id="mmc-shell" data-scene="login"><header id="app-bar"/)
 assert.equal((html.match(/id="hud"/g)||[]).length,1);
 assert.match(game,/window\.MMCMenu\.setScene\(name\)/);
 const events={}, docEvents={}, shell={dataset:{}}, panel={hidden:true,contains:()=>false}, toggle={setAttribute:(k,v)=>toggle[k]=v,contains:()=>false,focus:()=>{},addEventListener:(name,fn)=>events[name]=fn};
-const web={};vm.runInNewContext(read('pwa/top-bar-v1.3.23.js'),{window:web,document:{getElementById:id=>({'mmc-shell':shell,'options-toggle':toggle,'options-panel':panel}[id]),addEventListener:(name,fn)=>docEvents[name]=fn}});
+const web={};vm.runInNewContext(read('pwa/top-bar-v1.3.24.js'),{window:web,document:{getElementById:id=>({'mmc-shell':shell,'options-toggle':toggle,'options-panel':panel}[id]),addEventListener:(name,fn)=>docEvents[name]=fn}});
 events.click();assert.equal(panel.hidden,false);assert.equal(toggle['aria-expanded'],'true');
 web.MMCMenu.setScene('map');assert.equal(shell.dataset.scene,'map');assert.equal(panel.hidden,true);
 events.click();web.MMCMenu.setScene('race');assert.equal(shell.dataset.scene,'race');assert.equal(web.MMCMenu.isOpen(),false);
@@ -80,13 +80,13 @@ const loginMarkup=html.slice(html.indexOf('<section id="account-gate"'),html.ind
 assert.ok(!loginMarkup.includes('<img')&&!loginMarkup.includes('<canvas')&&!loginMarkup.includes('<h1'));
 console.log('Clean login backdrop, sign-in control, privacy disclosure and menu bar checks passed.');
 
-assert.equal(JSON.parse(read('release.json')).version,'1.3.23');
-assert.match(read('pwa/account-v1.3.23.js'),/VERSION = '1\.3\.23'/);
+assert.equal(JSON.parse(read('release.json')).version,'1.3.24');
+assert.match(read('pwa/account-v1.3.24.js'),/VERSION = '1\.3\.24'/);
 const updateCode=game.slice(game.indexOf('/* Auto-update:'),game.lastIndexOf('init().then'));
-function updateEnv({candidate='1.3.24',scene='garage',hidden=false,busy=false,menuOpen=false,htmlVersion=candidate,scriptVersion=candidate,failSave=false}={}){
+function updateEnv({candidate='1.3.25',scene='garage',hidden=false,busy=false,menuOpen=false,htmlVersion=candidate,scriptVersion=candidate,failSave=false}={}){
   const hits=[],nav=[],saved=[],handlers={},relogs=[];let now=0;const els=new Map();const byId=id=>{if(!els.has(id))els.set(id,{textContent:'',disabled:false,open:false,showModal(){this.open=true;},close(){this.open=false;},addEventListener(){}});return els.get(id);};const entry='graphics-overhaul/game-v'+htmlVersion+'.js';
   const context=vm.createContext({URL,AbortController,Date,JSON,console,
-    $:byId,performance:{now:()=>now},VERSION:'1.3.23',SAVE:'profile',scene,busy,buttonTimer:0,partCategory:'Consumables',state:{id:'01',cash:500,rep:0},
+    $:byId,performance:{now:()=>now},VERSION:'1.3.24',SAVE:'profile',scene,busy,buttonTimer:0,partCategory:'Consumables',state:{id:'01',cash:500,rep:0},
     window:{MMC_ACCOUNT_UID:'alice',MMCMenu:{isOpen:()=>menuOpen},MMCAccount:{relogForUpdate:async url=>{relogs.push(url);}},addEventListener:()=>{}},
     document:{hidden,querySelector:()=>null,addEventListener:(n,fn)=>handlers[n]=fn},navigator:{onLine:true},
     location:{href:'https://cx1320.github.io/midnight-motor-club/',replace:url=>nav.push(url)},
@@ -98,8 +98,8 @@ function updateEnv({candidate='1.3.24',scene='garage',hidden=false,busy=false,me
   vm.runInContext(updateCode,context);
   return {hits,nav,saved,relogs,byId,relog:()=>vm.runInContext('relogMajor()',context),defer:()=>vm.runInContext('deferMajor()',context),check:()=>vm.runInContext('checkForUpdate()',context),advance:n=>now+=n,scene:s=>{context.scene=s;vm.runInContext('onUpdateSceneChanged()',context);}};
 }
-let u=updateEnv({candidate:'1.3.23'});await u.check();assert.deepEqual(u.hits,['release.json']);assert.equal(u.nav.length,0);
-u=updateEnv();await u.check();assert.deepEqual(u.hits,['release.json','index.html','game-v1.3.24.js']);assert.equal(u.nav.length,1);assert.equal(u.saved[0][0],'profile');
+let u=updateEnv({candidate:'1.3.24'});await u.check();assert.deepEqual(u.hits,['release.json']);assert.equal(u.nav.length,0);
+u=updateEnv();await u.check();assert.deepEqual(u.hits,['release.json','index.html','game-v1.3.25.js']);assert.equal(u.nav.length,1);assert.equal(u.saved[0][0],'profile');
 u=updateEnv({scene:'parts'});await u.check();assert.equal(u.nav.length,1);assert.ok(u.saved.some(([key,value])=>key.startsWith('mmc-update-return-tote:')&&value==='Consumables'));
 u=updateEnv({scene:'race'});await u.check();assert.equal(u.hits.length,0);u.scene('map');await u.check();assert.equal(u.nav.length,1);
 u=updateEnv({hidden:true});await u.check();assert.equal(u.hits.length,0);
@@ -107,18 +107,21 @@ u=updateEnv({busy:true});await u.check();assert.equal(u.hits.length,0);
 u=updateEnv({candidate:'1.4.0'});await u.check();assert.equal(u.nav.length,0);assert.equal(u.byId('major-update-dialog').open,true);await u.relog();assert.equal(u.relogs.length,1);assert.equal(u.saved[0][0],'profile');
 u=updateEnv({candidate:'1.4.0'});await u.check();u.defer();assert.equal(u.byId('major-update-dialog').open,false);u.advance(5000);await u.check();assert.equal(u.byId('major-update-dialog').open,false);assert.equal(u.nav.length,0);
 u=updateEnv({menuOpen:true});await u.check();assert.equal(u.nav.length,0);assert.deepEqual(u.hits,['release.json']);
-u=updateEnv({htmlVersion:'1.3.23'});await u.check();assert.equal(u.nav.length,0);
-u=updateEnv({scriptVersion:'1.3.23'});await u.check();assert.equal(u.nav.length,0);
+u=updateEnv({htmlVersion:'1.3.24'});await u.check();assert.equal(u.nav.length,0);
+u=updateEnv({scriptVersion:'1.3.24'});await u.check();assert.equal(u.nav.length,0);
 u=updateEnv({failSave:true});await u.check();assert.equal(u.nav.length,0);
-u=updateEnv({candidate:'1.3.23'});await u.check();u.advance(4999);await u.check();assert.equal(u.hits.length,1);u.advance(1);await u.check();assert.equal(u.hits.length,2);
+u=updateEnv({candidate:'1.3.24'});await u.check();u.advance(4999);await u.check();assert.equal(u.hits.length,1);u.advance(1);await u.check();assert.equal(u.hits.length,2);
 console.log('Fast patch manifest poll, major relog prompt, racing exclusion, deployment and save safety checks passed.');
 
-for(const path of ['pwa/account-v1.3.23.css','pwa/account-v1.3.23.js','pwa/top-bar-v1.3.23.js','pwa/install-v1.3.23.js']){assert.ok(html.includes('"'+path+'"'));assert.ok(read(path).length>100);}
+for(const path of ['pwa/account-v1.3.24.css','pwa/account-v1.3.24.js','pwa/top-bar-v1.3.24.js','pwa/install-v1.3.24.js']){assert.ok(html.includes('"'+path+'"'));assert.ok(read(path).length>100);}
 assert.ok(!html.includes('href="pwa/account.css"')&&!html.includes('src="pwa/account.js"'));
 console.log('Fresh versioned interface assets and correct login stylesheet verified.');
 
 assert.match(html,/<div id="scene-frame"><div id="scene-mat"><main id="game"/);
-assert.match(html,/id="fullscreen-toggle"/);
+assert.match(html,/id="graphics-toggle"[^>]*>Graphics<\/button>/);
+assert.match(html,/<dialog id="graphics-dialog" aria-labelledby="graphics-title">/);
+assert.match(html,/<label class="graphics-mode" for="fullscreen-toggle">/);
+assert.match(html,/<input id="fullscreen-toggle" type="checkbox"/);
 assert.match(css,/@media \(orientation:landscape\)/);
 assert.match(css,/#mmc-shell\[data-scene\]\{display:flex;flex-direction:column;width:100%;height:100%/);
 assert.match(css,/#account-gate\{flex:1 1 auto;aspect-ratio:auto;min-height:0;overflow:auto/);
@@ -126,26 +129,53 @@ assert.match(css,/translateY\(-10\.40515654%\)/);
 assert.ok(Math.abs(1448/(1086-113)-1.4881808839)<1e-8);
 assert.ok(Math.abs(113/1086*100-10.40515654)<1e-7);
 const fit = (w,h,r) => {let width=Math.min(w,h*r);return [width,width/r];};
-for(const [w,h] of [[740,330],[800,400],[1920,1080],[1024,768]]){
+for(const [w,h] of [[740,330],[800,400],[1920,1080],[1024,768],[1280,800]]){
   const bar=w*113/1448,room=h-bar;assert.ok(room>0);
   for(const ratio of [3/2,1448/973]){const [sw,sh]=fit(w,room,ratio);assert.ok(sw<=w+1e-8&&sh<=room+1e-8);assert.ok(Math.abs(sw/sh-ratio)<1e-8);}
 }
-const topBar=read('pwa/top-bar-v1.3.23.js');assert.match(topBar,/requestFullscreen\(\)/);assert.match(topBar,/exitFullscreen\(\)/);
+const topBar=read('pwa/top-bar-v1.3.24.js');assert.match(topBar,/requestFullscreen\(\)/);assert.match(topBar,/exitFullscreen\(\)/);
 console.log('Landscape viewport, intact scene proportions, map clipping and fullscreen/windowed control checks passed.');
 
-const fullHandlers={},fullDocHandlers={},fullButton={hidden:true,setAttribute:(k,v)=>fullButton[k]=v,addEventListener:(n,fn)=>fullHandlers[n]=fn};
-const fullDoc={fullscreenEnabled:true,fullscreenElement:null,documentElement:{requestFullscreen:async()=>{fullDoc.fullscreenElement=fullDoc.documentElement;}},exitFullscreen:async()=>{fullDoc.fullscreenElement=null;},getElementById:id=>({'mmc-shell':shell,'options-toggle':toggle,'options-panel':panel,'fullscreen-toggle':fullButton}[id]),addEventListener:(n,fn)=>fullDocHandlers[n]=fn};
-vm.runInNewContext(topBar,{document:fullDoc,window:{}});
-assert.equal(fullButton.hidden,false);assert.equal(fullButton.textContent,'Fullscreen');
-await fullHandlers.click();assert.equal(fullButton.textContent,'Windowed mode');assert.equal(fullButton['aria-pressed'],'true');
-await fullHandlers.click();assert.equal(fullButton.textContent,'Fullscreen');assert.equal(fullButton['aria-pressed'],'false');
-console.log('Fullscreen/windowed toggle callbacks passed.');
+function fullscreenEnv({supported=true,reject=false}={}){
+  const nodes=new Map(),docHandlers={},reqs=[];
+  const node=id=>{
+    if(!nodes.has(id))nodes.set(id,{id,hidden:false,open:false,disabled:false,checked:false,textContent:'',handlers:{},focus(){this.focused=true;},contains(){return false;},setAttribute(){},addEventListener(n,fn){this.handlers[n]=fn;},showModal(){this.open=true;},close(){this.open=false;this.handlers.close?.();}});
+    return nodes.get(id);
+  };
+  const doc={fullscreenEnabled:supported,fullscreenElement:null,documentElement:{requestFullscreen:async()=>{
+    reqs.push('fullscreen');assert.equal(node('graphics-dialog').open,false,'Dialog must re-layer above fullscreen');
+    if(reject)throw Error('Activation required');doc.fullscreenElement=doc.documentElement;docHandlers.fullscreenchange();
+  }},exitFullscreen:async()=>{
+    reqs.push('windowed');doc.fullscreenElement=null;docHandlers.fullscreenchange();
+  },getElementById:node,addEventListener:(n,fn)=>docHandlers[n]=fn};
+  node('options-panel').hidden=true;
+  vm.runInNewContext(topBar,{document:doc,window:{}});
+  return {node,doc,docHandlers,reqs,open:()=>node('graphics-toggle').handlers.click(),change:async checked=>{node('fullscreen-toggle').checked=checked;await node('fullscreen-toggle').handlers.change();}};
+}
+let geo=fullscreenEnv();
+assert.equal(geo.node('fullscreen-toggle').checked,false);
+geo.open();assert.equal(geo.node('graphics-dialog').open,true);assert.equal(geo.node('options-panel').hidden,true);
+assert.equal(geo.node('graphics-mode-status').textContent,'Windowed mode');
+await geo.change(true);assert.deepEqual(geo.reqs,['fullscreen']);assert.equal(geo.node('fullscreen-toggle').checked,true);
+assert.equal(geo.node('graphics-mode-status').textContent,'Fullscreen mode');assert.equal(geo.node('graphics-dialog').open,true);
+await geo.change(false);assert.deepEqual(geo.reqs,['fullscreen','windowed']);assert.equal(geo.node('fullscreen-toggle').checked,false);
+assert.equal(geo.node('graphics-mode-status').textContent,'Windowed mode');assert.equal(geo.node('graphics-dialog').open,true);
+await geo.change(true);geo.doc.fullscreenElement=null;geo.docHandlers.fullscreenchange();
+assert.equal(geo.node('fullscreen-toggle').checked,false,'External exit synchronizes checkbox');
+geo.node('graphics-close').handlers.click();assert.equal(geo.node('graphics-dialog').open,false);assert.equal(geo.node('options-toggle').focused,true);
+geo=fullscreenEnv({reject:true});geo.open();await geo.change(true);assert.equal(geo.node('fullscreen-toggle').checked,false);assert.equal(geo.node('graphics-dialog').open,true);assert.equal(geo.node('graphics-error').hidden,false);
+geo=fullscreenEnv({supported:false});geo.open();assert.equal(geo.node('fullscreen-toggle').disabled,true);assert.equal(geo.node('graphics-error').hidden,false);
+assert.match(css,/#graphics-dialog\{/);assert.match(css,/#fullscreen-toggle\{[^}]*accent-color/);
+console.log('Graphics menu checkbox, fullscreen/windowed transitions, dialog layering, external exit, browser rejection, unsupported mode and focus checks passed.');
 
-const input=read('pwa/input-v1.3.23.js');assert.match(html,/id="mmc-virtual-pointer"/);assert.match(html,/id="controls-toggle"/);assert.match(html,/pwa\/input-v1\.3\.23\.js/);
+const input=read('pwa/input-v1.3.24.js');assert.match(html,/id="mmc-virtual-pointer"/);assert.match(html,/id="controls-toggle"/);assert.match(html,/pwa\/input-v1\.3\.24\.js/);
 assert.match(input,/const left=stick\(axes\[0\],axes\[1\]\),right=stick\(axes\[2\],axes\[3\]\)/);
 assert.match(input,/if\(rising\(0\)\).*activate\(targetAtPoint\(\)\)/);
 assert.match(input,/if\(rising\(1\)\)\{back\(\)/);
 assert.match(input,/document\.elementFromPoint\(x,y\)/);
+assert.match(input,/input\[type="checkbox"\]/);
+assert.match(input,/dialog\?\.id==='graphics-dialog'\)return activate\(\$\('graphics-close'\)\)/);
+
 assert.match(input,/if\(!document\.hasFocus\(\)\|\|racing\(\)\)/);
 const math=vm.runInNewContext(input.slice(input.indexOf('const DEADZONE='),input.indexOf('const racing='))+'\n({stick,clamp})',{innerWidth:800,innerHeight:400});
 assert.deepEqual(Array.from(math.stick(.05,0)),[0,0]);assert.deepEqual(Array.from(math.stick(1,0)),[1,0]);assert.ok(Math.abs(Math.hypot(...math.stick(1,1))-1)<1e-8);
@@ -166,6 +196,13 @@ shellNode.dataset.scene='garage';pad.axes=[0,0,1,0];tick();assert.equal(pointer.
 inputHandlers.pointermove({isTrusted:true,clientX:100,clientY:120});assert.equal(pointer.hidden,true);
 // Controller A on the volume range sets the corresponding value, not a button click.
 ix.Event=class{constructor(type){this.type=type;}};const rangeEvents=[];hit.type='range';hit.min='0';hit.max='100';hit.step='1';hit.value='0';hit.getBoundingClientRect=()=>({left:50,width:100});hit.dispatchEvent=e=>rangeEvents.push(e.type);pad.axes=[0,0,0,0];pad.buttons[0].value=0;tick();pad.buttons[0].value=1;tick();assert.equal(hit.value,'50');assert.deepEqual(rangeEvents,['input','change']);assert.equal(clicks,2);
+// Clicking the checkbox label with the controller resolves its native checkbox.
+const checkbox=baseEl();checkbox.type='checkbox';checkbox.checked=false;checkbox.click=()=>{checkbox.checked=!checkbox.checked;};
+hit.control=checkbox;pad.buttons[0].value=0;tick();pad.buttons[0].value=1;tick();assert.equal(checkbox.checked,true);delete hit.control;
+const graphicsMock=baseEl();graphicsMock.id='graphics-dialog';graphicsMock.append=node=>{node.parentElement=graphicsMock;};graphicsMock.contains=()=>true;
+let graphicsClosed=false;inputNodes['graphics-close']=baseEl();inputNodes['graphics-close'].click=()=>{graphicsClosed=true;ix.document.querySelector=()=>null;};
+ix.document.querySelector=()=>graphicsMock;
+pad.buttons[0].value=0;pad.buttons[1].value=1;tick();assert.equal(graphicsClosed,true);
 pad=null;winHandlers.gamepaddisconnected();assert.equal(ix.window.MMCInput.getState().controller.index,null);assert.equal(pointer.hidden,true);
 console.log('Simulated gamepad movement, single click per press, race isolation and mouse takeover passed.');
 
@@ -286,7 +323,7 @@ for(const c of garageCars){
 console.log('Pop-out garage, owned thumbnail/highlight versus confirmation, registration display, close and sky navigation checked.');
 
 // Sequential atomic transaction mock with retry/duplicate simulation.
-const {plateFromIndex,randomPlate,createPlateStore}=await import('./plates-v1.3.23.mjs');
+const {plateFromIndex,randomPlate,createPlateStore}=await import('./plates-v1.3.24.mjs');
 assert.equal(plateFromIndex(123),'AAA-123');assert.equal(plateFromIndex(17575999),'ZZZ-999');
 assert.throws(()=>plateFromIndex(-1),/Invalid/);
 assert.equal(randomPlate({getRandomValues(a){a[0]=123;return a;}}),'AAA-123');
@@ -325,8 +362,8 @@ assert.match(plateRules,/match \/vehiclePlates\/\{plate\}/);
 assert.match(plateRules,/!exists\(\/databases\/\$\(database\)\/documents\/vehiclePlates\/\$\(plate\)\)/);
 assert.match(plateRules,/getAfter\(starter\)\.data\.plate == plate/);
 assert.match(plateRules,/request.resource.data.keys\(\).hasOnly\(\['issuedAt'\]\)/);
-assert.match(read('pwa/account-v1.3.23.js'),/registerOwnedStarter\(\)/);
-assert.match(read('pwa/account-v1.3.23.js'),/ensureStarterVehicle:ensureVehicle/);
+assert.match(read('pwa/account-v1.3.24.js'),/registerOwnedStarter\(\)/);
+assert.match(read('pwa/account-v1.3.24.js'),/ensureStarterVehicle:ensureVehicle/);
 console.log('Plate format, candidate collisions, one-time issuance, concurrent same-account registration, account isolation, and atomic registry rule structure checked.');
 
 const priorSource=read('graphics-overhaul/game-v1.3.0.js');
@@ -473,7 +510,7 @@ console.log('Consumable fluids grouped under Fluid; specific fluid kind retained
 
 // Menu click audio: native and controller clicks share the same short cached
 // waveform. Unlock through a real interaction, respect mute and race gating.
-function soundEnv(preference=null,volumePreference=null,source='pwa/sound-v1.3.23.js'){
+function soundEnv(preference=null,volumePreference=null,source='pwa/sound-v1.3.24.js'){
  const listeners={},toggleEvents={},sliderEvents={},stats={starts:0,buffers:0,resumes:0,contexts:0,disconnects:0},prefs=new Map();
  if(preference!==null)prefs.set('mmc-menu-sound',preference);if(volumePreference!==null)prefs.set('mmc-volume',volumePreference);
  const shell={dataset:{scene:'garage'}};
@@ -519,7 +556,7 @@ adjusted.slider.value='0';adjusted.sliderEvents.input();adjusted.fire();assert.e
 adjusted.slider.value='150';adjusted.sliderEvents.input();assert.equal(adjusted.slider.value,'100');assert.equal(adjusted.stats.master.gain.value,1);
 const clamped=soundEnv(null,'-30');assert.equal(clamped.slider.value,'0');const invalid=soundEnv(null,'oops');assert.equal(invalid.slider.value,'100');
 assert.match(html,/id="volume-slider" type="range" min="0" max="100"/);
-assert.match(html,/id="menu-sound-toggle"/);assert.match(html,/pwa\/sound-v1\.3\.23\.js/);
+assert.match(html,/id="menu-sound-toggle"/);assert.match(html,/pwa\/sound-v1\.3\.24\.js/);
 console.log('Menu sound waveform, one sound per button click, controller activation, autoplay unlock, mute/volume persistence, controller slider support and racing isolation checked.');
 
 const oldClick=soundEnv(null,null,'pwa/sound-v1.3.6.js');oldClick.listeners.pointerdown({isTrusted:true});oldClick.fire();const peak=wave=>Math.max(...wave.map(Math.abs));assert.ok(Math.abs(peak(sound.stats.waveform)/peak(oldClick.stats.waveform)-4)<.001);
@@ -871,7 +908,7 @@ delete cg.window.MMCAccount.getVehicleInspection;delete cg.window.MMCAccount.get
 console.log('Stock gate: Dad oil availability, missing/wrong/depleted/incompatible tote stock, matching parts from correct categories, fit actions, separate mechanics gate, and no inventory mutations checked.');
 
 // Firestore-style serialized transaction simulator (no live user account).
-const {createOilStore,cleanOilStock,cleanOilState,DAD_OIL_ID}=await import('./oil-v1.3.23.mjs');
+const {createOilStore,cleanOilStock,cleanOilState,DAD_OIL_ID}=await import('./oil-v1.3.24.mjs');
 const oilDb=new Map(),oilAuth={currentUser:{uid:'owner'}};
 const oilSnap=key=>({id:key.split('/').at(-1),exists:()=>oilDb.has(key),data:()=>oilDb.get(key)});
 let oilQueue=Promise.resolve(),oilOffline=false;
@@ -967,7 +1004,7 @@ console.log('Working oil service: full-clean initial state, persisted drain/fill
 // Independent component services use the same transaction simulator as oil.
 // Server-owned wear records let us exercise fault appearances without
 // activating mileage wear or starter grants.
-const {createServiceStore,cleanServiceStock,cleanComponent}=await import('./service-v1.3.23.mjs');
+const {createServiceStore,cleanServiceStock,cleanComponent}=await import('./service-v1.3.24.mjs');
 let generated=0;
 const cs=createServiceStore({sdk:oilSdk,db:{},auth:oilAuth,newId:()=>String(++generated)});
 const uid='ui-owner',plate='XYZ-999',model='01',part=(id)=>'serviceStock/'+uid+'/items/'+id,component=(kind)=>'vehicleService/'+plate+'/items/'+kind;
@@ -1153,7 +1190,7 @@ console.log('Basic ignition timing, stock reset, signed degree slider, save/canc
 
 // Purchase the universal starter bundle as a single
 // cash-and-stock transaction. Test universal fitment and retry boundaries.
-const {shopCatalog,createShopStore}=await import('./shop-v1.3.23.mjs');
+const {shopCatalog,createShopStore}=await import('./shop-v1.3.24.mjs');
 const shopStore=createShopStore({sdk:oilSdk,db:{},auth:oilAuth});
 const shopProfileKey='profiles/'+uid;
 oilDb.set(shopProfileKey,{id:model,cash:500,rep:0,transmission:'manual',createdAt:1});
@@ -1286,7 +1323,7 @@ assert.match(read('linux/install-mmc-linux.sh'),/flatpak run com.google.Chrome "
 function installEnv({userAgent='Linux',isStandalone=false}={}){
  const nodes=new Map(),handlers={},registered=[],copied=[];
  function get(id){if(!nodes.has(id))nodes.set(id,{id,hidden:false,open:false,textContent:id==='install-linux-command'?'bash ~/Downloads/install-mmc-linux.sh':'',handlers:{},addEventListener(type,fn){this.handlers[type]=fn;},focus(){},showModal(){this.open=true;},close(){this.open=false;this.handlers.close?.();}});return nodes.get(id);}
- vm.runInNewContext(read('pwa/install-v1.3.23.js'),{
+ vm.runInNewContext(read('pwa/install-v1.3.24.js'),{
   document:{getElementById:get},matchMedia:()=>({matches:isStandalone}),navigator:{userAgent,platform:'Linux',clipboard:{writeText:async s=>copied.push(s)},serviceWorker:{register:async(...a)=>registered.push(a)}},
   window:{MMCMenu:{close(){}},addEventListener:(type,fn)=>handlers[type]=fn},console
  });
