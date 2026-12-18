@@ -1,0 +1,122 @@
+import { firebaseConfig } from './firebase-config.js';
+const $ = id => document.getElementById(id);
+const gate = $('account-gate'), game = $('game'), login = $('google-login'), logout = $('sign-out');
+const retry = $('retry-activity'), status = $('login-status'), accountStatus = $('account-status');
+const VERSION = '1.1.6', HEARTBEAT_MS = 5 * 60 * 1000;
+let auth, db, user = null, sdk, lastSeen = 0, pending = false, loaded = false, attempt = 0, relogTarget = null, relogNavigating = false;
+function showGate(message) {
+  gate.hidden = false; game.hidden = true; window.MMCMenu.setScene('login'); status.textContent = message;
+}
+function messageFor(error) {
+  switch(error?.code) {
+    case 'auth/popup-closed-by-user': return 'Sign-in cancelled. Try again when ready.';
+    case 'auth/popup-blocked': return 'Allow pop-ups for this site or open the game in your browser and try again.';
+    case 'auth/unauthorized-domain': return 'Login setup is incomplete. Contact the game owner.';
+    case 'auth/network-request-failed': return 'No connection to Google. Check your internet and try again.';
+    default: return 'Unable to sign in. Check your connection and try again.';
+  }
+}
+function deadline(promise, ms = 12000) {
+  let timer;
+  return Promise.race([promise,new Promise((_,reject)=>{timer=setTimeout(()=>reject(new Error('Connection timed out')),ms);})]).finally(()=>clearTimeout(timer));
+}
+async function track(current) {
+  if (!navigator.onLine) throw new Error('Offline');
+  await deadline(sdk.setDoc(sdk.doc(db,'players',current.uid),{
+    lastSeen: sdk.serverTimestamp(), version: VERSION
+  }));
+  lastSeen = Date.now();
+}
+function startGame(current) {
+  if (loaded) return;
+  loaded = true;
+  window.MMC_ACCOUNT_UID = current.uid;
+  status.textContent = ''; gate.hidden = true; game.hidden = false; retry.hidden = true; window.MMCMenu.setScene('choose');
+  login.disabled = true; logout.hidden = false; accountStatus.textContent = 'Signed in';
+  const script = document.createElement('script');
+  script.src = JSON.parse($('game-entry').textContent);
+  script.onerror = () => { showGate('Game failed to load. Refresh to try again.'); };
+  document.body.append(script);
+}
+async function unlock(current) {
+  const currentAttempt = ++attempt;
+  login.disabled = true; retry.hidden = true; logout.hidden = false;
+  showGate('Connecting your player account…');
+  try {
+    await track(current);
+    if (currentAttempt !== attempt || auth.currentUser?.uid !== current.uid) return;
+    startGame(current);
+  } catch(error) {
+    if (currentAttempt !== attempt) return;
+    showGate('Player activity could not be registered. Check your connection and retry.');
+    retry.hidden = false;
+    console.warn('MMC activity connection failed:', error?.code || error?.message);
+  }
+}
+async function heartbeat() {
+  if (!loaded || !user || document.hidden || pending || Date.now()-lastSeen < HEARTBEAT_MS) return;
+  pending = true;
+  try { await track(user); accountStatus.textContent = 'Signed in'; }
+  catch { accountStatus.textContent = 'Signed in · activity sync delayed'; }
+  finally { pending = false; }
+}
+async function boot() {
+  if (!firebaseConfig?.apiKey || !firebaseConfig?.authDomain || !firebaseConfig?.projectId || !firebaseConfig?.appId) {
+    showGate('Google sign-in has not been configured yet. The game owner needs to complete setup.');
+    return;
+  }
+  try {
+    const base = 'https://www.gstatic.com/firebasejs/11.10.0/';
+    const [appModule, authModule, firestoreModule] = await Promise.all([
+      import(base+'firebase-app.js'), import(base+'firebase-auth.js'), import(base+'firebase-firestore.js')
+    ]);
+    sdk = {...authModule,...firestoreModule};
+    const app = appModule.initializeApp(firebaseConfig);
+    auth = sdk.getAuth(app); db = sdk.getFirestore(app);
+    // Default Google scopes only; no Gmail permissions.
+    const provider = new sdk.GoogleAuthProvider();
+    provider.setCustomParameters({prompt:'select_account'});
+    login.addEventListener('click',async()=>{
+      login.disabled = true; status.textContent = 'Continue in the Google sign-in window…';
+      try { await sdk.signInWithPopup(auth,provider); }
+      catch(error){ if(!auth.currentUser){status.textContent = messageFor(error);login.disabled=false;} }
+    });
+    logout.addEventListener('click',async()=>{
+      ++attempt; showGate('Signing out…'); logout.disabled = true;
+      try { await sdk.signOut(auth); location.reload(); }
+      catch { logout.disabled=false;status.textContent='Sign-out failed. Try again.'; }
+    });
+    retry.addEventListener('click',()=>{if(auth.currentUser)unlock(auth.currentUser);});
+    sdk.onAuthStateChanged(auth,current=>{
+      ++attempt;
+      if(loaded && (!current || current.uid!==user?.uid)){game.hidden=true;if(relogTarget)navigateRelog();else location.reload();return;}
+      user=current;
+      if(!current){logout.hidden=true;login.disabled=false;retry.hidden=true;accountStatus.textContent='Not signed in';showGate('');return;}
+      if(!current.providerData.some(p=>p.providerId==='google.com') || !current.emailVerified){login.disabled=true;
+        showGate('Use a verified Google account.');logout.hidden=false;return;
+      }
+      if(!loaded)unlock(current);
+    },()=>showGate('Account connection unavailable. Refresh to retry.'));
+    setInterval(heartbeat,60000);
+    document.addEventListener('visibilitychange',heartbeat);
+    window.addEventListener('online',heartbeat);
+  } catch(error) {
+    showGate('Google sign-in could not load. Check your internet connection and refresh.');
+    console.warn('MMC authentication startup failed:',error?.code||error?.message);
+  }
+}
+function navigateRelog(){
+  if(relogNavigating || !relogTarget)return;
+  relogNavigating=true;location.replace(relogTarget);
+}
+window.MMCAccount={
+  async relogForUpdate(url){
+    if(!auth?.currentUser || !sdk)throw Error('Signed-in account unavailable');
+    const target=new URL(url,location.href);
+    if(target.origin!==location.origin||target.pathname!==new URL('index.html',location.href).pathname)throw Error('Invalid update address');
+    relogTarget=target.href;
+    try{await sdk.signOut(auth);navigateRelog();}
+    catch(error){relogTarget=null;relogNavigating=false;throw error;}
+  }
+};
+boot();
