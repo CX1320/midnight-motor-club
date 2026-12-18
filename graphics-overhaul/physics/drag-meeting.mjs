@@ -121,7 +121,10 @@ function oneMeetingStep(previous,controls){
   if(car.phase==='running'){
    const input=l.disconnected||previous.timing.lanes[id].stagingInactive?{throttle:0,clutchPedal:1,footBrake:1,handbrake:0}:controls[id];
    if(!input)throw new RangeError('Missing actual driver controls for '+id);
-   car=advanceRaceSimulationStep(spec,car,input);
+   // Reverse may only be requested before the tree starts, with a
+   // physical stop/interlock enforced by the transmission itself.
+   const stageOpen=previous.timing.armedAtS===null&&previous.timing.lanes[id].departedAtS===null&&!previous.timing.lanes[id].fouls.length;
+   car=advanceRaceSimulationStep(spec,car,{...input,selectReverse:stageOpen&&input.selectReverse===true});
    for(const e of car.events.slice(l.car.events.length)){
     if(e.kind==='centerline')violations.push({laneId:id,reason:'centerline',timeS:previous.clockS+previous.h*e.fraction});
    }

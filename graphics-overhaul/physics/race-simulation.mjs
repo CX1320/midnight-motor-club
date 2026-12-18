@@ -4,6 +4,7 @@
 import {WHEELS,warmGaugePressurePa,stepTyreCondition,safetyConditionPercent} from './tyre.mjs';
 import {engineDragNm,omegaToRpm,DAMAGE_PARTS} from './engine.mjs';
 import {initialEngineEnvironment,engineEnvironmentInputs,advanceEngineEnvironment} from './engine-environment.mjs';
+import {selectedRatio} from './drivetrain.mjs';
 import {initialPowertrain,beginPowertrainStep,finishPowertrainStep,measuredCarrier} from './powertrain.mjs';
 import {initialCoupledLaunch,stepCoupledLaunch} from './coupled-launch.mjs';
 import {differentialThermalStep} from './differential.mjs';
@@ -85,7 +86,7 @@ export function initialRaceSimulation(spec,{mode,componentConditions,service,tem
   launch.diff[a]={...d,frictionMultiplier:diffFriction(spec.differentialThermal[a],d,spec.launch.axles[a].type)};
  }
  const powertrain=initialPowertrain(spec.powertrain,{engineRpm,engineRunning,engineDamage:Object.fromEntries(DAMAGE_PARTS.map(k=>[k,1-condition(b.engine[k])])),
-  gear,inputOmega:inputOmega??(gear===0?0:measuredCarrier(spec.powertrain,launch)*spec.powertrain.transmission.ratios[gear-1]*spec.powertrain.transmission.finalDrive),
+  gear,inputOmega:inputOmega??(gear===0?0:measuredCarrier(spec.powertrain,launch)*selectedRatio(spec.powertrain.transmission,gear)*spec.powertrain.transmission.finalDrive),
   couplerCondition:condition(b.coupler),couplerTemperatureC:temperature.couplerC,gearboxCondition:condition(b.gearbox),gearboxTemperatureC:temperature.gearboxC});
  return {mode,clockS:0,tick:0,remainderS:0,phase:'running',launch,powertrain,environment,tyreStates,finish:null,
   stability:initialRaceStability({damageManifest:spec.damageManifest,componentConditions:conditions}),events:[],lastTelemetry:null};

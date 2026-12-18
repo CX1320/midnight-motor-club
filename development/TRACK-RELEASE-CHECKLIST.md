@@ -54,8 +54,10 @@ Owner decision: finish every racetrack area before the next live major update. N
 
 ## Race and presentation
 - [x] Development official normal-tree timing policy (.500 perfect RT, three sequential half-second ambers, trusted random input for 1–2 s delay), ten-second individual initial movement deadline, both-idle cancellation, single idle DQ, guest exemption, eighth-mile trap projection and leader-following spectator projection; automated regressions pass.
-- [ ] Complete actual reverse and existing-deadline restaging, trusted application of both-idle SC deductions and refund, calibrated venue geometry, authoritative randomness, original HUD/scene, physical shutdown/impact completion and result display.
-- [ ] Complete guest personal latest/PB records following car ownership, practice Continue/Return to Garage, pause and temporary vs applied tuning with three saved fitment-validated tune slots per car. No persistent guest wear, consumables, SC or money.
+- [x] Development physical reverse gear and interlocks for manual and automatic, existing-deadline restaging, and local authoritative both-idle SC deductions/refunds tested.
+- [ ] Mount fitted reverse/forward controls, calibrate venue and original HUD/scene, complete physical shutdown/impact and result display.
+- [x] Development guest practice coordinator: pause, Continue/Return to Garage destination, per-car/per-venue latest and PB reducer, temporary vs Apply Tune and three fitment-validated tune slots tested. Persistence contract excludes guest condition, consumables, money and SC.
+- [ ] Mount guest scene and tune controls, integrate owner-checked garage storage/transfer and official private record writer, run full-distance guest pass and ensure all navigation works.
 - [ ] Complete approved 400 m shutdown, real progressive sand-trap resistance and free tow; unlimited fuel but limited other consumables, correct run starting thermal state.
 - [x] Development physics/beam timing foundation, common clock, manual staging, 7-second double-bulb deadline, pro/sportsman tree, QTE, drivetrain/brakes/tyres, basic first impact, sand trap and timed slip projection.
 - [ ] Complete measured/calibrated race-ready builds for all three starter models and both factory transmissions; actual fitment, tyres, brakes, fuel/boost/nitrous and upgrades. No guessed factory performance presented as verified.

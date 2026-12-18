@@ -31,7 +31,7 @@ const engine={displacementM3:.002,inertiaKgM2:.25,idleRpm:800,stallRpm:350,dragN
  damage:Object.fromEntries(DAMAGE_PARTS.map(k=>[k,{weights:weights[k],limit:1,fatiguePerCycle:.002,exponent:2,ultimate:4}]))};
 const clutch={surfaces:2,mu:.35,staticMu:.4,clampForceN:5000,innerM:.07,outerM:.12,biteStart:.2,biteEnd:.8,fadeStartC:250,fadeEndC:400,minFade:.2,thermalCapacityJPerC:2000,coolingWPerC:30,wearPerJ:1e-7};
 const factoryAuto={...clutch,driveMap:[{speedRatio:0,torqueRatio:1.9,kMetric:130},{speedRatio:.5,torqueRatio:1.4,kMetric:150},{speedRatio:1,torqueRatio:1,kMetric:null}],coastMap:[{speedRatio:0,torqueRatio:1,kMetric:200},{speedRatio:1,torqueRatio:1,kMetric:null}],thermalCapacityJPerC:2000,coolingWPerC:20,normalHotC:100,hotWearPerC2Second:1e-6};
-const gearbox={type:'manual',ratios:[3,2,1.2],finalDrive:3.5,gearboxEfficiency:.96,finalDriveEfficiency:.96,inputInertiaKgM2:.18,pathStiffnessNmPerRad:1200,pathDampingNmPerRadS:1,shiftTimeS:.09,gearboxThermal:{thermalCapacityJPerC:2500,coolingWPerC:20,normalHotC:140,hotWearPerC2Second:1e-7,wearPerLossJ:1e-7,designInputNm:350,ultimateInputNm:1500,overloadWearPerS:.001}};
+const gearbox={type:'manual',ratios:[3,2,1.2],reverseRatio:3.2,finalDrive:3.5,gearboxEfficiency:.96,finalDriveEfficiency:.96,inputInertiaKgM2:.18,pathStiffnessNmPerRad:1200,pathDampingNmPerRadS:1,shiftTimeS:.09,gearboxThermal:{thermalCapacityJPerC:2500,coolingWPerC:20,normalHotC:140,hotWearPerC2Second:1e-7,wearPerLossJ:1e-7,designInputNm:350,ultimateInputNm:1500,overloadWearPerS:.001}};
 const env={calibrationSource:'synthetic fixture',oilLevelFilm:[[0,0],[1,1]],oilQualityFilm:[[0,.45],[1,1]],oilTemperatureFilm:[[-20,.5],[95,1],[350,.1]],oilRpmFilm:[[0,0],[700,1],[12000,1]],
  filterAirFactor:[[0,.45],[1,1]],unfilteredAirFactor:1.02,plugConditionEfficiency:[[0,0],[1,1]],plugGapEfficiency:[[.4,.9],[1,1],[1.5,.6]],plugHeatRangeEfficiency:[[1,.85],[5,1],[9,.85]],
  plugAppearanceEfficiency:{normal:1,'carbon-fouled':.6,'oil-fouled':.5,overheated:.8,worn:.8,'ash-fouled':.7},timingEfficiency:[[-20,.6],[0,1],[20,.7]],timingKnock:[[-20,0],[0,0],[20,.5]],temperatureKnock:[[0,0],[95,0],[150,.5]],
@@ -292,3 +292,46 @@ lobby.tick();assert.equal(lobby.view(ha).lobby.raceId,null);assert.equal(lobby.v
 server.tick(raceId);assert.equal(server.account('driverA').rating,99);
 assert.throws(()=>server.receiveInput(raceId,'driverA',{matchId:raceId,sequence:1,controls:holdBoth}),/closed/);
 console.log('Actual lobby-to-two-car authoritative physics session: checked-in direct challenge, lane call, authenticated input, private projection, 10-second cancellation, escrow refund, SC deduction and no leaderboard record verified.');
+
+// Actual signed power flow and direction-selection interlocks. No car
+// repositioning to fake reverse staging.
+for(const sp of [spec,auto]){
+ const brake={...ctrl,throttle:0,footBrake:1,clutchPedal:1};
+ const start=initial(sp);
+ let r=run(sp,start,.14,{...brake,selectReverse:true});
+ assert.equal(r.powertrain.gear,-1);
+ r=run(sp,r,.5,{...ctrl,throttle:.35});
+ assert.ok(r.launch.planar.forwardSpeedMps<-.05,'reverse must move backwards');
+ assert.ok(r.launch.planar.distanceM<start.launch.planar.distanceM);
+ const blocked=run(sp,r,.02,{...ctrl,selectForward:true});
+ assert.equal(blocked.powertrain.gear,-1,'moving with throttle cannot select opposite gear');
+ let stopped=run(sp,blocked,3,brake);
+ assert.ok(Math.abs(stopped.launch.planar.forwardSpeedMps)<.15);
+ stopped=run(sp,stopped,.14,{...brake,selectForward:true});
+ assert.equal(stopped.powertrain.gear,1);
+}
+console.log('Signed reverse, manual/auto stop interlocks and return to first verified.');
+
+// The guest coordinator uses genuine physics and a separate car-scoped
+// persistence interface. No race damage/cash can enter the adapter.
+const {createGuestPractice}=await import('./practice-session.mjs');
+const writes=[];
+const guestConfig={timing:dragSpec,plate:spec.plate,build:spec.build,tuneSchema:{ignition:{kind:'number',min:-5,max:5,step:1}},appliedTune:{ignition:0},
+ makeParticipant(tune){return {spec,initial:{mode:'guest',componentConditions:Object.fromEntries(Object.keys(spec.damageManifest.eligible).map(k=>[k,1])),service:{...service,ignitionTimingOffsetDegrees:tune.ignition},temperature:temp,engineRpm:3000},admission:{mode:'guest',safety:{plate:spec.plate,cage:'none',parachutes:0,tyreCondition:100,flag:null},inspection:'automatic'}};},
+ persist(entry){writes.push(entry);}};
+const practice=createGuestPractice(guestConfig);
+practice.edit({ignition:2});assert.equal(practice.view().dirty,true);
+practice.saveSlot(1);assert.equal(writes.length,1);assert.equal(writes[0].appliedTune,null);
+practice.edit({ignition:3});practice.loadSlot(1);assert.equal(practice.view().draft.ignition,2);
+assert.throws(()=>practice.edit({ignition:50}),/range/);
+practice.start();practice.pause(true);practice.advance(ctrl,.1);assert.equal(practice.view().clockS,0);
+practice.pause(false);practice.advance(ctrl,.1);assert.ok(practice.view().clockS>.09);
+assert.throws(()=>practice.apply(),/Cannot tune/);
+assert.equal(practice.exit('garage').destination,'garage');assert.equal(practice.view().draft.ignition,0);
+const reopened=createGuestPractice({...guestConfig,carData:writes[0].practice});
+reopened.loadSlot(1);reopened.apply();assert.equal(writes.at(-1).appliedTune.ignition,2);
+assert.deepEqual(Object.keys(writes.at(-1)).sort(),['appliedTune','fitment','plate','practice']);
+const incompatible=createGuestPractice({...guestConfig,build:{...spec.build,revision:'r2'},carData:writes[0].practice});
+assert.equal(incompatible.view().slots[0].compatible,false);assert.throws(()=>incompatible.loadSlot(1),/does not match/);
+assert.throws(()=>reopened.saveSlot(4),/three tune slots/);
+console.log('Guest practice actual physics clock, pause, temporary/applied tuning, three slots, fitment mismatch and garage exit verified.');

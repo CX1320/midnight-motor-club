@@ -2,7 +2,7 @@
 // never elapsed time, torque, positions, QTE grades or results.
 import {REACTION_DIRECTIONS} from '../../graphics-overhaul/physics/lane-qte.mjs';
 const analog=['throttle','clutchPedal','footBrake','handbrake'];
-const digital=['upshift','downshift','transbrake','bump','manualDeploy','autoArmed','diffLock','starter'];
+const digital=['upshift','downshift','transbrake','bump','manualDeploy','autoArmed','diffLock','starter','selectReverse','selectForward'];
 export const INPUT_STALE_MS=350;
 export const MAX_INPUTS_PER_SECOND=120;
 const exact=(value,allowed,name)=>{

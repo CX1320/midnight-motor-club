@@ -1,5 +1,5 @@
 // Shared engine -> clutch/converter -> compliant gearbox/output -> axle
-// carrier integration. Forward racing gears only. No ET-based control.
+// carrier integration. Signed reverse gear for staging. No ET-based control.
 // A separate input shaft inertia allows neutral and shift interruption;
 // the calibrated equivalent torsional path carries torque in both directions.
 import {initialEngine,stepEngine,omegaToRpm} from './engine.mjs';
@@ -28,7 +28,7 @@ export function definePowertrain({engine,transmission,launch}){
  const a=finite(diff.nominalShareA,'nominal diff split',.0001,.9999);
  const inverse=(a*a/l.outputInertiaKgM2+(1-a)**2/r.outputInertiaKgM2);
  const carrierInverse=inverse/(1+diff.carrierInertiaKgM2*inverse);
- const inv=1/shaftInertia+(Math.max(...ratios)*finalDrive)**2*carrierInverse/(gearboxEfficiency*finalDriveEfficiency);
+ const inv=1/shaftInertia+(Math.max(...ratios,transmission.reverseRatio==null?0:Math.abs(selectedRatio(transmission,-1)))*finalDrive)**2*carrierInverse/(gearboxEfficiency*finalDriveEfficiency);
  const maxStepS=Math.min(launch.maxStepS,.08/Math.sqrt(k*inv),c>0?.08/(c*inv):Infinity);
  const manual=transmission.type==='manual';
  const shiftTimeS=finite(transmission.shiftTimeS,'shift interruption',.001,5);
@@ -53,16 +53,30 @@ export function definePowertrain({engine,transmission,launch}){
  return Object.freeze({engine,transmission:Object.freeze({...transmission,ratios,finalDrive,gearboxEfficiency,finalDriveEfficiency,shiftTimeS,converter}),launch,axle,shaftInertia,carrierInverse,maxStepS});
 }
 export function initialPowertrain(spec,{engineRpm,engineRunning=true,engineDamage,gear=1,inputOmega=0,couplerCondition,couplerTemperatureC,gearboxCondition,gearboxTemperatureC}){
- if(!Number.isInteger(gear)||gear<0||gear>spec.transmission.ratios.length)throw new RangeError('Invalid initial gear');
+ if(!Number.isInteger(gear)||gear< -1||gear>spec.transmission.ratios.length||gear===-1&&spec.transmission.reverseRatio==null)throw new RangeError('Invalid initial gear');
  const wear=1-finite(couplerCondition,'saved clutch/converter condition',0,1);
  return {engine:initialEngine(spec.engine,{rpm:engineRpm,running:engineRunning,damage:engineDamage}),gear,targetGear:null,shiftRemainingS:0,inputOmega:finite(inputOmega,'input shaft speed'),pathTwistRad:0,
   coupler:spec.transmission.type==='manual'?initialClutch({wear,temperatureC:couplerTemperatureC}):initialConverter({wear,temperatureC:couplerTemperatureC}),
   gearbox:initialConverter({temperatureC:gearboxTemperatureC,wear:1-finite(gearboxCondition,'saved gearbox condition',0,1)}),
-  heldShift:{upshift:false,downshift:false},heldBump:false,bumpRemainingS:0,shiftCount:0,pathReleaseEnergyJ:0,gearLossJ:0,finalDriveLossJ:0,transbrakeHeatJ:0};
+  heldShift:{upshift:false,downshift:false,selectReverse:false,selectForward:false},heldBump:false,bumpRemainingS:0,shiftCount:0,pathReleaseEnergyJ:0,gearLossJ:0,finalDriveLossJ:0,transbrakeHeatJ:0};
 }
-function gearRequest(spec,p,controls,commands,carrier){
+function gearRequest(spec,p,controls,commands,carrier,launchState){
  const t=spec.transmission,gear=p.gear;
  if(p.shiftRemainingS>0||p.gearbox.wear>=1)return gear;
+ // Deliberate direction selection: never engage opposite drive while the
+ // body or output shafts are moving. Manual clutch / automatic footbrake
+ // must be held and throttle released. The meeting restricts reverse to staging.
+ const reverse=controls.selectReverse===true&&!p.heldShift.selectReverse;
+ const forward=controls.selectForward===true&&!p.heldShift.selectForward;
+ if(reverse!==forward){
+  const stopped=Math.hypot(launchState.planar.forwardSpeedMps,launchState.planar.lateralVelocityMps)<.15&&Math.abs(carrier)<1;
+  const held=t.type==='manual'?commands.clutchPedal>=.8:controls.footBrake>=.5;
+  if(stopped&&held&&controls.throttle<=.05){
+   if(reverse&&t.reverseRatio!=null)return -1;
+   if(forward&&gear<=0)return 1;
+  }
+ }
+ if(gear===-1)return gear;
  if(commands.automaticShift){
   if(gear===0)return 1;
   const schedule=t.shiftSchedule[gear-1];
@@ -71,7 +85,7 @@ function gearRequest(spec,p,controls,commands,carrier){
  }
  const up=commands.upshift&&!p.heldShift.upshift,down=commands.downshift&&!p.heldShift.downshift;
  // Separate up/down edges; neither auto-repeats on a held button.
- // Shift to neutral on first downshift; reverse deliberately not wired.
+ // Shift to neutral on first downshift; reverse is a separate interlocked selection.
  return clamp(gear+(up===down?0:up?1:-1),0,t.ratios.length);
 }
 export function measuredCarrier(spec,launchState){
@@ -85,8 +99,8 @@ export function beginPowertrainStep(spec,previous,launchState,controls,environme
  const t=spec.transmission,manual=t.type==='manual',commands=resolveTransmissionCommands(t,controls),p={...previous};
  const ambientC=environment.ambientC,damageEnabled=environment.damageEnabled!==false;
  const carrier=measuredCarrier(spec,launchState);
- const requested=gearRequest(spec,p,controls,commands,carrier);
- p.heldShift={upshift:commands.upshift,downshift:commands.downshift};
+ const requested=gearRequest(spec,p,controls,commands,carrier,launchState);
+ p.heldShift={upshift:commands.upshift,downshift:commands.downshift,selectReverse:controls.selectReverse===true,selectForward:controls.selectForward===true};
  if(p.shiftRemainingS<=0&&requested!==p.gear){
   p.targetGear=requested;p.shiftRemainingS=t.shiftTimeS;
   // Elastic energy released on opening the gear path is counted as loss,
@@ -126,7 +140,10 @@ export function beginPowertrainStep(spec,previous,launchState,controls,environme
  // Gear meshes convert speed and torque once each, reversing losses on
  // overrun. Determine power direction at the respective synchronous shaft,
  // not from throttle position alone.
- const gear=ratio?finalDriveOutput({pinionTorqueNm:pathTorqueNm,pinionOmega:carrier*ratio,ratio:ratio/t.finalDrive,efficiency:t.gearboxEfficiency}):{carrierTorqueNm:0,carrierOmega:0,heatW:0};
+ const mesh=ratio?finalDriveOutput({pinionTorqueNm:pathTorqueNm,pinionOmega:carrier*ratio,ratio:Math.abs(ratio/t.finalDrive),efficiency:t.gearboxEfficiency}):{carrierTorqueNm:0,carrierOmega:0,heatW:0};
+ // Reversing the gearbox output flips both torque and angular speed, not
+ // energy. The differential still has its positive final-drive ratio.
+ const direction=Math.sign(ratio),gear={...mesh,carrierTorqueNm:mesh.carrierTorqueNm*direction,carrierOmega:mesh.carrierOmega*direction};
  const final=ratio?finalDriveOutput({pinionTorqueNm:gear.carrierTorqueNm,pinionOmega:gear.carrierOmega,ratio:t.finalDrive,efficiency:t.finalDriveEfficiency}):{carrierTorqueNm:0,heatW:0};
  p.gearLossJ+=gear.heatW*dt;
  p.finalDriveLossJ+=final.heatW*dt;
@@ -149,7 +166,7 @@ export function beginPowertrainStep(spec,previous,launchState,controls,environme
  p.heldBump=commands.bump;
  if(!commands.transbrake)p.bumpRemainingS=0;
  let holdTorqueNm=0;
- if(commands.transbrake&&p.bumpRemainingS<=0&&ratio){
+ if(commands.transbrake&&p.bumpRemainingS<=0&&ratio>0){
   const diff=spec.launch.axles[spec.axle],keys=[spec.axle+'Left',spec.axle+'Right'];
   const reaction=keys.map(k=>{const w=launchState.wheel[k],d=spec.launch.wheels[k];return axleShaftForces(d.shaft,{relativeAngleRad:w.shaftTwistRad,relativeOmegaRadS:w.outputOmega-w.rimOmega}).torqueNm;});
   const a=diff.nominalShareA,b=1-a,ia=spec.launch.wheels[keys[0]].outputInertiaKgM2,ib=spec.launch.wheels[keys[1]].outputInertiaKgM2;

@@ -102,7 +102,7 @@ function updateReadiness(spec,s,timeS){
  if(s.armedAtS!==null||s.stagingCancelledAtS!==null&&s.stagingCancelledAtS!==undefined)return;
  const ids=Object.keys(s.lanes),values=Object.values(s.lanes);
  if(values.every(ready)){
-  s.stagingDeadline=null;
+  s.stagingDeadline=spec.allowPreTreeRestage&&s.stagingDeadline?{...s.stagingDeadline,waitingFor:null}:null;
   // A double foul has no useful start sequence.
   if(values.every(l=>l.fouls.length)&&s.armAtS===null)return;
   if(s.armAtS===null)s.armAtS=timeS+spec.stageHoldS;
@@ -111,10 +111,17 @@ function updateReadiness(spec,s,timeS){
  s.armAtS=null;
  if(ids.length!==2){s.stagingDeadline=null;return;}
  if(s.stagingDeadline){
-  // A trailing driver backing OUT cannot reset the seven-second clock.
-  // If the fully staged opponent backs out before tree activation, the
-  // qualifying double-bulb situation no longer exists.
-  if(s.lanes[s.stagingDeadline.waitingFor].staged||!s.lanes[s.stagingDeadline.stagedLane].staged)s.stagingDeadline=null;
+  if(spec.allowPreTreeRestage){
+   // Once the double-bulb clock starts, neither driver may restart it
+   // by backing out. A fulfilled clock is kept until the tree arms.
+   const waiting=ids.filter(id=>!ready(s.lanes[id]));
+   if(timeS>s.stagingDeadline.expiresAtS+EPS){
+    for(const id of waiting)foul(s,id,'staging-timeout',timeS);
+    s.stagingDeadline=null;
+    updateReadiness(spec,s,timeS);return;
+   }
+   s.stagingDeadline={...s.stagingDeadline,waitingFor:waiting[0]};
+  }else if(s.lanes[s.stagingDeadline.waitingFor].staged||!s.lanes[s.stagingDeadline.stagedLane].staged)s.stagingDeadline=null;
  }
  if(!s.stagingDeadline){
   for(const id of ids){
@@ -138,7 +145,7 @@ function arm(spec,s,timeS){
 }
 function processScheduled(spec,s,limit,includeTimeout){
  while(true){
-  const armAt=s.armAtS,deadline=s.stagingDeadline?.expiresAtS,moveDeadline=s.initialMovementDeadlineS;
+  const armAt=s.armAtS,deadline=s.stagingDeadline?.waitingFor!=null?s.stagingDeadline.expiresAtS:undefined,moveDeadline=s.initialMovementDeadlineS;
   // Physical movement at the exact deadline is legal, like the stage beam.
   const movementDue=moveDeadline!=null&&(moveDeadline<limit-EPS||includeTimeout&&moveDeadline<=limit+EPS)
    &&(armAt===null||moveDeadline<=armAt)&&(deadline===undefined||moveDeadline<=deadline);
@@ -158,8 +165,8 @@ function processScheduled(spec,s,limit,includeTimeout){
   // Allow a physical stage make exactly at seven seconds before timing out.
   const useDeadline=deadline!==undefined&&(deadline<limit-EPS||includeTimeout&&deadline<=limit+EPS)&&(armAt===null||deadline<armAt);
   if(useDeadline){
-   const loser=s.stagingDeadline.waitingFor;s.stagingDeadline=null;
-   if(!s.lanes[loser].staged)foul(s,loser,'staging-timeout',deadline);
+   const losers=spec.allowPreTreeRestage?Object.keys(s.lanes).filter(id=>!ready(s.lanes[id])):[s.stagingDeadline.waitingFor];s.stagingDeadline=null;
+   for(const loser of losers)if(!ready(s.lanes[loser]))foul(s,loser,'staging-timeout',deadline);
    updateReadiness(spec,s,deadline);continue;
   }
   if(armAt!==null&&armAt<=limit+EPS){arm(spec,s,armAt);continue;}
@@ -285,7 +292,7 @@ export function dragTreeView(spec,state,laneId){
  }
  return {preStage:l.departedAtS===null&&l.preStaged,stage:l.departedAtS===null&&l.staged,deepStage:l.departedAtS===null&&l.staged&&!l.preStaged,
   amber,green:!red&&green!==null&&t>=green-EPS,red,overshotStage:l.overshotStage===true,
-  startStagingSeconds:state.initialMovementDeadlineS!=null&&l.startedStagingAtS===null?Math.max(0,state.initialMovementDeadlineS-t):null,stagingSeconds:state.stagingDeadline?.waitingFor===laneId?Math.max(0,state.stagingDeadline.expiresAtS-t):null};
+  startStagingSeconds:state.initialMovementDeadlineS!=null&&l.startedStagingAtS===null?Math.max(0,state.initialMovementDeadlineS-t):null,stagingSeconds:state.stagingDeadline?.waitingFor!=null&&(state.stagingDeadline.waitingFor===laneId||spec.allowPreTreeRestage&&!ready(l))?Math.max(0,state.stagingDeadline.expiresAtS-t):null};
 }
 export function timingSlip(state,laneId){
  const l=state.lanes[laneId];if(!l)throw new RangeError('Unknown lane');

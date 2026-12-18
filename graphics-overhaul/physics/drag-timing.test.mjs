@@ -121,3 +121,19 @@ assert.equal(firstWorse.wagerWinnerLaneId,'right');
 assert.equal(firstWorse.rewardCandidate,false);
 const simultaneously=dragMeetingResult(syntheticMeeting('heads-up',{etS:10,clockS:11,fouls:[{reason:'red-light',timeS:1.1}]},{etS:10.2,clockS:11.2,fouls:[{reason:'red-light',timeS:1.1}]}));
 assert.equal(simultaneously.wagerWinnerLaneId,null);
+
+// Actual pre-tree restage cannot reset the original double-bulb deadline.
+const restageSpec=defineDragTiming(track,{...options,stageHoldS:2,allowPreTreeRestage:true});
+let rs=init(restageSpec);rs=step(restageSpec,rs,1,-.3,-.3);rs=step(restageSpec,rs,2,-.1,-.3);
+const originalDeadline=rs.stagingDeadline.expiresAtS;
+rs=step(restageSpec,rs,3,-.1,-.1);
+assert.equal(rs.stagingDeadline.expiresAtS,originalDeadline);
+assert.equal(rs.stagingDeadline.waitingFor,null);
+rs=step(restageSpec,rs,3.1,-.3,-.1);
+assert.equal(rs.stagingDeadline.expiresAtS,originalDeadline);
+assert.equal(rs.stagingDeadline.waitingFor,'left');
+rs=step(restageSpec,rs,originalDeadline-.2,-.3,-.1);
+rs=step(restageSpec,rs,originalDeadline+.01,-.3,-.1);
+assert.equal(rs.lanes.left.fouls[0].reason,'staging-timeout');
+approx(rs.lanes.left.fouls[0].timeS,originalDeadline);
+console.log('Seven-second double-bulb deadline survives both drivers staging and subsequent backing out.');
