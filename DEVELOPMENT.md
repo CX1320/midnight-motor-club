@@ -9,3 +9,6 @@ Every release MUST update release.json, the entry page title and versioned game 
 
 ## Asset cache safety (V1.1.4)
 Every release must use new version-specific filenames for frontend CSS and scripts that can be retained by a browser/CDN. Keep old assets intact for already-open sessions. Update index.html's stylesheet, top-bar, install and account script references to the corresponding release files (pwa/account-vVERSION.css, pwa/account-vVERSION.js, pwa/top-bar-vVERSION.js, pwa/install-vVERSION.js), as well as the versioned game script, release.json, account activity version, and tests. Keep firebase-config.js public config separate. Do not rely on a plain refresh to replace an unchanged asset URL.
+
+## Responsive display (V1.1.5)
+Portrait retains the centered native-aspect layout. Landscape fills the safe viewport, with an edge-to-edge MMC header and a scene stage fitted without stretching artwork or normalized hit zones. The town-map's duplicated baked top strip alone is clipped in landscape. The unused side space is a subdued extension of the scene background. Racing has no header. Settings offers a user-gesture fullscreen/windowed toggle via the Fullscreen API where supported, including desktop; browser and operating system policy determines whether system bars can hide. Do not lock orientation or force fullscreen without a user gesture.
