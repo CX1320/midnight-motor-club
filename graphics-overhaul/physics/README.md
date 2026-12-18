@@ -38,6 +38,8 @@ This directory is **not loaded by the live V1.3.28 game**. It deliberately start
 - `race-boundaries.mjs` and `race-stability.mjs`: clean passes produce no QTE, regardless of speed. Predicted instability threatening a lane boundary triggers scroll cues, with increasing speed/correction demand reducing reaction time. Check swept physical boundary contact before QTE recovery. Body crossing centre line = irreversible DQ; wall contact by body or tyre reaching grass = crash. The body-based centre-line definition is a provisional implementation choice; impact response and repair persistence are not yet implemented.
 - `street-cred.mjs`: perfect QTE preserves SC, great/normal/miss (including wrong direction or timeout) deduct SC, DQ and crash deduct SC. No deduction if no cue is needed or the instability resolves and cancels a pending cue. One event per judged cue, one DQ and one crash per pass; provisional stacking when both happen. Guest runs exempt from account progression by design assumption. A perfect hit cannot refund previous deductions or undo DQ/crash. Exact positive point deductions, SC balance bounds, account storage and account transaction are not implemented or approved. Future red-light, eligibility and other DQ rules must use the same event ledger; only centre-line DQ is wired here. Do not silently replace existing REP/driver EXP or guess SC economy policy. 
 
+- `coupled-launch.mjs`: reduced, post-final-drive coupled launch solver with separate inboard output, rim and tyre belt inertias, measured shaft and carcass elasticity/damping, friction/braking, differential torque balance and rigid/independent vertical axle dynamics. The tyre torsional and vertical response depend on calibrated pressure, load and temperature curves by condition state. Tyre load, drive/brake wheel speed and link-geometry thrust feed actual contact force; it in turn feeds weight transfer and equal/opposite jounce link reaction. No scripted shake or power-based penalty; motion, wheel rotation and suspension travel are driven by the simulation. This is explicit operator splitting with a stiffness-limited substep, not a fully implicit energy-conserving multibody model. It represents torsional oscillation and power-hop modes, not complete drag-slick folding/buckling, housing-wrap geometry or validated amplitude/frequency predictions. The engine/gearbox must supply carrier torque, AWD transfer upstream remains separate, tyre condition/heat and brake wear need authoritative tick integration, and the full large-angle wheelstand/chute/crash model remains pending. Real dynamic calibration for fitted parts is mandatory; test fixtures are not factory specs. 
+
 ## Technical source notes
 
 - Holden VX Executive V6: [RedBook](https://www.redbook.com.au/cars/details/2001-holden-commodore-executive-vx-auto/SPOT-ITM-231936/) published peak power, torque, tyre and engine capacity; [GMH VX service information](https://holden.wiki/docs/gmh_sip1/service%20information/vxcomm/sect0/0a/0a.html) 3.08 final drive for V6; [Australian Car Reviews](https://australiancar.reviews/review-holden-vx-commodore-2000-02/) model/gearbox pairings; GMH [Getrag 260 manual service data](https://holden.wiki/docs/pdf/gmh_sip1/service%20information/vy%20commodore/Section%207/VY7B1.pdf) and [4L60-E service data](https://holden.wiki/docs/pdf/gmh_sip1/service%20information/vy%20commodore/SECTION%207/VY7C5.pdf) ratios for these gearbox types.
@@ -56,6 +58,8 @@ This directory is **not loaded by the live V1.3.28 game**. It deliberately start
 
 - Combined-slip model references: [UTS reduced tyre model](https://opus.lib.uts.edu.au/bitstream/10453/52384/2/02whole.pdf), [SAE on friction ellipse and tyre characteristics](https://saemobilus.sae.org/papers/tire-force-ellipse-friction-ellipse-tire-characteristics-2011-01-0094). The idealized envelope is not a full measured tyre force map.
 
+- Power hop and tyre belt vibration references: [GM SAE solid axle torque arm power-hop study](https://saemobilus.sae.org/papers/stability-analysis-solid-axle-torque-arm-suspension-vehicles-heavy-acceleration-braking-events-2008-01-1144), [experimental passenger-car power-hop study](https://saemobilus.sae.org/papers/experimental-investigation-power-hop-passenger-cars-2015-01-2185), [coupled driveline and vehicle vibration research](https://etheses.whiterose.ac.uk/id/eprint/893/1/uk_bl_ethos_368054.pdf#page=154), [rigid ring tyre model](https://link.springer.com/article/10.1007/s11071-023-09266-0), [drag race tyre shake context](https://saemobilus.sae.org/papers/occupant-compartment-updates-side-side-vibration-a-fuel-funny-car-2008-01-2969). These describe mechanisms, not production calibration for MMC.
+
 ## Verify
 
 ```sh
@@ -68,6 +72,7 @@ node graphics-overhaul/physics/suspension.test.mjs
 node graphics-overhaul/physics/differential.test.mjs
 node graphics-overhaul/physics/lane-qte.test.mjs
 node graphics-overhaul/physics/chassis-planar.test.mjs
+node graphics-overhaul/physics/coupled-launch.test.mjs
 node graphics-overhaul/physics/street-cred.test.mjs
 node graphics-overhaul/physics/service-inputs.test.mjs
 node pwa/test.mjs

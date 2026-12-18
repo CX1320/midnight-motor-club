@@ -219,3 +219,29 @@ export function tyreCombinedForce(spec,state,input){
  return {...road,longitudinalForceN:fx,lateralForceN:fy,lateralPeakN,slipAngleRad:angle,
   lateralRetention:latRetention,longitudinalRetention:longRetention,combinedUtilization:Math.min(1,usage)};
 }
+
+// Torsional sidewall response calibration relative to the tyre/rim assembly
+// reference. Pressure, load, temperature and failed/exposed construction
+// may change both stiffness and damping. The upper bound is for numerical
+// timestep selection, never a force multiplier applied to the contact.
+export function tyreTorsionalFactors(spec,state,{gaugePressurePa,normalLoadN}){
+ const health=tyreConditionState(state.condition,spec.reinforcement);
+ const phase=health.failed?'failed':health.exposed?'exposed':'intact';
+ const p=spec.torsionalProfiles?.[phase];
+ if(!p)throw new RangeError('Uncalibrated '+phase+' torsional tyre');
+ const pressure=health.failed?0:finite(gaugePressurePa,'gauge pressure',0);
+ const load=finite(normalLoadN,'normal load',0),temp=finite(state.carcassTempC,'carcass temperature',-200,1000);
+ function factors(name){
+  const axes=[['Pressure',pressure,0],['Load',load,0],['Temperature',temp,-Infinity]];
+  let value=1,bound=1;
+  for(const [axis,x,min] of axes){
+   const points=p[name+axis+'Factor'];
+   value*=table(points,x,'torsional '+name+' '+axis,min);
+   bound*=Math.max(...points.map(pair=>pair[1]));
+  }
+  return {value,bound};
+ }
+ const k=factors('stiffness'),c=factors('damping');
+ return {stiffnessFactor:finite(k.value,'torsional stiffness factor',1e-9),dampingFactor:finite(c.value,'torsional damping factor',0),
+  maxStiffnessFactor:finite(k.bound,'maximum torsional stiffness factor',1e-9),maxDampingFactor:finite(c.bound,'maximum torsional damping factor',0)};
+}

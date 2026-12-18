@@ -35,7 +35,7 @@ export function wheelContactKinematics(chassis,s,key,headingOffsetRad){
 }
 function roadAt(chassis,s,key,contact){
  const k=wheelContactKinematics(chassis,s,key,contact.headingOffsetRad);
- const input={...k,vehicleSpeedMps:k.vehicleSpeedMps,lateralVelocityMps:k.lateralVelocityMps,wheelOmega:s.wheelOmega[key],
+ const input={...k,vehicleSpeedMps:k.vehicleSpeedMps+finite(contact.longitudinalVelocityOffsetMps??0,'hub path longitudinal velocity'),lateralVelocityMps:k.lateralVelocityMps,wheelOmega:s.wheelOmega[key],
   normalLoadN:contact.normalLoadN,gaugePressurePa:contact.gaugePressurePa,surfaceId:contact.surfaceId};
  return {k,road:tyreCombinedForce(contact.tyreSpec,contact.tyreState,input)};
 }
@@ -65,7 +65,7 @@ function applyContact(chassis,s,key,contact,dt){
  s.forwardSpeedMps+=worldX/mass;s.lateralVelocityMps+=worldY/mass;s.yawRateRadS+=angular/I;
  s.wheelOmega[key]-=r*jx/Iw;
  const frictionEnergyJ=Math.max(0,jx*sx+jy*sy-.5*(xx*jx*jx+2*xy*jx*jy+yy*jy*jy));
- return {...road,impulseX:worldX,impulseY:worldY,angularImpulseNmS:angular,wheelReactionImpulseNmS:-r*jx,
+ return {...road,longitudinalImpulseNs:jx,impulseX:worldX,impulseY:worldY,angularImpulseNmS:angular,wheelReactionImpulseNmS:-r*jx,
   rollingLossJ,frictionEnergyJ};
 }
 // Wheel speeds supplied as free (after drive/brake coupling) on every
@@ -87,7 +87,7 @@ export function stepPlanarChassis(chassis,previous,input,dt){
  for(const order of [first,second])for(const key of order){
   const current=applyContact(chassis,s,key,input.contacts[key],dt/2);
   const old=results[key];
-  results[key]=old?{...current,...Object.fromEntries(['impulseX','impulseY','angularImpulseNmS','wheelReactionImpulseNmS','rollingLossJ','frictionEnergyJ'].map(k=>[k,current[k]+old[k]]))}:current;
+  results[key]=old?{...current,...Object.fromEntries(['longitudinalImpulseNs','impulseX','impulseY','angularImpulseNmS','wheelReactionImpulseNmS','rollingLossJ','frictionEnergyJ'].map(k=>[k,current[k]+old[k]]))}:current;
  }
  // Retain world velocity and unwrapped yaw; body pose and tyre slip are
  // calculated from the actual state without adding random movement.

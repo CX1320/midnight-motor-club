@@ -148,8 +148,14 @@ export function suspensionForces(spec,s,input,t=0){
  let verticalN=finite(input.verticalForceN,'external vertical force')-spec.sprungMassKg*g;
  let pitchNm=finite(input.pitchMomentNm,'external pitching moment'),rollNm=finite(input.rollMomentNm,'external rolling moment');
  for(const key of WHEELS){const c=spec.corners[key],r=response[key];
-  verticalN+=r.forceN;pitchNm+=c.xM*r.forceN;rollNm+=c.yM*r.forceN;
-  r.hubAccelerationMps2=(r.normalLoadN-r.forceN-c.unsprungMassKg*g)/c.unsprungMassKg;
+  // Suspension linkage virtual-work coupling: force from longitudinal
+  // road thrust acting through hub path, in jounce coordinates. Equal
+  // and opposite on sprung body and unsprung assembly.
+  const linkN=finite(input.linkForcesN?.[key]??0,'longitudinal link vertical reaction');
+  r.linkForceN=linkN;
+  const bodyForceN=r.forceN-linkN;
+  verticalN+=bodyForceN;pitchNm+=c.xM*bodyForceN;rollNm+=c.yM*bodyForceN;
+  r.hubAccelerationMps2=(r.normalLoadN-bodyForceN-c.unsprungMassKg*g)/c.unsprungMassKg;
  }
  const axleResponse={};
  for(const axle of ['front','rear']){
