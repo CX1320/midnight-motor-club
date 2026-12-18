@@ -193,3 +193,8 @@ Persistent data: vehicleOil/{plate} is owned by the verified Google account with
 - The three red strokes on the approved shared top plate act as a native Back button and use the existing contextual Escape/controller B routes. No browser-history action or new artwork. Actual racing still has no top plate; native modal dialogs retain their own close/back.
 - Automated portrait/colour/photo fallback, anchor geometry, queue/phase, header navigation, race service and full menu regression checks passed. Local Chromium was unavailable, so the rendered appearance remains for Nick to playtest.
 - Ported onto the separately shipped V1.5.0 performance shops and fitted-upgrade implementation. No catalogue, Firestore rules or performance-shop game logic changed.
+
+### V1.5.2 — driver challenge car preview
+- The existing anchored driver popup shows the selected opponent's front three-quarter car at the exact Service & Repairs pose, using the already-prepared 550×310 front-body and calibrated wheel renderer by opponent model ID. It does not use the player's selected car, alter the body artwork or expose guessed components.
+- The preview stays inside the anchored MMC popup; its available height scales with the portrait position, and the Challenge/Close actions remain below the existing name and model. If approved source artwork is unavailable the textual challenge remains usable. The separate lane chooser, race queue, membership colors, lobby geometry, performance shops and Back behavior stay unchanged.
+- Automated tests check all three NPC model-to-preview mappings, existing front-view renderer reuse, aspect preservation, anchored popup and challenge flow, the full PWA regression and performance store/service integration. Nick handles live visual playtesting.

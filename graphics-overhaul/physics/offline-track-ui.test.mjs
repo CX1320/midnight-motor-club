@@ -1,11 +1,11 @@
 import assert from 'node:assert/strict';
-import {openOfflineTrack,createDriverPortrait} from './offline-track-ui-v1.5.1.mjs';
+import {openOfflineTrack,createDriverPortrait} from './offline-track-ui-v1.5.2.mjs';
 import {readFileSync} from 'node:fs';
 
 // Exercise the actual click handlers with lightweight DOM, canvas and race
 // worker substitutes. No browser or account data is needed for UI logic tests.
 class Node {
- constructor(doc,tag){this.ownerDocument=doc;this.tagName=tag;this.children=[];this.dataset={};this.attrs={};this.events={};this.hidden=false;this.disabled=false;this.inert=false;this.textContent='';this.className='';this.style={};this.clientWidth=1200;this.clientHeight=600;}
+ constructor(doc,tag){this.ownerDocument=doc;this.tagName=tag;this.children=[];this.dataset={};this.attrs={};this.events={};this.hidden=false;this.disabled=false;this.inert=false;this.textContent='';this.className='';this.style={setProperty(k,v){this[k]=v;}};this.clientWidth=1200;this.clientHeight=600;}
  append(...children){for(const child of children){if(child.parent)child.remove();child.parent=this;this.children.push(child);}}
  replaceChildren(...children){for(const child of this.children)child.parent=null;this.children=[];this.append(...children);}
  remove(){if(this.parent){this.parent.children=this.parent.children.filter(c=>c!==this);this.parent=null;}}
@@ -43,14 +43,15 @@ const photo=byClass(member,'offline-driver-photo');assert.equal(photo.src,'https
 assert.ok(photo.hidden);photo.events.load();assert.ok(!photo.hidden);assert.ok(byClass(member,'offline-driver-helmet').hidden);
 photo.events.error();assert.ok(!byClass(member,'offline-driver-helmet').hidden);assert.equal(byClass(member,'offline-driver-photo'),undefined);
 assert.equal(byClass(createDriverPortrait(f.doc,{name:'Invalid',photoURL:'javascript:alert(1)'}),'offline-driver-photo'),undefined);
-const css=readFileSync(new URL('./offline-track-v1.5.1.css',import.meta.url),'utf8');
+const css=readFileSync(new URL('./offline-track-v1.5.2.css',import.meta.url),'utf8');
 assert.match(css,/offline-driver-name\{[^}]*bottom:0;transform:translate\(-50%,50%\)/);
 assert.match(css,/offline-driver-name\{[^}]*color:#000/);assert.match(css,/offline-driver-name\[data-membership=member\]\{color:#08772c/);
 assert.match(css,/\[data-phase=lobby\]\[data-practice=false\] \.offline-bottom\{height:50%;min-height:0;flex:0 0 50%/);
 assert.match(css,/offline-driver-overlay \.offline-dialog\{[^}]*transform:translateY\(-100%\)/);
 
 let exited=null;
-const ui=await openOfflineTrack(f.host,{player,mode:'driver',onExit:x=>exited=x});
+const carPreviews=[];
+const ui=await openOfflineTrack(f.host,{player,mode:'driver',onExit:x=>exited=x,drawDriverCarPreview:(cv,id)=>{carPreviews.push([id,cv.width,cv.height]);return true;}});
 const queuePanel=all(f.host,n=>n.className==='offline-panel')[0],overlay=byClass(f.host,'offline-overlay'),driverOverlay=byClass(f.host,'offline-driver-overlay'),entry=byClass(queuePanel,'offline-queue-entry');
 assert.ok(byText(queuePanel,'Race queue','h3'));
 assert.ok(byText(queuePanel,'No races queued.'));assert.ok(entry.hidden);
@@ -60,10 +61,11 @@ const preview=all(f.host,n=>n.tagName==='canvas')[0];assert.equal(preview.height
 for(const name of ['Mitch','Dylan','Jess']){const b=driver(f.host,name);assert.ok(byClass(b,'offline-driver-helmet'));assert.equal(byClass(b,'offline-driver-name').textContent,name);assert.equal(byClass(b,'offline-driver-name').dataset.membership,'free');}
 driver(f.host,'Dylan').click();
 assert.equal(driverOverlay.hidden,false);assert.ok(overlay.hidden);assert.ok(byText(driverOverlay,'Dylan','h2'));assert.ok(byText(driverOverlay,'Challenge','button'));assert.ok(entry.hidden);
-const anchored=byClass(driverOverlay,'offline-dialog');assert.equal(anchored.style.left,'390px');assert.equal(anchored.style.top,'450px');assert.equal(anchored.style.maxWidth,'806px');assert.equal(anchored.style.maxHeight,'446px');
+const driverCar=byClass(driverOverlay,'offline-driver-car-preview');assert.ok(driverCar);assert.equal(driverCar.attrs['aria-label'],'Toyota KE70 Corolla — front three-quarter view');assert.deepEqual(carPreviews.at(-1),['02',550,310]);
+const anchored=byClass(driverOverlay,'offline-dialog');assert.equal(anchored.style.left,'390px');assert.equal(anchored.style.top,'450px');assert.equal(anchored.style.maxWidth,'806px');assert.equal(anchored.style.maxHeight,'446px');assert.equal(anchored.style['--driver-popup-height'],'446px');
 click(driverOverlay,'Challenge');assert.ok(byText(overlay,'Challenge Dylan','h2'));assert.ok(entry.hidden);
 click(overlay,'Cancel');assert.ok(byText(driverOverlay,'Dylan','h2'));ui.back();assert.ok(driverOverlay.hidden);assert.ok(overlay.hidden);assert.equal(exited,null);
-driver(f.host,'Jess').click();f.backKey();assert.ok(driverOverlay.hidden);assert.ok(overlay.hidden);assert.equal(exited,null);
+driver(f.host,'Jess').click();assert.deepEqual(carPreviews.at(-1),['03',550,310]);f.backKey();assert.ok(driverOverlay.hidden);assert.ok(overlay.hidden);assert.equal(exited,null);
 driver(f.host,'Dylan').click();click(driverOverlay,'Challenge');click(overlay,'Right lane');
 assert.ok(overlay.hidden);assert.equal(entry.hidden,false);assert.ok(byText(entry,'Test Driver vs Dylan'));assert.ok(byText(entry,'Next up · Right lane'));
 assert.ok(driver(f.host,'Mitch').disabled);assert.equal(f.timers.size,1);
@@ -72,8 +74,8 @@ driver(f.host,'Jess').click();click(driverOverlay,'Challenge');click(overlay,'Le
 assert.equal(workers.length,1);assert.equal(workers[0].messages[0].config.opponentId,'03');assert.equal(workers[0].messages[0].config.laneChoice,'left');assert.ok(byText(entry,'On track'));assert.equal(byClass(f.host,'mmc-offline-track').dataset.phase,'racing');assert.equal(preview.height,625);
 workers[0].onmessage({data:{type:'frame',frame:{phase:'aborted',reason:'Run abandoned',myLane:'left',result:{slips:[],cancelled:false}}}});
 assert.ok(entry.hidden);click(overlay,'Return to lobby');assert.ok(overlay.hidden);assert.equal(driver(f.host,'Mitch').disabled,false);assert.equal(byText(f.host,'Challenge','button'),undefined);
-driver(f.host,'Mitch').click();click(driverOverlay,'Challenge');click(overlay,'Coin flip');assert.equal(f.timers.size,1);ui.close('track-map');assert.equal(f.timers.size,0);assert.equal(exited,'track-map');
+driver(f.host,'Mitch').click();assert.deepEqual(carPreviews.at(-1),['01',550,310]);click(driverOverlay,'Challenge');click(overlay,'Coin flip');assert.equal(f.timers.size,1);ui.close('track-map');assert.equal(f.timers.size,0);assert.equal(exited,'track-map');
 const guest=fixture();globalThis.document=guest.doc;
 const practice=await openOfflineTrack(guest.host,{player,mode:'guest'});
 assert.ok(byText(guest.host,'Solo practice','h2'));click(byClass(guest.host,'offline-overlay'),'Start');await Promise.resolve();await Promise.resolve();assert.equal(workers.at(-1).messages[0].config.opponentId,null);practice.close('track-map');
-console.log('Offline lobby: circular portraits, default helmet, membership colours, photo fallback, anchored driver popup, half-screen lobby, driver popup, direct challenge, queue acceptance/cancellation/dispatch, lane selection, results, close and guest practice passed.');
+console.log('Offline lobby: correct Service front-view car per NPC, circular portraits, default helmet, membership colours, photo fallback, anchored driver popup, half-screen lobby, driver popup, direct challenge, queue acceptance/cancellation/dispatch, lane selection, results, close and guest practice passed.');
