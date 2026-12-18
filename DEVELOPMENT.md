@@ -57,3 +57,6 @@ Every verified player profile receives exactly one derived, immutable garage ent
 ## Consumable fluid classification (V1.3.5)
 Fluid is the general part type within the Consumables tote. Dad’s old oil and future engine oil, coolant, brake, gearbox and other service fluids use this same type; retain the specific fluidKind metadata for later servicing logic. Filters and other service items remain separate.
 Keep the unlimited entitlement internal: show the 5 L bottle volume instead of an infinity symbol or unlimited-use description. Do not change its underlying supply behavior.
+
+## Menu button click audio (V1.3.6)
+Use one quiet, original, locally synthesized 35 ms mechanical click through Web Audio. Play once for eligible visible, enabled menu buttons/summary interactions using a delegated click listener, including touch, mouse, keyboard and controller pointer activation after audio is unlocked. Do not play during racing, on hover, on disabled controls or when muted. No looping sound, downloads or extra polling. The Settings menu has a device-local Menu sound On/Off preference (default On). Browser autoplay restrictions may require a real tap or keypress before controller-only audio works. Audio failure must not interfere with gameplay.
