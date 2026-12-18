@@ -5,6 +5,7 @@ import {resolveFitted} from './performance-catalog.mjs';
 // NOT factory-measured data. Never use this build to validate public times.
 import {assembleRaceBuild} from './race-build.mjs';
 import {defineRaceSimulation} from './race-simulation.mjs';
+import {defineDragTiming} from './drag-timing.mjs';
 import {defineTrack} from './vehicle-config.mjs';
 import {defineRaceBoundaries} from './race-boundaries.mjs';
 import {defineShutdownCourse} from './shutdown.mjs';
@@ -51,7 +52,11 @@ const estimate=Object.freeze({
 export const OFFLINE_CALIBRATION_NOTICE='Offline test calibration: published stock anchors, estimated missing mechanical data. Not verified factory performance or public records.';
 export const OFFLINE_TRACK=defineTrack({id:'mmc-quarter',revision:'offline-r1',requiresScrutineering:true,timedLengthM:FIRST_TRACK_TIMED_M,shutdownLengthM:FIRST_TRACK_SHUTDOWN_M,endM:FIRST_TRACK_TIMED_M+FIRST_TRACK_SHUTDOWN_M+55,lanes:[{id:'left',leftM:-4,rightM:0},{id:'right',leftM:0,rightM:4}],
  segments:[{fromM:0,toM:FIRST_TRACK_TIMED_M,zone:'race',surfaceId:'dry',gradeRad:0},{fromM:FIRST_TRACK_TIMED_M,toM:FIRST_TRACK_TIMED_M+FIRST_TRACK_SHUTDOWN_M,zone:'shutdown',surfaceId:'dry',gradeRad:0},{fromM:FIRST_TRACK_TIMED_M+FIRST_TRACK_SHUTDOWN_M,toM:FIRST_TRACK_TIMED_M+FIRST_TRACK_SHUTDOWN_M+55,zone:'trap',surfaceId:'sand',gradeRad:0}]});
-export function offlineTiming(randomUnit){return defineFirstTrackTiming(OFFLINE_TRACK,{stageBeamHeightM:.05,approachGapM:.30,randomUnit});}
+export const CASH_DAYS_TRACK=defineTrack({...OFFLINE_TRACK,id:'cash-days',requiresScrutineering:false});
+export function offlineTiming(randomUnit,track=OFFLINE_TRACK){
+ if(track.id==='cash-days')return defineDragTiming(track,{treeType:'pro',stageBeamHeightM:.05,approachGapM:.30,stageHoldS:1+randomUnit*2,allowPreTreeRestage:true,reactionOffsetS:0,initialMovementTimeoutS:10});
+ return defineFirstTrackTiming(track,{stageBeamHeightM:.05,approachGapM:.30,randomUnit});
+}
 const material={restitution:.12,friction:.4,vehicleEnergyFraction:.8};
 const clamp=(x,a,b)=>Math.max(a,Math.min(b,x));
 const ref=(slot,...path)=>({$slot:slot,path});
@@ -59,7 +64,7 @@ const makeCurve=(s,e)=>{
  const peak=s.torqueNm??e.torque,peakRpm=s.torqueRpm??e.torqueRpm,powerTorque=s.powerKW*1000/(s.powerRpm*Math.PI/30),end=e.cut===null?7300:e.cut+500;
  return [[0,0],[e.idle,peak*.57],[Math.round(peakRpm*.55),peak*.88],[peakRpm,peak],[s.powerRpm,powerTorque],[end,0]];
 };
-export function buildOfflineStarter({modelId,transmission,plate,laneId,tyreCondition=100,service=null,upgrades=[],seed=1,cage='none',mode='driver',integrationSafety=.24}){
+export function buildOfflineStarter({modelId,transmission,plate,laneId,tyreCondition=100,service=null,upgrades=[],seed=1,cage='none',mode='driver',integrationSafety=.24,track=OFFLINE_TRACK}){
  const source=STARTER_SPECS[modelId],a=STARTER_CHASSIS_ANCHORS[modelId],e=estimate[modelId];
  if(!source||!['manual','automatic'].includes(transmission)||!['left','right'].includes(laneId)||!/^([A-Z]{3})-\d{3}$/.test(plate)||!Number.isInteger(tyreCondition)||tyreCondition<0||tyreCondition>100)throw new RangeError('Invalid offline car');
  const auto=transmission==='automatic',s=source.engine,t=source[transmission],d=a.dimensionsM,drive=source.drive==='RWD'?'rear':'front';
@@ -117,8 +122,8 @@ export function buildOfflineStarter({modelId,transmission,plate,laneId,tyreCondi
   damageBindings:{engine:Object.fromEntries(DAMAGE_PARTS.map(k=>[k,'engine'])),coupler:'coupler',gearbox:'gearbox',tyres:per(()=> 'tyres'),brakes:per(k=>k.startsWith('front')?'front-brake':'rear-brake'),diff:{[drive]:'diff'},chutes:{}},differentialThermal:{[drive]:ref('diff','thermal')}};
  const aeroPackages=[{vehicleId:modelId,variantId:transmission,vehicleRevision:revision,partRevisions:{},settings:{},id:'offline-estimate',frontReferenceRideHeightM:.13,rearReferenceRideHeightM:.13,
   elements:[{id:'body',originM:{xM:0,yM:0,zM:e.cgHeight},referenceAreaM2:d.width*d.height*e.frontAreaFactor,referenceLengthM:d.wheelbase,axes:{yawRad:[-Math.PI,Math.PI],frontRideHeightM:[0,.3],rearRideHeightM:[0,.3]},coefficients:Array.from({length:8},()=>({cd:STARTER_AERO_ANCHORS[modelId].cdHint,cy:0,cl:0,cp:0,cr:0,cn:0})),calibrationSource:OFFLINE_CALIBRATION_NOTICE}]}];
- const shutdownCourse=defineShutdownCourse({track:OFFLINE_TRACK,finishSensorXFromCgM:d.length/2,sandBeds:{sand:{depthM:.55,bulkDensityKgM3:1550,quasiStaticResistanceCoefficient:.25,inertialDragCoefficient:.5,sinkageByContactStressPa:[[0,0],[250000,.1]],calibrationSource:OFFLINE_CALIBRATION_NOTICE}},stopSpeedMps:.2,stopYawRateRadS:.15,stopDwellS:.3});
- const boundaries=defineRaceBoundaries({left:{kind:'wall',lateralM:-4},right:{kind:'wall',lateralM:4},centerlineM:0,assignedSide:laneId,endArrestorM:OFFLINE_TRACK.endM});
+ const shutdownCourse=defineShutdownCourse({track,finishSensorXFromCgM:d.length/2,sandBeds:{sand:{depthM:.55,bulkDensityKgM3:1550,quasiStaticResistanceCoefficient:.25,inertialDragCoefficient:.5,sinkageByContactStressPa:[[0,0],[250000,.1]],calibrationSource:OFFLINE_CALIBRATION_NOTICE}},stopSpeedMps:.2,stopYawRateRadS:.15,stopDwellS:.3});
+ const boundaries=defineRaceBoundaries({left:{kind:track.requiresScrutineering?'wall':'grass',lateralM:-4},right:{kind:track.requiresScrutineering?'wall':'grass',lateralM:4},centerlineM:0,assignedSide:laneId,endArrestorM:track.endM});
  const spec=defineRaceSimulation(assembleRaceBuild({vehicle,parts,recipe,aeroPackages,plate,shutdownCourse}),{boundaries,laneId,weather:{temperatureC:20,stationPressurePa:101325,relativeHumidity:0,windDowntrackMps:0,windLateralMps:0},impactSurfaces:{left:material,right:material,end:material},qteWarning:{warningSeconds:.7,urgentSeconds:.2},qteTiming:{minTravelS:.15,maxTravelS:.5,targetLeadS:.1,hitWindowS:.1,perfectWindowS:.02},nextCueDelayS:.1,seed});
  const baseline={plate,oilLevel:1,oilQuality:1,coolantLevel:1,filter:{installed:true,condition:1},sparkPlug:{installed:true,condition:1,appearance:'normal',gapMm:1,heatRange:5},ignitionTimingOffsetDegrees:0};
  const conditions=Object.fromEntries(Object.keys(spec.damageManifest.eligible).map(k=>[k,1]));

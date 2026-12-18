@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict';
-import {openOfflineTrack,createDriverPortrait} from './offline-track-ui-v1.5.9.mjs';
+import {openOfflineTrack,createDriverPortrait} from './offline-track-ui-v1.6.0.mjs';
 import {readFileSync} from 'node:fs';
 import {createOfflineRace} from './offline-race.mjs';
 
@@ -44,7 +44,7 @@ const photo=byClass(member,'offline-driver-photo');assert.equal(photo.src,'https
 assert.ok(photo.hidden);photo.events.load();assert.ok(!photo.hidden);assert.ok(byClass(member,'offline-driver-helmet').hidden);
 photo.events.error();assert.ok(!byClass(member,'offline-driver-helmet').hidden);assert.equal(byClass(member,'offline-driver-photo'),undefined);
 assert.equal(byClass(createDriverPortrait(f.doc,{name:'Invalid',photoURL:'javascript:alert(1)'}),'offline-driver-photo'),undefined);
-const css=readFileSync(new URL('./offline-track-v1.5.9.css',import.meta.url),'utf8');
+const css=readFileSync(new URL('./offline-track-v1.6.0.css',import.meta.url),'utf8');
 assert.match(css,/offline-driver-name\{[^}]*bottom:0;transform:translate\(-50%,50%\)/);
 assert.match(css,/offline-driver-name\{[^}]*color:#000/);assert.match(css,/offline-driver-name\[data-membership=member\]\{color:#08772c/);
 assert.match(css,/\[data-phase=lobby\]\[data-practice=false\] \.offline-bottom\{height:50%;min-height:0;flex:0 0 50%/);
@@ -100,3 +100,18 @@ pushFrame(0);guest.pad({clutch:.8});guest.frame(310);pushFrame(0);
 guest.pad({clutch:.8,downshift:true});guest.frame(360);assert.equal(worker.messages.at(-1).controls.selectReverse,true);assert.equal(worker.messages.at(-1).controls.downshift,false);
 practice.close('track-map');
 console.log('Offline lobby: correct Service front-view car per NPC, circular portraits, default helmet, membership colours, photo fallback, anchored driver popup, half-screen lobby, driver popup, direct challenge, queue acceptance/cancellation/dispatch, lane selection, results, close and guest practice passed.');
+const cd=fixture();globalThis.document=cd.doc;let cdExit=null;
+const cdUI=await openOfflineTrack(cd.host,{player,mode:'driver',venue:'cash-days',onExit:x=>cdExit=x});
+assert.equal(byClass(cd.host,'mmc-offline-track').dataset.practice,'true');
+click(byClass(cd.host,'offline-overlay'),'Start quarter-final');
+await Promise.resolve();await Promise.resolve();
+const used=[];
+for(let r=0;r<3;r++){
+ const w=workers.at(-1),config=w.messages[0].config;assert.equal(config.venue,'cash-days');assert.match(config.opponentId,/^cd-/);assert.ok(!used.includes(config.opponentId));used.push(config.opponentId);
+ w.onmessage({data:{type:'frame',frame:{phase:'results',myLane:'left',track:{id:'cash-days'},lanes:[],result:{slips:[],winnerLaneId:'left',cancelled:false}}}});
+ const o=byClass(cd.host,'offline-overlay');
+ if(r<2){click(o,r===0?'Next: Semi-final':'Next: Final');await Promise.resolve();await Promise.resolve();}
+ else assert.ok(byText(o,'Cash Days champion','h2'));
+}
+click(byClass(cd.host,'offline-overlay'),'Town map');assert.equal(cdExit,'map');
+console.log('Cash Days UI: practice-style layout, three distinct NPC opponents, advance through knockout, champion and town exit passed.');

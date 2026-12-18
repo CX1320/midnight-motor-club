@@ -1,7 +1,8 @@
 // Local-only practice / NPC challenge coordinator. It has no account, cash,
 // SC, public journal, network or multiplayer settlement methods.
-import {buildOfflineStarter,offlineTiming,OFFLINE_TRACK,OFFLINE_CALIBRATION_NOTICE} from './offline-starter-build.mjs';
+import {buildOfflineStarter,offlineTiming,OFFLINE_TRACK,CASH_DAYS_TRACK,OFFLINE_CALIBRATION_NOTICE} from './offline-starter-build.mjs';
 import {initialDragMeeting,advanceDragMeeting,dragMeetingResult,meetingLaneView} from './drag-meeting.mjs';
+import {CASH_DAYS_NPCS} from './cash-days.mjs';
 import {omegaToRpm} from './engine.mjs';
 export const OFFLINE_NPCS=Object.freeze([
  {id:'01',name:'Mitch',model:'Holden VX Commodore Executive',plate:'NPC-101',paint:'#a9b5c7'},
@@ -65,22 +66,24 @@ export function npcControls(meeting,id,reactionS){
  return {...neutral(),throttle:clamp(.5+Math.max(0,v)/12,.5,1),footBrake:0,clutchPedal:0,
   heldDirections:car.stability.cue&&Math.abs(meeting.clockS-car.stability.cue.targetS)<.03?{[car.stability.cue.direction]:true}:{}};
 }
-export function createOfflineRace({player,opponentId=null,laneChoice='left',coinBit=0,randomUnit=.5,mode='driver'}){
- if(!['driver','guest'].includes(mode)||!['left','right','coin'].includes(laneChoice)||![0,1].includes(coinBit)||!player)throw new RangeError('Invalid offline race');
- if(mode==='driver'&&!OFFLINE_NPCS.some(x=>x.id===opponentId))throw new RangeError('Choose an offline opponent');
+export function createOfflineRace({player,opponentId=null,laneChoice='left',coinBit=0,randomUnit=.5,mode='driver',venue='strip'}){
+ const street=venue==='cash-days',track=street?CASH_DAYS_TRACK:OFFLINE_TRACK,roster=street?CASH_DAYS_NPCS:OFFLINE_NPCS;
+ if(street&&mode!=='driver')throw new RangeError('Cash Days needs two entrants');
+ if(!['strip','cash-days'].includes(venue)||!['driver','guest'].includes(mode)||!['left','right','coin'].includes(laneChoice)||![0,1].includes(coinBit)||!player)throw new RangeError('Invalid offline race');
+ if(mode==='driver'&&!roster.some(x=>x.id===opponentId))throw new RangeError('Choose an offline opponent');
  if(mode==='guest'&&opponentId!==null)throw new RangeError('Guest runs are solo');
  const myLane=laneChoice==='coin'?(coinBit?'right':'left'):laneChoice,otherLane=myLane==='left'?'right':'left';
- const npc=OFFLINE_NPCS.find(x=>x.id===opponentId)??null;
- const p=buildOfflineStarter({...player,laneId:myLane,mode});
+ const npc=roster.find(x=>x.id===opponentId)??null;
+ const p=buildOfflineStarter({...player,laneId:myLane,mode,track});
  p.admission.driverName=mode==='guest'?'Guest':player.driverName;
- if(mode==='driver'){
+ if(mode==='driver'&&!street){
   if(!player.admission||player.admission.mode!=='driver'||player.admission.plate!==player.plate)throw new RangeError('Driver is not checked in');
   if((player.admission.inspectedSafety?.parachutes??0)>0)throw new RangeError('Installed parachute calibration is not yet available in offline starter racing');
   p.admission.safety={...p.admission.safety,flag:player.admission.inspectedSafety?.flag??null};
  }
  const participants=[p];
- if(npc){const n=buildOfflineStarter({modelId:npc.id,transmission:'automatic',plate:npc.plate,laneId:otherLane,mode,seed:2});n.admission.driverName=npc.name;participants.push(n);}
- const timing=offlineTiming(randomUnit);
+ if(npc){const n=buildOfflineStarter({modelId:npc.modelId??npc.id,transmission:'automatic',plate:npc.plate,laneId:otherLane,mode,seed:2,track});n.admission.driverName=npc.name;participants.push(n);}
+ const timing=offlineTiming(randomUnit,track);
  let meeting=initialDragMeeting(timing,{mode,participants}),phase='racing',paused=false,reason=null;
  const completion={pairedFinish:mode==='driver'&&npc!==null};
  const brakePressure=Object.fromEntries(Object.keys(meeting.lanes).map(id=>[id,0]));
@@ -106,7 +109,7 @@ export function createOfflineRace({player,opponentId=null,laneChoice='left',coin
   });
   const own=lanes.find(l=>l.laneId===myLane),other=lanes.find(l=>l.laneId!==myLane);
   const followLaneId=(own.phase==='stopped'||own.phase==='impact'||own.stationaryS>=.3&&result.decided)&&other&&other.phase==='running'?other.laneId:myLane;
-  return {phase,paused,reason,myLane,clockS:meeting.clockS,mode,notice:OFFLINE_CALIBRATION_NOTICE,track:OFFLINE_TRACK,lanes,followLaneId,result:{...result,driverOutcomes:Object.fromEntries(Object.entries(result.driverOutcomes).map(([id,outcome])=>[id,outcome?{...outcome,rewardsCandidate:false,revokeMultiplayer:false}:null])),rewardsAllowed:false,rewardCandidate:false},offline:true};
+  return {phase,paused,reason,myLane,clockS:meeting.clockS,mode,notice:OFFLINE_CALIBRATION_NOTICE,track,lanes,followLaneId,result:{...result,driverOutcomes:Object.fromEntries(Object.entries(result.driverOutcomes).map(([id,outcome])=>[id,outcome?{...outcome,rewardsCandidate:false,revokeMultiplayer:false}:null])),rewardsAllowed:false,rewardCandidate:false},offline:true};
  }
  function advance(controls,elapsedS){
   if(phase!=='racing'||paused)return view();
