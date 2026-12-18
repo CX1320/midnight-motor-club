@@ -754,3 +754,27 @@ assert.match(html,/id="inspection-filter-grime" opacity="0"[^>]*clip-path="url\(
 assert.match(html,/#inspection-filter\[data-state="missing"\] #inspection-filter-grime/);
 delete cg.window.MMCAccount.getVehicleInspection;
 console.log('Air filter: clean cream media, continuous dust build-up, progressive pleat blockage and missing/unknown outline checked.');
+
+// Distinct plug firing-end appearances. Carbon is matte, oil has a wet
+// highlight, heat has pale blistering, electrode wear enlarges the gap,
+// and ash uses light crust deposits; absent plugs are outline-only.
+const plugViews={normal:'#b6a48b','carbon-fouled':'#292729','oil-fouled':'#171715',overheated:'#eee8d8',worn:'#9d9181','ash-fouled':'#c4a67c'};
+for(const [appearance,colour] of Object.entries(plugViews)){
+ cg.window.MMCAccount.getVehicleInspection=()=>({sparkPlug:{installed:true,appearance}});
+ vm.runInNewContext('renderServiceInspection(selected)',cg);
+ assert.equal(gauge('plug').dataset.state,appearance);assert.equal(gauge('plug-tip').fill,colour);
+ assert.match(gauge('plug')['aria-label'],new RegExp(appearance.replaceAll('-',' ')));
+}
+for(const [installed,appearance,expected] of [[false,'normal','missing'],[false,'oil-fouled','missing'],[true,'uninspected','unknown'],[undefined,'normal','unknown']]){
+ cg.window.MMCAccount.getVehicleInspection=()=>({sparkPlug:{installed,appearance}});
+ vm.runInNewContext('renderServiceInspection(selected)',cg);assert.equal(gauge('plug').dataset.state,expected);
+}
+for(const [state,element] of [['carbon-fouled','carbon'],['oil-fouled','gloss'],['overheated','heat'],['worn','wear'],['ash-fouled','ash']]){
+ assert.match(html,new RegExp('#inspection-plug\\[data-state="'+state+'"\\] #inspection-plug-'+element));
+ assert.match(html,new RegExp('id="inspection-plug-'+element+'"'));
+}
+assert.match(html,/id="inspection-plug-electrode" d="M32 53V57"/);
+assert.match(html,/id="inspection-plug-wear"[^>]*d="M32 53V53\.8"/);
+assert.match(html,/#inspection-plug:not\(\[data-state="unknown"\]\):not\(\[data-state="missing"\]\) #inspection-plug-tip\{opacity:1\}/);
+delete cg.window.MMCAccount.getVehicleInspection;
+console.log('All six spark plug appearances, dry versus wet deposits, chalky heat damage, larger worn electrode gap and removed/unknown states checked.');
