@@ -1,23 +1,21 @@
 {
-  "version": "1.0",
+  "version": "1.0.4",
   "id": "mum-and-dads-garage",
   "name": "Mum & Dad's Garage",
   "canvas": {
     "width": 1536,
     "height": 1024
   },
-  "background": "garage.png",
-  "alternate_empty_background": "garage-empty.png",
-  "preview_only": "preview-vx.png",
+  "background": "garage-v1.0.4.png",
   "coordinates": "normalized to image width and height; x,y,w,h",
   "hotspots": [
     {
       "id": "exit",
       "rect": [
-        0,
-        0.32,
-        0.13,
-        0.37
+        0.28,
+        0.29,
+        0.09,
+        0.14
       ]
     },
     {
@@ -26,25 +24,25 @@
         0.455,
         0.29,
         0.083,
-        0.12
+        0.13
       ]
     },
     {
       "id": "workbench",
       "rect": [
-        0.24,
-        0.525,
-        0.435,
-        0.19
+        0.28,
+        0.54,
+        0.35,
+        0.18
       ]
     },
     {
       "id": "storage",
       "rect": [
         0.7,
-        0.34,
+        0.35,
         0.265,
-        0.38
+        0.37
       ]
     }
   ],
@@ -57,9 +55,8 @@
     "notes": "V1.0.1 garage canvas anchor; transparent bottom padding places visible tyres above the anchor. Preserve model-specific scales and wheel geometry. Reverse left offscreen."
   },
   "notes": [
-    "Furnished background contains only workbench, clock and empty shelves as fixed artwork; hotspots are suggested and not wired.",
-    "Empty alternate is a separate approved render, not a pixel-aligned clean plate. Future feature items should be independent transparent sprites.",
-    "Static preview is not a runtime asset; wheel alignment still needs adjustment and testing.",
-    "No V240 changes."
+    "Live furnished background matches the approved car sprite rendering; no vehicle or keys are baked into it.",
+    "The wall keys are a separate interactive overlay; other hotspots are reserved for future features.",
+    "A soft contact shadow moves with the car. Original garage artwork and placement preview are archived under trash/v1.0.3/garage."
   ]
 }
