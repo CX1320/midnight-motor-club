@@ -114,3 +114,9 @@ Persistent data: vehicleOil/{plate} is owned by the verified Google account with
 - Clean & refit opens an MMC translucent dialog for fitted plugs, even when they are clean. The free Clean action clears fouling only, without replacing the plugs or changing retained wear; it stays disabled for clean, missing, worn or overheated plugs.
 - Spark gap can be adjusted with a slider, plus/minus, keyboard or controller pointer. Game setting uses 0.40–1.50 mm in 0.05 mm steps, default 1.00 mm for now (not a model-specific real-world recommendation). Refit saves the target gap by permanent plate; closing discards unsaved changes. The gap target persists on replacement; physics impact is deferred.
 - New owner-only `vehiclePlugGap/{plate}` Firestore document and rule. Popup fetches the gap on demand; a transaction checks fitted plugs before saving. Successful automated transaction and UI regression checks; no live Firebase/compiler or in-game visual test.
+
+### V1.3.17 — spark plug heat range
+- The existing plug workshop adds a nine-position game heat target, from 1 coldest to 9 hottest, 5 Standard. It is a brand-independent game setting, not a claim about real plug numbering or a physical plug adjustment.
+- Both spark gap and heat range save together in the plate's `vehiclePlugGap` document when Refit is pressed. Earlier gap-only records keep the gap and default to 5. Closing discards both unsaved drafts; Clean does not alter either setting.
+- Updated owner-only rules preserve compatibility for gap-only records before release and prevent older clients from deleting a saved heat range. Actual plug heat effects and part acquisition are deferred.
+- Syntax, HTML structure, UI simulation, save/restore, migration, invalid values, and cancellation tests passed. Live Firebase and player playtesting remain outstanding.

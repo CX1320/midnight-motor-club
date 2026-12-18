@@ -272,14 +272,23 @@ service cloud.firestore {
         let plug = /databases/$(database)/documents/vehicleService/$(plate)/items/plug;
         return !exists(plug) || get(plug).data.installed == true;
       }
+      function validPlugSettings() {
+        return request.resource.data.keys().hasAll(['gap','updatedAt'])
+          && request.resource.data.keys().hasOnly(['gap','heatRange','updatedAt'])
+          && request.resource.data.gap is int
+          && request.resource.data.gap >= 40 && request.resource.data.gap <= 150
+          && request.resource.data.gap % 5 == 0
+          && (!request.resource.data.keys().hasAny(['heatRange'])
+            || (request.resource.data.heatRange is int
+              && request.resource.data.heatRange >= 1
+              && request.resource.data.heatRange <= 9))
+          && request.resource.data.updatedAt == request.time;
+      }
       allow get: if ownsOilVehicle(plate);
-      allow create, update: if ownsOilVehicle(plate) && plugsFitted()
-        && request.resource.data.keys().hasAll(['gap','updatedAt'])
-        && request.resource.data.keys().hasOnly(['gap','updatedAt'])
-        && request.resource.data.gap is int
-        && request.resource.data.gap >= 40 && request.resource.data.gap <= 150
-        && request.resource.data.gap % 5 == 0
-        && request.resource.data.updatedAt == request.time;
+      allow create: if ownsOilVehicle(plate) && plugsFitted() && validPlugSettings();
+      allow update: if ownsOilVehicle(plate) && plugsFitted() && validPlugSettings()
+        && (!resource.data.keys().hasAny(['heatRange'])
+          || request.resource.data.keys().hasAll(['heatRange']));
       allow list, delete: if false;
     }
     match /{document=**} { allow read, write: if false; }
