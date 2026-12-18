@@ -1,0 +1,30 @@
+name: MMC parts catalogue
+on:
+  push:
+    branches: [main]
+    paths:
+      - '.github/workflows/catalogue-publisher.yml'
+      - '.github/scripts/mmc_catalogue.py'
+      - '.github/catalogue-ship.json'
+      - 'development/parts-catalogue.json'
+permissions:
+  contents: read
+concurrency:
+  group: mmc-catalogue
+  cancel-in-progress: false
+jobs:
+  catalogue:
+    name: Verify publisher or publish approved catalogue
+    if: github.repository == 'CX1320/midnight-motor-club' && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - name: Checkout exact commit and first parent
+        uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09
+        with:
+          persist-credentials: false
+          fetch-depth: 2
+      - name: Verify sign-in and apply approved catalogue only
+        env:
+          MMC_CATALOG_PASSWORD: ${{ secrets.MMC_CATALOG_PASSWORD }}
+        run: python3 .github/scripts/mmc_catalogue.py
