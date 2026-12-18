@@ -721,3 +721,16 @@ assert.match(html,/id="inspection-oil-dark" offset="1" stop-color="#50555a"/);
 assert.match(html,/id="inspection-oil-fill"[^>]+clip-path="url\(#inspection-oil-clip\)"/);
 delete cg.window.MMCAccount.getVehicleInspection;
 console.log('Independent oil quantity and gold-to-black condition gradient, interpolation, outline at empty/unknown level and unknown-quality handling checked.');
+
+// Radiator fluid remains green at every level, with no degradation colour.
+for(const [level,expected] of [[100,40],[75,30],[50,20],[25,10],[0,0],[null,0]]){
+ cg.window.MMCAccount.getVehicleInspection=()=>({coolantPercent:level,coolantCondition:0});
+ vm.runInNewContext('renderServiceInspection(selected)',cg);
+ assert.equal(gauge('coolant-fill').height,expected);
+ assert.equal(gauge('coolant-fill').y,54-expected);
+ assert.equal(gauge('coolant').dataset.state,level===null?'unknown':level===0?'empty':'filled');
+}
+assert.match(html,/id="inspection-coolant-gradient"[^>]*><stop stop-color="#89e75e"\/><stop offset="1" stop-color="#308c28"\/>/);
+assert.match(html,/id="inspection-coolant-fill"[^>]*fill="url\(#inspection-coolant-gradient\)"/);
+delete cg.window.MMCAccount.getVehicleInspection;
+console.log('Radiator: fixed green liquid, independent level, empty outline and unknown-level handling verified.');
