@@ -32,10 +32,14 @@ export function sampleDragPhysics(spec,simulation,timing){
   // static compression, actual lift and alignment affect the shadow.
   const chord=Math.sqrt(Math.max(0,radiusM*radiusM-dz*dz));
   const halfChordM=chord*Math.abs(Math.cos(angle))+w.tyreHalfWidthM*Math.abs(Math.sin(angle));
-  wheelGeometry[k]={centerM,hubHeightM,radiusM,halfChordM};
   const sideExtent=chord*Math.abs(Math.sin(angle))+w.tyreHalfWidthM*Math.abs(Math.cos(angle));
   const inLane=side+sideExtent>spec.lane.leftM&&side-sideExtent<spec.lane.rightM;
   front[k]=chord>0&&halfChordM>0&&inLane?{leadingM:centerM+halfChordM,trailingM:centerM-halfChordM}:null;
+  // Render the actual ground footprint and the precise optical beam shadow
+  // independently. The beam is above the road; its chord is not the
+  // ground contact length. The HUD must never infer one from the other.
+  wheelGeometry[k]={centerM,hubHeightM,radiusM,halfChordM,headingRad:angle,
+   footprint:tyre.footprint,beamShadow:front[k],treadPattern:def.tyreSpec.treadPattern??'street'};
  }
  return {front,wheelGeometry,frontCenterM:(wheelGeometry.frontLeft.centerM+wheelGeometry.frontRight.centerM)/2,
   noseM:p.distanceM+spec.launch.shutdownCourse.finishSensorXFromCgM*cos,forwardSpeedMps:p.forwardSpeedMps,observedAtS:simulation.clockS};
