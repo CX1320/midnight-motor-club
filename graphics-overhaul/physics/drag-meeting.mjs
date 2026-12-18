@@ -157,23 +157,32 @@ function oneMeetingStep(previous,controls){
  }
  return next;
 }
-export function advanceDragMeeting(previous,controls,elapsedS){
+// Local paired races may finish at the second measured crossing. Keep
+// authoritative stop-based settlement and solo shutdown as the default.
+export function pairedTimedPassComplete(meeting){
+ const ids=Object.keys(meeting.timing.lanes);
+ return ids.length===2&&ids.every(id=>meeting.timing.lanes[id].finish!=null&&meeting.lanes[id].car.phase!=='impact');
+}
+export function advanceDragMeeting(previous,controls,elapsedS,{pairedFinish=false}={}){
  finite(elapsedS,'race frame elapsed',0,.25);
- if(dragMeetingResult(previous).finalSlipReady)return previous;
+ if(dragMeetingResult(previous,{pairedFinish}).finalSlipReady)return previous;
  let s=previous;
  const elapsed=previous.remainderS+elapsedS,count=Math.floor((elapsed+1e-12)/previous.h);
  for(let i=0;i<count;i++){
   s=oneMeetingStep(s,controls);
-  // Exit exactly at a completed physical stop; leave no stale extra clock.
+  // The second measured finish is terminal for an opted-in paired race.
+  // Do not integrate a further physics tick or wait for the shutdown.
+  if(pairedFinish&&pairedTimedPassComplete(s))return {...s,remainderS:0};
+  // Otherwise exit at the completed physical stop.
   if(i===count-1||s.tick%Math.max(1,Math.round(1/(previous.h*20)))===0){
-   if(dragMeetingResult(s).finalSlipReady)return {...s,remainderS:0};
+   if(dragMeetingResult(s,{pairedFinish}).finalSlipReady)return {...s,remainderS:0};
   }
  }
  return {...s,remainderS:Math.max(0,elapsed-count*previous.h)};
 }
-// Pure adjudication. Final slips wait for physically stopped cars; a
-// crash awaits future recovery/continuation, never pretends it stopped.
-export function dragMeetingResult(meeting){
+// Pure adjudication. Default final slips wait for physically stopped cars;
+// optionally close paired local results on both timed crossings.
+export function dragMeetingResult(meeting,{pairedFinish=false}={}){
  const timing=meeting.timing,ids=Object.keys(timing.lanes);
  const slips=ids.map(id=>{
   const l=timing.lanes[id],car=meeting.lanes[id];
@@ -207,11 +216,11 @@ export function dragMeetingResult(meeting){
   const times=ids.map(id=>Math.min(...timing.lanes[id].fouls.map(f=>Number.isFinite(f.timeS)?f.timeS:NaN)));
   if(times.every(Number.isFinite)&&Math.abs(times[0]-times[1])>EPS)wagerWinner=times[0]>times[1]?ids[0]:ids[1];
  }
- const finalSlipReady=decided&&ids.every(id=>{
+ const finalSlipReady=decided&&((pairedFinish&&pairedTimedPassComplete(meeting))||ids.every(id=>{
   const lane=meeting.lanes[id],t=timing.lanes[id];
   if(lane.car.phase==='impact')return false;
   return lane.car.phase==='stopped'||(t.stagingInactive||t.fouls.length>0&&(t.departedAtS===null||lane.disconnected))&&lane.stationaryS>=lane.spec.launch.shutdownCourse.stopDwellS;
- });
+ }));
  // Official loss and recheck disposition are explicit on the final slip.
  // A safety DQ counts as a loss even when BOTH lanes are disqualified.
  const driverOutcomes=Object.fromEntries(slips.map(l=>[l.laneId,finalSlipReady&&!cancelled&&timing.mode==='driver'&&ids.length===2?

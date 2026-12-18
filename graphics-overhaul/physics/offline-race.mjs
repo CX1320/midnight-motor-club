@@ -82,9 +82,10 @@ export function createOfflineRace({player,opponentId=null,laneChoice='left',coin
  if(npc){const n=buildOfflineStarter({modelId:npc.id,transmission:'automatic',plate:npc.plate,laneId:otherLane,mode,seed:2});n.admission.driverName=npc.name;participants.push(n);}
  const timing=offlineTiming(randomUnit);
  let meeting=initialDragMeeting(timing,{mode,participants}),phase='racing',paused=false,reason=null;
+ const completion={pairedFinish:mode==='driver'&&npc!==null};
  const brakePressure=Object.fromEntries(Object.keys(meeting.lanes).map(id=>[id,0]));
  function view(){
-  const result=dragMeetingResult(meeting),lanes=Object.entries(meeting.lanes).map(([id,l])=>{
+  const result=dragMeetingResult(meeting,completion),lanes=Object.entries(meeting.lanes).map(([id,l])=>{
    const t=meetingLaneView(meeting,id),car=l.car,p=car.launch.planar,v=car.launch.vertical;
    return {laneId:id,driverName:meeting.timing.lanes[id].driverName,plate:l.spec.plate,modelId:l.spec.build.vehicleId,paint:id===myLane?player.paint:npc?.paint,
     distanceM:p.distanceM,lateralM:p.lateralM,yawRad:p.yawRad,pitchRad:v.pitchRad,rollRad:v.rollRad,heaveM:v.heaveM,
@@ -106,8 +107,8 @@ export function createOfflineRace({player,opponentId=null,laneChoice='left',coin
    const applied=progressiveLocalBrake(meeting.lanes[id],input,brakePressure[id],elapsedS);
    brakePressure[id]=applied.pressure;return [id,applied.controls];
   }));
-  meeting=advanceDragMeeting(meeting,inputs,elapsedS);
-  const status=dragMeetingResult(meeting);
+  meeting=advanceDragMeeting(meeting,inputs,elapsedS,completion);
+  const status=dragMeetingResult(meeting,completion);
   if(status.finalSlipReady){phase='results';reason=status.cancelled?'Staging cancelled':null;}
   // A first-impact state is not a physical stop. Never award a result or
   // claim a completed pass based on one; allow the local race to exit.
