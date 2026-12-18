@@ -131,3 +131,7 @@ Persistent data: vehicleOil/{plate} is owned by the verified Google account with
 - The universal Consumables Pack is the only purchase, at the existing $120 in-game price. Each purchase delivers 5 L new budget engine oil, full-service coolant, a stock air filter, spark plug set and stock head gasket to the account totes. All five use universal fitment; no individual items or model-specific packs are sold. Dad's oil remains free and unchanged. Head gasket replacement is a future repair action.
 - Cash debit and five stock increments are atomic. Fixed, model-independent SKU IDs avoid duplicate variants; Firestore permits only the complete pack purchase and validates exact products, quantities, timestamp and cash debit. Previously owned model-specific service stock remains valid; returned used filters retain the existing vehicle-specific fitment. Universal filters and plugs can be installed on any supported starter.
 - Publish the updated Firestore rules before switching the live game to this version.
+
+### V1.3.20 — town-map button size
+- Discount Auto Parts in Torino uses the same responsive 8.5%-of-map-width hitbox as Home. The visible AP bubble and one-line nameplate match the Home asset's transparent artwork bounds; map location, hover/press effects and purchase flow remain unchanged.
+- CSS-only appearance change and versioned release assets. No Firestore rules, account records, shop economics or gameplay changes.
