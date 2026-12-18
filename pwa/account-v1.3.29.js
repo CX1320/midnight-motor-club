@@ -1,3 +1,4 @@
+import {TRACK_RULES_VERSION,TRACK_RULES} from './track-rules-v1.3.29.mjs';
 import { firebaseConfig } from './firebase-config.js';
 import { createProfileStore, validTransmission } from './profile-v1.3.29.mjs';
 import { createPlateStore } from './plates-v1.3.29.mjs';
@@ -212,15 +213,21 @@ window.MMCAccount={
   ensureStarterVehicle:ensureVehicle,
   async loadTrackInspection(){
     const uid=auth.currentUser?.uid,vehicle=await ensureVehicle();
-    const [safety,driver]=await Promise.all([trackStore.loadSafety(uid,vehicle.plate),trackStore.loadDriver(uid)]);
+    const [safety,driver,rulesAccepted]=await Promise.all([trackStore.loadSafety(uid,vehicle.plate),trackStore.loadDriver(uid),trackStore.loadRulesAcceptance(uid).catch(()=>null)]);
     if(auth.currentUser?.uid!==uid||starterVehicle?.plate!==vehicle.plate)throw Error('Player account changed');
-    return {vehicle,safety,driver};
+    return {vehicle,safety,driver,rulesAccepted};
   },
   async createDriverName(name){
     await ensureVehicle();
     const uid=auth.currentUser?.uid;
     if(!uid||uid!==window.MMC_ACCOUNT_UID)throw Error('Player account changed');
     return trackStore.createDriver(uid,name);
+  },
+  trackRulesVersion:TRACK_RULES_VERSION,trackRules:TRACK_RULES,
+  async acceptTrackRules(version){
+    const uid=auth.currentUser?.uid;
+    if(!uid||uid!==window.MMC_ACCOUNT_UID)throw Error('Player account changed');
+    return trackStore.acceptRules(uid,version);
   },
   cleanDriverName,declaredPerformance,inspectTrackVehicle,inspectTrackVehicleAutomatic,evaluateTrackRun,
   loadOilService,

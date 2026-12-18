@@ -5,6 +5,7 @@ import {initialRaceQueue,raceQueueView} from './race-queue.mjs';
 import {challengeView,challengeSetupLock,cancelChallengesOnLobbyExit} from './race-challenge.mjs';
 import {driverAvatarKey} from './driver-avatar.mjs';
 import {assertAllowedLobbyChat} from './chat-moderation.mjs';
+import {TRACK_RULES_VERSION,acceptedTrackRules,validTrackRulesVersion} from '../../pwa/track-rules-v1.3.29.mjs';
 import {cleanDriverName} from '../../pwa/scrutineering-v1.3.28.mjs';
 // Only one public official heads-up room in the first release. The
 // expected initial population is around 20 concurrent players, not a cap.
@@ -13,7 +14,7 @@ export const PUBLIC_LANE_CHOICE_WINDOW_MS=15000;
 export function initialPublicTrackLobby(track){
  if(track?.requiresScrutineering!==true)throw new RangeError('Public racetrack lobby requires the configured tech policy');
  const allowedFormats=['heads-up'];
- return {room:initialRaceLobbyRoom(PUBLIC_TRACK_ROOM_ID,{requiresScrutineering:true,allowedFormats}),queue:initialRaceQueue(track,{allowedFormats,laneChoiceWindowMs:PUBLIC_LANE_CHOICE_WINDOW_MS,challengeOnly:true})};
+ return {room:initialRaceLobbyRoom(PUBLIC_TRACK_ROOM_ID,{requiresScrutineering:true,allowedFormats,requiredRulesVersion:TRACK_RULES_VERSION}),queue:initialRaceQueue(track,{allowedFormats,laneChoiceWindowMs:PUBLIC_LANE_CHOICE_WINDOW_MS,challengeOnly:true})};
 }
 export const LOBBY_CHAT_MAX_LENGTH=240;
 export const LOBBY_CHAT_MIN_SC=10;
@@ -51,15 +52,17 @@ export function raceEntryDestination({checkIn,format,requiresScrutineering=true}
  if(mode==='multiplayer'&&['heads-up','bracket'].includes(format))return 'multiplayer-lobby';
  throw new RangeError(mode==='singleplayer'?'Guest check-in permits solo passes only':'Driver check-in enables multiplayer; recheck as guest for solo practice');
 }
-export function initialRaceLobbyRoom(roomId,{requiresScrutineering=true,allowedFormats=['heads-up','bracket']}={}){
+export function initialRaceLobbyRoom(roomId,{requiresScrutineering=true,allowedFormats=['heads-up','bracket'],requiredRulesVersion=null}={}){
  if(typeof requiresScrutineering!=='boolean')throw new RangeError('Invalid venue tech policy');
  if(!Array.isArray(allowedFormats)||!allowedFormats.length||allowedFormats.some(f=>!['heads-up','bracket'].includes(f))||new Set(allowedFormats).size!==allowedFormats.length)throw new RangeError('Invalid lobby race formats');
- return {roomId:nonempty(roomId,'room'),requiresScrutineering,allowedFormats:[...allowedFormats],members:[],messages:[],nextMessage:0,lastChatMs:0};
+ if(requiredRulesVersion!==null&&!validTrackRulesVersion(requiredRulesVersion))throw new RangeError('Invalid required rules version');
+ return {roomId:nonempty(roomId,'room'),requiresScrutineering,requiredRulesVersion,allowedFormats:[...allowedFormats],members:[],messages:[],nextMessage:0,lastChatMs:0};
 }
-export function enterRaceLobby(room,{accountId,driverName,checkIn,avatarKey=null}){
+export function enterRaceLobby(room,{accountId,driverName,checkIn,avatarKey=null,verifiedRulesAcceptance=null}){
  accountId=nonempty(accountId,'account');
  driverName=nonempty(driverName,'driver name');
  if(room.requiresScrutineering!==false&&(trackVisitMode(checkIn)!=='multiplayer'||checkIn.signature!==driverName))throw new RangeError('Signed driver check-in required for multiplayer lobby');
+ if(room.requiredRulesVersion!==null&&room.requiredRulesVersion!==undefined&&(checkIn?.rulesVersion!==room.requiredRulesVersion||!acceptedTrackRules(verifiedRulesAcceptance,room.requiredRulesVersion)))throw new RangeError('Accept the current multiplayer rules before checking in');
  if(cleanDriverName(driverName).name!==driverName)throw new RangeError('Invalid verified driver name');
  if(room.members.some(m=>m.accountId===accountId&&m.driverName===driverName))return room;
  if(room.members.some(m=>m.accountId===accountId))throw new RangeError('Driver name cannot change during a lobby visit');

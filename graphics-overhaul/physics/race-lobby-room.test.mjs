@@ -17,7 +17,7 @@ assert.throws(()=>raceEntryDestination({checkIn:guest,format:'heads-up'}),/solo 
 assert.throws(()=>raceEntryDestination({checkIn:check('Alice'),format:'solo'}),/recheck as guest/);
 assert.throws(()=>trackVisitMode({mode:'driver',signature:'Alice'}),/check-in/);
 let room=initialRaceLobbyRoom('quarter-heads-up');
-const enter=(room,accountId,driverName,plate)=>enterRaceLobby(room,{accountId,driverName,checkIn:check(driverName,plate)});
+const enter=(room,accountId,driverName,plate)=>enterRaceLobby(room,{accountId,driverName,checkIn:{...check(driverName,plate),rulesVersion:'1'},verifiedRulesAcceptance:{version:'1',acceptedAt:100}});
 room=enter(room,'private-a','Alice');
 room=enter(room,'private-b','Bob','TST-002');
 room=enter(room,'private-c','Charlie','TST-003');
@@ -79,6 +79,8 @@ assert.throws(()=>joinRaceQueue(publicLobby.queue,join('a','Alice','TST-001','br
 assert.throws(()=>joinRaceQueue(publicLobby.queue,join('a','Alice','TST-001','solo','guest')),/accepted challenge/);
 assert.equal(publicLobby.queue.challengeOnly,true);
 assert.throws(()=>initialPublicTrackLobby({...track,requiresScrutineering:false}),/tech policy/);
+assert.throws(()=>enterRaceLobby(publicLobby.room,{accountId:'reject',driverName:'Reject',checkIn:{...check('Reject'),rulesVersion:'1'}}),/Accept the current multiplayer rules/);
+assert.throws(()=>enterRaceLobby(publicLobby.room,{accountId:'reject',driverName:'Reject',checkIn:{...check('Reject'),rulesVersion:'1'},verifiedRulesAcceptance:{version:'2',acceptedAt:100}}),/Accept the current multiplayer rules/);
 for(let i=0;i<21;i++)publicLobby.room=enter(publicLobby.room,'pub-'+i,'Driver'+i,'AAA-'+String(i+100));
 assert.equal(raceLobbyRoomView(publicLobby.room,publicLobby.queue,'pub-0').roster.length,21);
 

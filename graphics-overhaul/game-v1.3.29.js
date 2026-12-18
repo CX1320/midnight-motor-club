@@ -905,7 +905,7 @@ function cancelTransmission(){
 }
 const inspectionItems=['cage','parachutes','tyres'];
 const inspectionLabels={cage:'Roll cage',parachutes:'Parachute',tyres:'Tyre condition'};
-function newTrackCheck(){return {mode:'driver',data:null,results:null,rowStates:{},signed:null,loading:false,pending:false,message:'',connection:'',multiplayerSession:null,recheckNotice:''};}
+function newTrackCheck(){return {mode:'driver',data:null,results:null,rowStates:{},signed:null,loading:false,pending:false,message:'',connection:'',multiplayerSession:null,recheckNotice:'',rulesChecked:false};}
 let trackCheck=newTrackCheck();
 function updateTrackBadge(){
  const signed=!!trackCheck.signed;
@@ -918,15 +918,22 @@ function closeTrackSession(session){try{Promise.resolve(session?.close?.()).catc
 function resetTrackVisit(){
  const session=trackCheck.multiplayerSession;trackCheck=newTrackCheck();closeTrackSession(session);
  if($('driver-name-dialog').open)$('driver-name-dialog').close();
+ if($('track-rules-dialog').open)$('track-rules-dialog').close();
  updateTrackBadge();
 }
-function canSignTrack(){const t=trackCheck;return !!(t.data&&!t.loading&&!t.pending&&!t.signed);}
+function canSignTrack(){const t=trackCheck;return !!(t.data&&!t.loading&&!t.pending&&!t.signed&&(t.mode==='guest'||t.data.rulesAccepted===true||t.rulesChecked));}
 function renderTrackCheck(){
  const t=trackCheck,guest=t.mode==='guest',frozen=t.loading||t.pending||!!t.signed;
  $('scrut-vehicle').textContent=t.data?((cars.find(c=>c.id===t.data.vehicle.modelId)?.name||'Your car')+' · '+t.data.vehicle.plate):'Checking vehicle registration…';
  $('scrut-driver').setAttribute('aria-pressed',String(!guest));$('scrut-guest').setAttribute('aria-pressed',String(guest));
  $('scrut-driver').disabled=frozen;$('scrut-guest').disabled=frozen;
  $('scrut-mode-info').textContent=guest?'Solo test passes only · no rewards or damage':'Official multiplayer runs · rewards and damage apply';
+ const accepted=t.data?.rulesAccepted===true;
+ $('scrut-rules-accept-row').hidden=guest;
+ $('scrut-rules-accept').checked=accepted||t.rulesChecked;
+ $('scrut-rules-accept').disabled=frozen||accepted||!t.data;
+ $('scrut-rules-open').disabled=t.pending;
+ $('scrut-rules-label').textContent=accepted?'Rules accepted':'I accept the track and multiplayer rules';
  const flag=t.data?.safety.flag;
  $('scrut-restriction').hidden=!flag;
  $('scrut-restriction').textContent=flag?'Official racing restricted: fit equipment rated for '+(flag.etHundredths/100).toFixed(2)+' sec / '+flag.trapMph+' mph. Guest passes still allowed.':'';
@@ -938,7 +945,7 @@ function renderTrackCheck(){
   out.textContent=row==='waiting'?'—':row==='checking'?'CHECKING…':row.toUpperCase();
   out.dataset.result=row==='waiting'?'':row;
  }
- $('scrut-status').textContent=t.message||t.recheckNotice||(t.loading?'Loading inspection…':t.signed?'Check-in complete.':t.data?'Ready for scrutineering.':'Vehicle data unavailable.');
+ $('scrut-status').textContent=t.message||t.recheckNotice||(t.loading?'Loading inspection…':t.signed?'Check-in complete.':t.data?(!guest&&!accepted&&!t.rulesChecked?'Rules not accepted — tick the box before checking in.':'Ready for scrutineering.'):'Vehicle data unavailable.');
  $('scrut-signature').textContent=t.signed?t.signed.signature:'';
  $('scrut-sign').textContent=t.pending?'Checking In…':guest?'Check In as Guest':'Check In';
  $('scrut-sign').disabled=!canSignTrack();$('scrut-sign').hidden=!!t.signed;
@@ -990,13 +997,20 @@ async function signTrack(createName=false){
   // inspected, not silently cleared or based on the previous cached data.
   const fresh=validateTrackData(await window.MMCAccount.loadTrackInspection());if(trackCheck!==t)return;
   t.data=fresh;
+  if(t.mode==='driver'&&t.data.rulesAccepted!==true&&!t.rulesChecked)throw Error('Accept the current rules before checking in.');
   if(t.mode==='driver'&&!t.data.driver){
    if(!createName)throw Error('Driver profile unavailable. Please try again.');
    t.data.driver=await window.MMCAccount.createDriverName(name);if(trackCheck!==t)return;
   }
   if($('driver-name-dialog').open)$('driver-name-dialog').close();
+  if(t.mode==='driver'&&t.data.rulesAccepted!==true){
+   const ok=await window.MMCAccount.acceptTrackRules(window.MMCAccount.trackRulesVersion);
+   if(trackCheck!==t)return;
+   if(ok!==true)throw Error('Unable to save rules acceptance');
+   t.data.rulesAccepted=true;
+  }
   const signature=t.mode==='guest'?'Guest':t.data.driver.name;
-  const checkIn={mode:t.mode,signature,plate:t.data.vehicle.plate,declared:null,inspection:'automatic',inspectedSafety:{...t.data.safety,flag:t.data.safety.flag?{...t.data.safety.flag}:null}};
+  const checkIn={mode:t.mode,signature,plate:t.data.vehicle.plate,declared:null,inspection:'automatic',...(t.mode==='driver'?{rulesVersion:window.MMCAccount.trackRulesVersion}:{}),inspectedSafety:{...t.data.safety,flag:t.data.safety.flag?{...t.data.safety.flag}:null}};
   // Optional future authenticated multiplayer adapter. Connection
   // preparation runs concurrently with the NPC checklist, but activation
   // is prohibited until all items pass. The current public app does not
@@ -1013,6 +1027,7 @@ async function signTrack(createName=false){
    await inspectionPause();if(trackCheck!==t)return;
    const result=t.results[key];t.rowStates[key]=result.exempt?'exempt':result.pass?'pass':'fail';renderTrackCheck();
   }
+  if(t.mode==='driver'&&t.data.rulesAccepted!==true)throw Error('Accept the current rules before passing scrutineering.');
   if(!inspectionItems.every(key=>t.results[key].pass)){
    t.message='Inspection failed — repair the failed items before checking in again.';
    if(t.mode==='driver')t.connection='Multiplayer access not granted.';
@@ -1029,7 +1044,7 @@ async function signTrack(createName=false){
   t.signed=checkIn;t.recheckNotice='';
   t.message=t.mode==='guest'?'PASS — guest solo runs ready.':activated?'PASS — multiplayer ready.':'PASS — driver check-in complete.';
  }catch(e){
-  if(trackCheck===t){t.message='Check-in could not be completed. Please retry.';if(t.mode==='driver')t.connection='Multiplayer access not granted.';if($('driver-name-dialog').open)$('driver-name-error').textContent=e.message==='That driver name is already taken.'?e.message:'Unable to save driver name. Please retry.';}
+  if(trackCheck===t){t.message=t.mode==='driver'&&t.data?.rulesAccepted!==true?'Rules acceptance could not be verified. Please retry.':'Check-in could not be completed. Please retry.';if(t.mode==='driver')t.connection='Multiplayer access not granted.';if($('driver-name-dialog').open)$('driver-name-error').textContent=e.message==='That driver name is already taken.'?e.message:'Unable to save driver name. Please retry.';}
  }finally{
   if(preparation&&!activated)void preparation.then(({session})=>closeTrackSession(session));
   if(trackCheck===t){t.pending=false;renderTrackCheck();updateDriverNameControls();}
@@ -1169,6 +1184,14 @@ $('scrut-guest').addEventListener('click',()=>chooseTrackMode('guest'));
 $('scrut-retry').addEventListener('click',()=>void loadScrutineering());
 $('scrut-change').addEventListener('click',()=>{if(scene==='scrutineering'&&trackCheck.signed&&!trackCheck.pending){resetTrackVisit();void loadScrutineering();}});
 $('scrut-sign').addEventListener('click',()=>void signTrack());
+$('scrut-rules-accept').addEventListener('change',()=>{if(scene==='scrutineering'&&!trackCheck.pending&&trackCheck.mode==='driver'&&trackCheck.data?.rulesAccepted!==true){trackCheck.rulesChecked=$('scrut-rules-accept').checked;renderTrackCheck();}});
+$('scrut-rules-open').addEventListener('click',()=>{
+ if(scene!=='scrutineering'||trackCheck.pending)return;
+ $('track-rules-version').textContent='Rules version '+window.MMCAccount.trackRulesVersion;
+ $('track-rules-text').textContent=window.MMCAccount.trackRules.map(rule=>'• '+rule).join('\n\n');
+ $('track-rules-dialog').showModal();$('track-rules-close').focus({preventScroll:true});
+});
+$('track-rules-close').addEventListener('click',()=>$('track-rules-dialog').close());
 $('driver-name-input').addEventListener('input',updateDriverNameControls);
 $('driver-name-confirm').addEventListener('change',updateDriverNameControls);
 $('driver-name-create').addEventListener('click',()=>void signTrack(true));

@@ -421,6 +421,19 @@ service cloud.firestore {
       allow get: if ownsOilVehicle(plate);
       allow create, update, delete, list: if false;
     }
+    // Owner-only immutable versioned acceptance. A trusted coordinator
+    // must also verify the currently published version before admission.
+    match /driverRuleAcceptances/{uid}/versions/{version} {
+      allow get: if verifiedGoogle() && request.auth.uid == uid;
+      allow create: if verifiedGoogle() && request.auth.uid == uid
+        && version.matches('^[1-9][0-9]{0,8}$')
+        && exists(/databases/$(database)/documents/driverProfiles/$(uid))
+        && request.resource.data.keys().hasAll(['version','acceptedAt'])
+        && request.resource.data.keys().hasOnly(['version','acceptedAt'])
+        && request.resource.data.version == version
+        && request.resource.data.acceptedAt == request.time;
+      allow update, delete, list: if false;
+    }
     match /{document=**} { allow read, write: if false; }
   }
 }

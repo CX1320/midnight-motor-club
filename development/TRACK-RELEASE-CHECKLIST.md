@@ -9,6 +9,8 @@ Owner decision: finish every racetrack area before the next live major update. N
 - [x] Development visit survives the pits, pit shop and track map. Leaving track or safety DQ closes the local multiplayer-session handle.
 - [ ] Complete visit lifetime across actual timing, lobby, race, account changes and the trusted online coordinator.
 - [ ] Real authenticated multiplayer session preparation while inspection runs, activated only after successful inspection. Revalidate eligibility when the car/fitment changes. Guest goes directly to solo staging, no real multiplayer room.
+- [x] Owner-approved small Rules popup and required acceptance checkbox for registered drivers once per independent rules version. Guest exempt. Development scrutineering checks existing owner-only acceptance, creates immutable version receipt and passes version in visit; public room contract requires current verified receipt. Mock account/visit/UI tests pass.
+- [ ] Verify and deploy owner-only versioned acceptance rules, test authenticated rules receipts across devices/accounts and enforce current version in actual multiplayer coordinator. Future rules content changes increment independent rules version without editing Firestore allowlist. No live rules changes yet.
 
 ## Pits
 - [x] Development pits connect the existing service, inventory and diagnosis menu; direct purchases in pits are 10% extra (whole dollars rounded up), same totes, correct return destination and visit lifetime.

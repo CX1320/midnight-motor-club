@@ -142,6 +142,7 @@
     if(dialog?.id==='oil-choice-dialog')return activate($('oil-choice-close'));
     if(dialog?.id==='plug-service-dialog')return activate($('plug-service-close'));
     if(dialog?.id==='timing-dialog')return activate($('timing-close'));
+    if(dialog?.id==='track-rules-dialog')return activate($('track-rules-close'));
     if(dialog?.id==='driver-name-dialog')return activate($('driver-name-close'));
     if(dialog?.id==='racetrack-dialog')return activate($('racetrack-close'));
     if(dialog?.id==='install-dialog')return activate($('install-close'));

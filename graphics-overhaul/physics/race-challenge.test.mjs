@@ -5,7 +5,7 @@ import {joinRaceQueue,callNextRace,chooseQueuedLane,expireQueuedLaneChoice,leave
 const {room:base,queue:baseQueue}=initialPublicTrackLobby({requiresScrutineering:true,lanes:[{id:'left'},{id:'right'}]});
 let room=base;
 const people=['Alice','Bobby','Clara','David'];
-for(let i=0;i<people.length;i++)room=enterRaceLobby(room,{accountId:'private-'+i,driverName:people[i],checkIn:{mode:'driver',signature:people[i],plate:'AAA-10'+i,declared:null,inspection:'automatic'}});
+for(let i=0;i<people.length;i++)room=enterRaceLobby(room,{accountId:'private-'+i,driverName:people[i],checkIn:{mode:'driver',signature:people[i],plate:'AAA-10'+i,declared:null,inspection:'automatic',rulesVersion:'1'},verifiedRulesAcceptance:{version:'1',acceptedAt:100}});
 const cars=people.map((name,i)=>({accountId:'private-'+i,plate:'AAA-10'+i,modelName:'Example '+i,setupRevision:'build-'+i+'-v1',driverVisitValid:true,safetyLocked:false}));
 cars.push({accountId:'private-1',plate:'BBB-101',modelName:'Other garage car',setupRevision:'alternate-v1',driverVisitValid:true,safetyLocked:false});
 cars.push({accountId:'private-1',plate:'BBB-102',modelName:'Locked garage car',setupRevision:'locked-v1',driverVisitValid:true,safetyLocked:true});

@@ -1,3 +1,4 @@
+import {TRACK_RULES_VERSION,validTrackRulesVersion,acceptedTrackRules} from './track-rules-v1.3.29.mjs';
 // MMC's fictional track rules; actual race systems will consume the same
 // validated policy and write verified outcomes through an authorised backend.
 export const CAGES=Object.freeze(['none','8.50','6.00','unlimited']);
@@ -105,5 +106,25 @@ export function createTrackStore({sdk,db,auth,deadline=promise=>promise}){
   const snap=await deadline(sdk.getDocFromServer(sdk.doc(db,'vehicleTrackSafety',plate)));owner(uid);
   return cleanTrackSafety(plate,snap.exists()?snap.data():null);
  }
- return {loadDriver,createDriver,loadSafety};
+ async function loadRulesAcceptance(uid,version=TRACK_RULES_VERSION){
+  owner(uid);if(!validTrackRulesVersion(version))throw Error('Invalid rules version');
+  const ref=sdk.doc(db,'driverRuleAcceptances',uid,'versions',version);
+  const snap=await deadline(sdk.getDocFromServer(ref));owner(uid);
+  return snap.exists()&&acceptedTrackRules(snap.data(),version);
+ }
+ async function acceptRules(uid,version=TRACK_RULES_VERSION){
+  owner(uid);if(version!==TRACK_RULES_VERSION)throw Error('Rules version changed');
+  const ref=sdk.doc(db,'driverRuleAcceptances',uid,'versions',version),profile=sdk.doc(db,'driverProfiles',uid);
+  const result=await deadline(sdk.runTransaction(db,async tx=>{
+   owner(uid);const driver=await tx.get(profile),current=await tx.get(ref);owner(uid);
+   if(!driver.exists())throw Error('Driver profile required');
+   if(current.exists()){
+    if(!acceptedTrackRules(current.data(),version))throw Error('Invalid rules acceptance');
+    return true;
+   }
+   tx.set(ref,{version,acceptedAt:sdk.serverTimestamp()});return true;
+  }));
+  owner(uid);return result;
+ }
+ return {loadDriver,createDriver,loadSafety,loadRulesAcceptance,acceptRules};
 }

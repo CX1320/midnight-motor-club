@@ -1471,21 +1471,35 @@ assert.equal(await ds.loadDriver('driver1'),null);
 assert.deepEqual(await ds.createDriver('driver1','Nick Racing'),{name:'Nick Racing',key:'nick racing'});
 assert.deepEqual(await ds.createDriver('driver1','New Name'),{name:'Nick Racing',key:'nick racing'});
 assert.equal(driverDB.size,2);
+assert.equal(await ds.loadRulesAcceptance('driver1'),false);
+assert.equal(await ds.acceptRules('driver1'),true);
+assert.equal(await ds.loadRulesAcceptance('driver1'),true);
+assert.equal(await ds.loadRulesAcceptance('driver1','2'),false);
+assert.equal(await ds.acceptRules('driver1'),true);
+assert.equal(driverDB.size,3);
+await assert.rejects(ds.acceptRules('driver1','2'),/Rules version changed/);
 driverAuth.currentUser={uid:'driver2'};
 await assert.rejects(ds.createDriver('driver2','NICK RACING'),/already taken/);
 assert.equal(await ds.loadDriver('driver2'),null);
+assert.equal(await ds.loadRulesAcceptance('driver2'),false);
+await assert.rejects(ds.acceptRules('driver2'),/Driver profile required/);
 await assert.rejects(ds.loadDriver('driver1'),/account changed/);
 assert.deepEqual(await ds.loadSafety('driver2',stock.plate),starterTrackSafety(stock.plate));
 driverDB.set('vehicleTrackSafety/'+stock.plate,flagged);
 assert.deepEqual(await ds.loadSafety('driver2',stock.plate),flagged);
 trackOffline=true;await assert.rejects(ds.loadSafety('driver2',stock.plate),/offline/);trackOffline=false;
+assert.match(newRules,/match \/driverRuleAcceptances\/\{uid\}\/versions\/\{version\}/);
+assert.match(newRules,/request.resource.data.acceptedAt == request.time/);
 assert.match(newRules,/match \/driverProfiles\/\{uid\}/);assert.match(newRules,/match \/driverNames\/\{key\}/);
 assert.match(newRules,/getAfter\(registry\)\.data\.issuedAt == request.time/);
 assert.match(newRules,/d.key == d.name.lower\(\)/);
 assert.match(newRules,/match \/vehicleTrackSafety\/\{plate\} \{\s*allow get: if ownsOilVehicle\(plate\);\s*allow create, update, delete, list: if false/);
-let trackSpec=stock,driverProfile=null,failTrack=false;
+let trackSpec=stock,driverProfile=null,failTrack=false,rulesAccepted=false,rulesWrites=0;
+const ruleTerms=await import('./track-rules-v1.3.29.mjs');
 Object.assign(cg.window.MMCAccount,policy,{
- loadTrackInspection:async()=>{if(failTrack)throw Error('offline');return {vehicle:{modelId:cg.state.id,plate:stock.plate},safety:{...trackSpec},driver:driverProfile};},
+ loadTrackInspection:async()=>{if(failTrack)throw Error('offline');return {vehicle:{modelId:cg.state.id,plate:stock.plate},safety:{...trackSpec},driver:driverProfile,rulesAccepted};},
+ trackRulesVersion:ruleTerms.TRACK_RULES_VERSION,trackRules:ruleTerms.TRACK_RULES,
+ acceptTrackRules:async version=>{assert.equal(version,ruleTerms.TRACK_RULES_VERSION);assert.ok(driverProfile);rulesWrites++;return rulesAccepted=true;},
  createDriverName:async name=>(driverProfile=cleanDriverName(name))
 });
 const flushTrack=()=>new Promise(resolve=>setTimeout(resolve,0));
@@ -1501,6 +1515,12 @@ callbacks['track-scrutineering:click']();await flushTrack();assert.equal(cg.scen
 assert.equal(cg.$('racetrack-dialog').open,false);
 assert.equal(cg.$('track-map-layer').hidden,true);assert.equal(cg.$('scrutineering').hidden,false);
 assert.equal(cg.bg.hidden,true);assert.equal(cg.car.hidden,true);assert.equal(cg.$('options-toggle').disabled,false);
+assert.equal(cg.$('scrut-sign').disabled,true);
+assert.match(cg.$('scrut-status').textContent,/Rules not accepted/);
+callbacks['scrut-rules-open:click']();assert.equal(cg.$('track-rules-dialog').open,true);assert.match(cg.$('track-rules-text').textContent,/10 SC/);
+callbacks['track-rules-close:click']();assert.equal(cg.$('track-rules-dialog').open,false);
+callbacks['scrut-sign:click']();assert.equal(cg.$('driver-name-dialog').open,false);
+cg.$('scrut-rules-accept').checked=true;callbacks['scrut-rules-accept:change']();
 assert.equal(cg.$('scrut-sign').disabled,false);
 assert.equal(cg.$('scrut-sign').textContent,'Check In');
 callbacks['scrut-sign:click']();assert.equal(cg.$('driver-name-dialog').open,true);
@@ -1509,12 +1529,12 @@ assert.equal(cg.$('driver-name-create').disabled,true);
 cg.$('driver-name-confirm').checked=true;callbacks['driver-name-confirm:change']();
 assert.equal(cg.$('driver-name-create').disabled,false);
 let prepared=0,activated=0,closed=0;
-cg.window.MMCMultiplayer={prepareTrackVisit:async checkIn=>{prepared++;assert.equal(checkIn.signature,'Nick');assert.equal(checkIn.declared,null);return {activate:async()=>{activated++;},close:async()=>{closed++;}};}};
+cg.window.MMCMultiplayer={prepareTrackVisit:async checkIn=>{prepared++;assert.equal(checkIn.signature,'Nick');assert.equal(checkIn.declared,null);assert.equal(checkIn.rulesVersion,'1');assert.equal(rulesAccepted,true);return {activate:async()=>{activated++;},close:async()=>{closed++;}};}};
 callbacks['driver-name-create:click']();await flushTrack();
 assert.equal(cg.$('driver-name-dialog').open,false);
 assert.equal(cg.$('scrut-result-cage').textContent,'CHECKING…');
 assert.equal(cg.$('scrut-result-parachutes').textContent,'—');
-assert.equal(prepared,1);assert.equal(activated,0);
+assert.equal(prepared,1);assert.equal(activated,0);assert.equal(rulesWrites,1);
 assert.equal(cg.window.MMCTrack.getCheckIn(),null);
 assert.equal(cg.$('scrut-sign').disabled,true);
 await tickInspection();
@@ -1549,18 +1569,18 @@ callbacks['track-scrutineering:click']();await flushTrack();
 assert.ok(cg.$('scrut-restriction').textContent.includes('Guest passes still allowed'));
 callbacks['scrut-sign:click']();await finishInspection();
 assert.equal(cg.$('scrut-result-cage').textContent,'FAIL');assert.equal(cg.$('scrut-result-parachutes').textContent,'FAIL');
-assert.equal(prepared,2);assert.equal(activated,1);assert.equal(closed,2);assert.equal(cg.window.MMCTrack.getCheckIn(),null);
-callbacks['scrut-guest:click']();trackSpec={...flagged,tyreCondition:49};
+assert.equal(prepared,2);assert.equal(activated,1);assert.equal(closed,2);assert.equal(rulesWrites,1);assert.equal(cg.window.MMCTrack.getCheckIn(),null);
+callbacks['scrut-guest:click']();assert.equal(cg.$('scrut-rules-accept-row').hidden,true);rulesAccepted=false;trackSpec={...flagged,tyreCondition:49};
 callbacks['scrut-sign:click']();await finishInspection();
 assert.equal(cg.$('scrut-result-cage').textContent,'EXEMPT');assert.equal(cg.$('scrut-result-parachutes').textContent,'EXEMPT');
 assert.equal(cg.$('scrut-result-tyres').textContent,'FAIL');assert.equal(cg.window.MMCTrack.getCheckIn(),null);
 trackSpec=flagged;callbacks['scrut-sign:click']();await finishInspection();
-assert.equal(cg.window.MMCTrack.getCheckIn().mode,'guest');assert.equal(cg.$('scrut-signature').textContent,'Guest');assert.equal(prepared,2);assert.equal(cg.window.MMCTrack.isMultiplayerReady(),false);
+assert.equal(cg.window.MMCTrack.getCheckIn().mode,'guest');assert.equal(cg.window.MMCTrack.getCheckIn().rulesVersion,undefined);assert.equal(rulesWrites,1);assert.equal(cg.$('scrut-signature').textContent,'Guest');assert.equal(prepared,2);assert.equal(cg.window.MMCTrack.isMultiplayerReady(),false);
 callbacks['scrutineering-back:click']();callbacks['track-staging:click']();assert.match(cg.$('racetrack-status').textContent,/Guest check-in complete/);
 callbacks['racetrack-close:click']();callbacks['racetrack-dialog:close']();callbacks['track-exit:click']();callbacks['racetrack-map:click']();
 // No transport installed: a successful local inspection must NOT imply a
 // multiplayer connection. The green icon represents inspection only.
-delete cg.window.MMCMultiplayer;trackSpec=stock;
+delete cg.window.MMCMultiplayer;trackSpec=stock;rulesAccepted=true;
 callbacks['track-scrutineering:click']();await flushTrack();callbacks['scrut-sign:click']();await finishInspection();
 assert.equal(cg.window.MMCTrack.getCheckIn().mode,'driver');assert.equal(cg.window.MMCTrack.isMultiplayerReady(),false);
 assert.match(cg.$('scrut-connection').textContent,/not available/);
