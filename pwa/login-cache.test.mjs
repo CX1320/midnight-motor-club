@@ -17,7 +17,7 @@ async function fixture(version,{stale=false,optionalUnavailable=false,authUnresp
  };
  const dynamic=async(spec,parent)=>{
   requests.push(spec);
-  if(optionalUnavailable&&spec.includes('cash-days-store'))throw Error('Optional race module unavailable');
+  if(optionalUnavailable&&(spec.includes('cash-days-store')||spec.includes('maccas-store')))throw Error('Optional race module unavailable');
   if(spec.startsWith('https:')){
    const exports=sdkModules[spec.split('/').pop()];assert.ok(exports);
    const m=new vm.SyntheticModule(Object.keys(exports),function(){for(const [k,v] of Object.entries(exports))this.setExport(k,v);},{context});
@@ -41,16 +41,16 @@ async function fixture(version,{stale=false,optionalUnavailable=false,authUnresp
  return {byId,modules,requests,timers,window};
 }
 await assert.rejects(fixture('1.6.2',{stale:true}),/does not provide an export named 'CASH_DAYS_(ENTRY|POT)'/);
-for(const options of [{stale:true},{stale:true,optionalUnavailable:true}]){
- const f=await fixture('1.6.3',options);
+for(const version of ['1.6.3','1.7.0'])for(const options of [{stale:true},{stale:true,optionalUnavailable:true}]){
+ const f=await fixture(version,options);
  assert.equal(f.byId('google-login').disabled,false);
  assert.equal(f.byId('login-status').textContent,'');
  assert.equal(typeof f.byId('google-login').events.click,'function');
- assert.ok(!f.requests.some(s=>s.includes('cash-days')));
- assert.ok(![...f.modules.keys()].some(s=>s.includes('cash-days')));
+ assert.ok(!f.requests.some(s=>s.includes('cash-days')||s.includes('maccas-store')));
+ assert.ok(![...f.modules.keys()].some(s=>s.includes('cash-days')||s.includes('maccas-store')));
 }
-const timed=await fixture('1.6.3',{authUnresponsive:true});
+const timed=await fixture('1.7.0',{authUnresponsive:true});
 assert.equal(timed.byId('google-login').disabled,true);
 for(const fn of timed.timers)fn();
 assert.match(timed.byId('login-status').textContent,/timed out/);
-console.log('Login cache regression: reproduced V1.6.2 ESM failure; V1.6.3 boots with stale or unavailable Cash Days, and reports stalled authentication.');
+console.log('Login cache regression: reproduced V1.6.2 ESM failure; V1.6.3 and V1.7.0 boot with stale or unavailable Cash Days, and reports stalled authentication.');

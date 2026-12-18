@@ -1,13 +1,14 @@
 import assert from 'node:assert/strict';
-import {openOfflineTrack,createDriverPortrait} from './offline-track-ui-v1.6.3.mjs';
+import {openOfflineTrack,createDriverPortrait} from './offline-track-ui-v1.7.0.mjs';
 import {readFileSync} from 'node:fs';
-import {createOfflineRace} from './offline-race.mjs';
+import {createOfflineRace} from './offline-race-v1.7.0.mjs';
 
 // Exercise the actual click handlers with lightweight DOM, canvas and race
 // worker substitutes. No browser or account data is needed for UI logic tests.
 class Node {
  constructor(doc,tag){this.ownerDocument=doc;this.tagName=tag;this.children=[];this.dataset={};this.attrs={};this.events={};this.hidden=false;this.disabled=false;this.inert=false;this.textContent='';this.className='';this.style={setProperty(k,v){this[k]=v;}};this.clientWidth=1200;this.clientHeight=600;}
  append(...children){for(const child of children){if(child.parent)child.remove();child.parent=this;this.children.push(child);}}
+ insertBefore(child,before){child.parent=this;this.children.splice(this.children.indexOf(before),0,child);}
  replaceChildren(...children){for(const child of this.children)child.parent=null;this.children=[];this.append(...children);}
  remove(){if(this.parent){this.parent.children=this.parent.children.filter(c=>c!==this);this.parent=null;}}
  setAttribute(k,v){this.attrs[k]=String(v);}
@@ -44,7 +45,7 @@ const photo=byClass(member,'offline-driver-photo');assert.equal(photo.src,'https
 assert.ok(photo.hidden);photo.events.load();assert.ok(!photo.hidden);assert.ok(byClass(member,'offline-driver-helmet').hidden);
 photo.events.error();assert.ok(!byClass(member,'offline-driver-helmet').hidden);assert.equal(byClass(member,'offline-driver-photo'),undefined);
 assert.equal(byClass(createDriverPortrait(f.doc,{name:'Invalid',photoURL:'javascript:alert(1)'}),'offline-driver-photo'),undefined);
-const css=readFileSync(new URL('./offline-track-v1.6.3.css',import.meta.url),'utf8');
+const css=readFileSync(new URL('./offline-track-v1.7.0.css',import.meta.url),'utf8');
 assert.match(css,/offline-driver-name\{[^}]*bottom:0;transform:translate\(-50%,50%\)/);
 assert.match(css,/offline-driver-name\{[^}]*color:#000/);assert.match(css,/offline-driver-name\[data-membership=member\]\{color:#08772c/);
 assert.match(css,/\[data-phase=lobby\]\[data-practice=false\] \.offline-bottom\{height:50%;min-height:0;flex:0 0 50%/);
@@ -126,3 +127,31 @@ click(byClass(lost.host,'offline-overlay'),'Enter $100');await flush();const lw=
 lw.onmessage({data:{type:'frame',frame:{phase:'results',myLane:'left',track:{id:'cash-days'},lanes:[],result:{slips:[],winnerLaneId:'right',cancelled:false}}}});await flush();
 assert.ok(byText(lost.host,'LOSS','h2'));assert.ok(byText(lost.host,'Eliminated — $0 payout.'));assert.equal(cdCash,1100);assert.deepEqual(results.at(-1),[0,false]);
 console.log('Cash Days UI: $100 entry only once, three winning heats pay $800 only in final, loss gets $0, no time slips/records, town exit passed.');
+
+const mc=fixture();globalThis.document=mc.doc;
+let mcCash=30,mcEntry=0,mcResults=[],mcExit=null,mcPreviews=[],mcId=0;
+const maccasWallet={makeId:()=>('maccas-test-'+(++mcId)).padEnd(16,'0'),balance:()=>mcCash,
+ enter:async(id,n)=>{mcEntry++;assert.ok(n.startsWith('mc-'));mcCash-=10;return {profile:{cash:mcCash}};},
+ result:async(id,won)=>{mcResults.push([id,won]);mcCash+=won?20:0;return {profile:{cash:mcCash},payout:won?20:0};}};
+await openOfflineTrack(mc.host,{player,mode:'driver',venue:'maccas',maccasWallet,onExit:x=>mcExit=x,drawDriverCarPreview:(_,id)=>{mcPreviews.push(id);return true;}});
+assert.deepEqual(mcPreviews,['01','02','03']);
+const parking=byClass(mc.host,'maccas-parking'),mcCars=all(mc.host,n=>n.className==='maccas-car');
+assert.equal(mcCars.length,3);assert.equal(parking.hidden,false);assert.equal(mcEntry,0);
+mcCars[0].click();click(byClass(mc.host,'offline-overlay'),'Cancel');assert.equal(mcEntry,0);
+mcCars[0].click();click(byClass(mc.host,'offline-overlay'),'Left lane · $10');
+await new Promise(resolve=>setTimeout(resolve,50));
+assert.equal(mcEntry,1);assert.equal(mcCash,20);assert.equal(parking.hidden,true);
+const mw=workers.at(-1);assert.equal(mw.messages[0].config.venue,'maccas');assert.equal(mw.messages[0].config.opponentId,'mc-1');
+mw.onmessage({data:{type:'frame',frame:{phase:'results',myLane:'left',lanes:[],result:{slips:[],winnerLaneId:'left',cancelled:false}}}});
+await flush();assert.equal(mcCash,40);assert.equal(mcResults.length,1);
+assert.ok(byText(mc.host,'WIN','h2'));assert.equal(byClass(mc.host,'offline-slip'),undefined);
+click(byClass(mc.host,'offline-overlay'),'Return to Macca’s');assert.equal(parking.hidden,false);
+mcCars[1].click();click(byClass(mc.host,'offline-overlay'),'Right lane · $10');await new Promise(resolve=>setTimeout(resolve,50));
+assert.equal(mcCash,30);
+workers.at(-1).onmessage({data:{type:'frame',frame:{phase:'aborted',myLane:'right',lanes:[],result:{slips:[],winnerLaneId:null,cancelled:false}}}});
+await flush();assert.equal(mcCash,30);assert.ok(byText(mc.host,'LOSS','h2'));
+assert.equal(mcResults.length,2);assert.notEqual(mcResults[0][0],mcResults[1][0]);
+click(byClass(mc.host,'offline-overlay'),'Return to Macca’s');mcCash=9;mcCars[2].click();
+assert.ok(byText(mc.host,'Not enough cash to race.'));assert.equal(mcEntry,2);
+click(byClass(mc.host,'offline-overlay'),'Cancel');click(mc.host,'Town map');assert.equal(mcExit,'map');
+console.log('Macca’s: clickable NPC cars, no debit on cancel, $10 stake, $20 win payout, abort loss, no slips, repeat challenge/low balance/back passed.');

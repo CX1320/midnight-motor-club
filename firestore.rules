@@ -49,6 +49,23 @@ service cloud.firestore {
       allow update: if isGoogleOwner() && validPerformanceDebit(uid);
       allow update: if isGoogleOwner() && validPitDebit(uid);
       allow update: if isGoogleOwner() && validCashDaysBalance(uid);
+      allow update: if isGoogleOwner() && validMaccasBalance(uid);
+      function validMaccasBalance(uid) {
+        let d = request.resource.data;
+        let id = d.maccasRace;
+        let race = /databases/$(database)/documents/maccasRaces/$(uid)/races/$(id);
+        let next = getAfter(race).data;
+        return validCashDaysId(id)
+          && d.diff(resource.data).affectedKeys().hasOnly(['cash','maccasRace','maccasAction','maccasAt'])
+          && d.maccasAt == request.time && d.cash >= 0 && d.cash <= 1000000000000
+          && next.updatedAt == request.time
+          && ((d.maccasAction == 'entry' && !exists(race)
+              && next.status == 'active' && next.entry == 10 && next.pot == 20
+              && next.createdAt == request.time && d.cash == resource.data.cash - 10)
+            || (d.maccasAction == 'win' && exists(race)
+              && get(race).data.status == 'active' && next.status == 'win'
+              && d.cash == resource.data.cash + 20));
+      }
       function validCashDaysBalance(uid) {
         let d = request.resource.data;
         let id = d.cashDaysEvent;
@@ -87,6 +104,33 @@ service cloud.firestore {
     // changes are enforced here; the local race result is not server-authoritative.
     function validCashDaysId(id) {
       return id is string && id.matches('^[A-Za-z0-9_-]{16,80}$');
+    }
+    match /maccasRaces/{uid}/races/{raceId} {
+      function owner() {
+        return verifiedGoogle() && request.auth.uid == uid && validCashDaysId(raceId);
+      }
+      function pairedCash(action,delta) {
+        let profile = /databases/$(database)/documents/profiles/$(uid);
+        let before = get(profile).data;
+        let after = getAfter(profile).data;
+        return after.maccasRace == raceId && after.maccasAction == action
+          && after.maccasAt == request.time && after.cash == before.cash + delta;
+      }
+      allow get: if owner();
+      allow create: if owner()
+        && request.resource.data.keys().hasAll(['entry','pot','opponentId','status','createdAt','updatedAt'])
+        && request.resource.data.keys().hasOnly(['entry','pot','opponentId','status','createdAt','updatedAt'])
+        && request.resource.data.entry == 10 && request.resource.data.pot == 20
+        && request.resource.data.opponentId in ['mc-1','mc-2','mc-3']
+        && request.resource.data.status == 'active'
+        && request.resource.data.createdAt == request.time && request.resource.data.updatedAt == request.time
+        && pairedCash('entry',-10);
+      allow update: if owner() && resource.data.status == 'active'
+        && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['status','updatedAt'])
+        && request.resource.data.updatedAt == request.time
+        && (request.resource.data.status == 'loss'
+          || (request.resource.data.status == 'win' && pairedCash('win',20)));
+      allow list, delete: if false;
     }
     match /cashDays/{uid}/events/{eventId} {
       function owner() {
