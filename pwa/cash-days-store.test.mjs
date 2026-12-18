@@ -1,0 +1,27 @@
+import assert from 'node:assert/strict';
+import {createCashDaysStore} from './cash-days-store.mjs';
+const uid='tester',auth={currentUser:{uid}},data=new Map([['profiles/tester',{id:'01',cash:500,rep:0,transmission:'automatic'}]]);
+let tick=0;
+const snap=r=>({exists:()=>data.has(r),data:()=>structuredClone(data.get(r))});
+let q=Promise.resolve();
+const sdk={doc:(_, ...p)=>p.join('/'),serverTimestamp:()=>++tick,runTransaction:(_,fn)=>{
+ const next=q.then(async()=>{const writes=[];const tx={get:async r=>{assert.equal(writes.length,0);return snap(r);},update:(r,d)=>writes.push([r,{...data.get(r),...d}]),set:(r,d)=>writes.push([r,d])};const result=await fn(tx);for(const [r,d] of writes)data.set(r,d);return result;});q=next.catch(()=>{});return next;
+}};
+const store=createCashDaysStore({sdk,db:{},auth});
+const a='test-event-00000001',b='test-event-00000002',cash=()=>data.get('profiles/tester').cash;
+await assert.rejects(store.result(uid,a,0,true),/entry not found/);
+await Promise.all([store.enter(uid,a),store.enter(uid,a)]);assert.equal(cash(),400);
+await assert.rejects(store.result(uid,a,2,true),/sequence/);
+await store.result(uid,a,0,true);await store.result(uid,a,0,true);assert.equal(cash(),400);
+await store.result(uid,a,1,true);assert.equal(cash(),400);
+const receipts=await Promise.all([store.result(uid,a,2,true),store.result(uid,a,2,true)]);
+assert.ok(receipts.every(r=>r.payout===800));assert.equal(cash(),1200);
+await assert.rejects(store.enter(uid,a),/already/);
+await store.enter(uid,b);assert.equal(cash(),1100);
+await store.result(uid,b,0,true);await store.result(uid,b,1,false);assert.equal(cash(),1100);
+await assert.rejects(store.result(uid,b,1,true),/sequence/);
+assert.equal((await store.result(uid,b,1,false)).payout,0);
+data.set('profiles/tester',{...data.get('profiles/tester'),cash:99});
+await assert.rejects(store.enter(uid,'test-event-00000003'),/need \$100/);assert.equal(cash(),99);
+await assert.rejects(store.enter('other','test-event-00000004'),/account changed/);
+console.log('Cash Days wallet: concurrent entry/retry, insufficient funds, round ordering, intermediate wins, elimination, exact $800 payout once and ownership passed.');

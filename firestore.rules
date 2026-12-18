@@ -48,6 +48,25 @@ service cloud.firestore {
       allow update: if isGoogleOwner() && validShopPurchase();
       allow update: if isGoogleOwner() && validPerformanceDebit(uid);
       allow update: if isGoogleOwner() && validPitDebit(uid);
+      allow update: if isGoogleOwner() && validCashDaysBalance(uid);
+      function validCashDaysBalance(uid) {
+        let d = request.resource.data;
+        let id = d.cashDaysEvent;
+        let event = /databases/$(database)/documents/cashDays/$(uid)/events/$(id);
+        let next = getAfter(event).data;
+        return validCashDaysId(id)
+          && d.diff(resource.data).affectedKeys().hasOnly(['cash','cashDaysEvent','cashDaysAction','cashDaysAt'])
+          && d.cashDaysAt == request.time && d.cash >= 0 && d.cash <= 1000000000000
+          && next.updatedAt == request.time
+          && ((d.cashDaysAction == 'entry' && !exists(event)
+              && next.status == 'active' && next.wins == 0
+              && next.createdAt == request.time && next.entryFee == 100 && next.pot == 800
+              && d.cash == resource.data.cash - 100)
+            || (d.cashDaysAction == 'champion' && exists(event)
+              && get(event).data.status == 'active' && get(event).data.wins == 2
+              && next.status == 'champion' && next.wins == 3
+              && d.cash == resource.data.cash + 800));
+      }
       function validShopPurchase() {
         let d = request.resource.data;
         let price = shopPrice(d.shopPurchase);
@@ -63,6 +82,46 @@ service cloud.firestore {
       return request.auth != null
         && request.auth.token.firebase.sign_in_provider == 'google.com'
         && request.auth.token.email_verified == true;
+    }
+    // Paid virtual-currency events. Ledger sequence and paired balance
+    // changes are enforced here; the local race result is not server-authoritative.
+    function validCashDaysId(id) {
+      return id is string && id.matches('^[A-Za-z0-9_-]{16,80}$');
+    }
+    match /cashDays/{uid}/events/{eventId} {
+      function owner() {
+        return verifiedGoogle() && request.auth.uid == uid && validCashDaysId(eventId);
+      }
+      function pairedCash(action,delta) {
+        let profile = /databases/$(database)/documents/profiles/$(uid);
+        let before = get(profile).data;
+        let after = getAfter(profile).data;
+        return after.cashDaysEvent == eventId && after.cashDaysAction == action
+          && after.cashDaysAt == request.time && after.cash == before.cash + delta;
+      }
+      function validEntry() {
+        let d = request.resource.data;
+        return d.keys().hasAll(['entryFee','pot','wins','status','createdAt','updatedAt'])
+          && d.keys().hasOnly(['entryFee','pot','wins','status','createdAt','updatedAt'])
+          && d.entryFee == 100 && d.pot == 800 && d.wins == 0 && d.status == 'active'
+          && d.createdAt == request.time && d.updatedAt == request.time
+          && pairedCash('entry',-100);
+      }
+      function validHeat() {
+        let old = resource.data;
+        let d = request.resource.data;
+        return old.status == 'active' && old.wins is int && old.wins >= 0 && old.wins < 3
+          && d.diff(old).affectedKeys().hasOnly(['wins','status','updatedAt'])
+          && d.updatedAt == request.time && d.wins is int
+          && ((d.status == 'eliminated' && d.wins == old.wins)
+            || (d.status == 'active' && old.wins < 2 && d.wins == old.wins + 1)
+            || (d.status == 'champion' && old.wins == 2 && d.wins == 3
+              && pairedCash('champion',800)));
+      }
+      allow get: if owner();
+      allow create: if owner() && validEntry();
+      allow update: if owner() && validHeat();
+      allow list, delete: if false;
     }
     function validPlate(plate) {
       return plate is string && plate.matches('^[A-Z]{3}-[0-9]{3}$');

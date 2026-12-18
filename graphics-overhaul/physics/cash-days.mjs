@@ -9,6 +9,8 @@ export const CASH_DAYS_NPCS=Object.freeze([
  {id:'cd-6',modelId:'03',name:'Taz',plate:'NPC-206',paint:'#457a9a',form:2},
  {id:'cd-7',modelId:'01',name:'Daz',plate:'NPC-207',paint:'#963c37',form:3}
 ].map(Object.freeze));
+export const CASH_DAYS_ENTRY=100;
+export const CASH_DAYS_POT=CASH_DAYS_ENTRY*8;
 export const CASH_DAYS_ROUNDS=['Quarter-final','Semi-final','Final'];
 export function createCashDays(playerName,random=Math.random){
  const shuffled=[...CASH_DAYS_NPCS];
