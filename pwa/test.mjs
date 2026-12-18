@@ -4,20 +4,20 @@ import vm from 'node:vm';
 const read=path=>readFileSync(new URL('../'+path,import.meta.url),'utf8');
 const html=read('index.html'), manifest=JSON.parse(read('manifest.webmanifest'));
 assert.match(html,/<main id="game" hidden/);
-assert.match(html,/<script type="application\/json" src="graphics-overhaul\/game-v1\.3\.1\.js"/);
-assert.match(html,/<title>Midnight Motor Club V1\.3\.1<\/title>/);
+assert.match(html,/<script type="application\/json" src="graphics-overhaul\/game-v1\.3\.2\.js"/);
+assert.match(html,/<title>Midnight Motor Club V1\.3\.2<\/title>/);
 assert.equal(manifest.start_url,'./'); assert.equal(manifest.scope,'./'); assert.equal(manifest.display,'standalone');
 for(const icon of manifest.icons){
   const bytes=readFileSync(new URL('../'+icon.src,import.meta.url));
   assert.equal(bytes.subarray(1,4).toString(),'PNG');
   assert.equal(bytes.readUInt32BE(16)+'x'+bytes.readUInt32BE(20),icon.sizes);
 }
-const game=read('graphics-overhaul/game-v1.3.1.js');
+const game=read('graphics-overhaul/game-v1.3.2.js');
 assert.match(game,/SAVE='mmc-v1-profile:'\+window\.MMC_ACCOUNT_UID/);
 assert.match(game,/const profile=window\.MMCAccount\.getProfile\(\)/);
 assert.match(html,/<section id="choose" class="mmc-menu-screen" hidden>/);
 assert.match(game,/await window\.MMCAccount\.createProfile/);
-const {createProfileStore,cleanProfile}=await import('./profile-v1.3.1.mjs');
+const {createProfileStore,cleanProfile}=await import('./profile-v1.3.2.mjs');
 const remote=new Map(),local=new Map(),profileAuth={currentUser:{uid:'alice'}};
 const snapshot=uid=>({exists:()=>remote.has(uid),data:()=>remote.get(uid)});
 let reads=0,creates=0,failRead=false,confirm=false;
@@ -58,7 +58,7 @@ assert.equal(request(base+'index.html?_update=123','cors'),undefined);
 assert.equal(request(base,'navigate','POST'),undefined);
 console.log('MMC PWA manifest, account-save isolation and offline navigation tests passed.');
 
-const css=read('pwa/account-v1.3.1.css');
+const css=read('pwa/account-v1.3.2.css');
 assert.match(css,/town-map\/town-map\.png/);
 assert.match(css,/#mmc-shell\[data-scene="map"\] #app-bar\{position:absolute/);
 assert.match(css,/\[data-scene="race"\],\[data-scene="racing"\]\) #app-bar\{display:none/);
@@ -66,7 +66,7 @@ assert.match(html,/<div id="mmc-shell" data-scene="login"><header id="app-bar"/)
 assert.equal((html.match(/id="hud"/g)||[]).length,1);
 assert.match(game,/window\.MMCMenu\.setScene\(name\)/);
 const events={}, docEvents={}, shell={dataset:{}}, panel={hidden:true,contains:()=>false}, toggle={setAttribute:(k,v)=>toggle[k]=v,contains:()=>false,focus:()=>{},addEventListener:(name,fn)=>events[name]=fn};
-const web={};vm.runInNewContext(read('pwa/top-bar-v1.3.1.js'),{window:web,document:{getElementById:id=>({'mmc-shell':shell,'options-toggle':toggle,'options-panel':panel}[id]),addEventListener:(name,fn)=>docEvents[name]=fn}});
+const web={};vm.runInNewContext(read('pwa/top-bar-v1.3.2.js'),{window:web,document:{getElementById:id=>({'mmc-shell':shell,'options-toggle':toggle,'options-panel':panel}[id]),addEventListener:(name,fn)=>docEvents[name]=fn}});
 events.click();assert.equal(panel.hidden,false);assert.equal(toggle['aria-expanded'],'true');
 web.MMCMenu.setScene('map');assert.equal(shell.dataset.scene,'map');assert.equal(panel.hidden,true);
 events.click();web.MMCMenu.setScene('race');assert.equal(shell.dataset.scene,'race');assert.equal(web.MMCMenu.isOpen(),false);
@@ -80,13 +80,13 @@ const loginMarkup=html.slice(html.indexOf('<section id="account-gate"'),html.ind
 assert.ok(!loginMarkup.includes('<img')&&!loginMarkup.includes('<canvas')&&!loginMarkup.includes('<h1'));
 console.log('Clean login backdrop, sign-in control, privacy disclosure and menu bar checks passed.');
 
-assert.equal(JSON.parse(read('release.json')).version,'1.3.1');
-assert.match(read('pwa/account-v1.3.1.js'),/VERSION = '1\.3\.1'/);
+assert.equal(JSON.parse(read('release.json')).version,'1.3.2');
+assert.match(read('pwa/account-v1.3.2.js'),/VERSION = '1\.3\.2'/);
 const updateCode=game.slice(game.indexOf('/* Auto-update:'),game.lastIndexOf('init().then'));
-function updateEnv({candidate='1.3.2',scene='garage',hidden=false,busy=false,menuOpen=false,htmlVersion=candidate,scriptVersion=candidate,failSave=false}={}){
+function updateEnv({candidate='1.3.3',scene='garage',hidden=false,busy=false,menuOpen=false,htmlVersion=candidate,scriptVersion=candidate,failSave=false}={}){
   const hits=[],nav=[],saved=[],handlers={},relogs=[];let now=0;const els=new Map();const byId=id=>{if(!els.has(id))els.set(id,{textContent:'',disabled:false,open:false,showModal(){this.open=true;},close(){this.open=false;},addEventListener(){}});return els.get(id);};const entry='graphics-overhaul/game-v'+htmlVersion+'.js';
   const context=vm.createContext({URL,AbortController,Date,JSON,console,
-    $:byId,performance:{now:()=>now},VERSION:'1.3.1',SAVE:'profile',scene,busy,buttonTimer:0,state:{id:'01',cash:500,rep:0},
+    $:byId,performance:{now:()=>now},VERSION:'1.3.2',SAVE:'profile',scene,busy,buttonTimer:0,state:{id:'01',cash:500,rep:0},
     window:{MMC_ACCOUNT_UID:'alice',MMCMenu:{isOpen:()=>menuOpen},MMCAccount:{relogForUpdate:async url=>{relogs.push(url);}},addEventListener:()=>{}},
     document:{hidden,querySelector:()=>null,addEventListener:(n,fn)=>handlers[n]=fn},navigator:{onLine:true},
     location:{href:'https://cx1320.github.io/midnight-motor-club/',replace:url=>nav.push(url)},
@@ -98,21 +98,21 @@ function updateEnv({candidate='1.3.2',scene='garage',hidden=false,busy=false,men
   vm.runInContext(updateCode,context);
   return {hits,nav,saved,relogs,byId,relog:()=>vm.runInContext('relogMajor()',context),defer:()=>vm.runInContext('deferMajor()',context),check:()=>vm.runInContext('checkForUpdate()',context),advance:n=>now+=n,scene:s=>{context.scene=s;vm.runInContext('onUpdateSceneChanged()',context);}};
 }
-let u=updateEnv({candidate:'1.3.1'});await u.check();assert.deepEqual(u.hits,['release.json']);assert.equal(u.nav.length,0);
-u=updateEnv();await u.check();assert.deepEqual(u.hits,['release.json','index.html','game-v1.3.2.js']);assert.equal(u.nav.length,1);assert.equal(u.saved[0][0],'profile');
+let u=updateEnv({candidate:'1.3.2'});await u.check();assert.deepEqual(u.hits,['release.json']);assert.equal(u.nav.length,0);
+u=updateEnv();await u.check();assert.deepEqual(u.hits,['release.json','index.html','game-v1.3.3.js']);assert.equal(u.nav.length,1);assert.equal(u.saved[0][0],'profile');
 u=updateEnv({scene:'race'});await u.check();assert.equal(u.hits.length,0);u.scene('map');await u.check();assert.equal(u.nav.length,1);
 u=updateEnv({hidden:true});await u.check();assert.equal(u.hits.length,0);
 u=updateEnv({busy:true});await u.check();assert.equal(u.hits.length,0);
 u=updateEnv({candidate:'1.4.0'});await u.check();assert.equal(u.nav.length,0);assert.equal(u.byId('major-update-dialog').open,true);await u.relog();assert.equal(u.relogs.length,1);assert.equal(u.saved[0][0],'profile');
 u=updateEnv({candidate:'1.4.0'});await u.check();u.defer();assert.equal(u.byId('major-update-dialog').open,false);u.advance(5000);await u.check();assert.equal(u.byId('major-update-dialog').open,false);assert.equal(u.nav.length,0);
 u=updateEnv({menuOpen:true});await u.check();assert.equal(u.nav.length,0);assert.deepEqual(u.hits,['release.json']);
-u=updateEnv({htmlVersion:'1.3.1'});await u.check();assert.equal(u.nav.length,0);
-u=updateEnv({scriptVersion:'1.3.1'});await u.check();assert.equal(u.nav.length,0);
+u=updateEnv({htmlVersion:'1.3.2'});await u.check();assert.equal(u.nav.length,0);
+u=updateEnv({scriptVersion:'1.3.2'});await u.check();assert.equal(u.nav.length,0);
 u=updateEnv({failSave:true});await u.check();assert.equal(u.nav.length,0);
-u=updateEnv({candidate:'1.3.1'});await u.check();u.advance(4999);await u.check();assert.equal(u.hits.length,1);u.advance(1);await u.check();assert.equal(u.hits.length,2);
+u=updateEnv({candidate:'1.3.2'});await u.check();u.advance(4999);await u.check();assert.equal(u.hits.length,1);u.advance(1);await u.check();assert.equal(u.hits.length,2);
 console.log('Fast patch manifest poll, major relog prompt, racing exclusion, deployment and save safety checks passed.');
 
-for(const path of ['pwa/account-v1.3.1.css','pwa/account-v1.3.1.js','pwa/top-bar-v1.3.1.js','pwa/install-v1.3.1.js']){assert.ok(html.includes('"'+path+'"'));assert.ok(read(path).length>100);}
+for(const path of ['pwa/account-v1.3.2.css','pwa/account-v1.3.2.js','pwa/top-bar-v1.3.2.js','pwa/install-v1.3.2.js']){assert.ok(html.includes('"'+path+'"'));assert.ok(read(path).length>100);}
 assert.ok(!html.includes('href="pwa/account.css"')&&!html.includes('src="pwa/account.js"'));
 console.log('Fresh versioned interface assets and correct login stylesheet verified.');
 
@@ -129,7 +129,7 @@ for(const [w,h] of [[740,330],[800,400],[1920,1080],[1024,768]]){
   const bar=w*113/1448,room=h-bar;assert.ok(room>0);
   for(const ratio of [3/2,1448/973]){const [sw,sh]=fit(w,room,ratio);assert.ok(sw<=w+1e-8&&sh<=room+1e-8);assert.ok(Math.abs(sw/sh-ratio)<1e-8);}
 }
-const topBar=read('pwa/top-bar-v1.3.1.js');assert.match(topBar,/requestFullscreen\(\)/);assert.match(topBar,/exitFullscreen\(\)/);
+const topBar=read('pwa/top-bar-v1.3.2.js');assert.match(topBar,/requestFullscreen\(\)/);assert.match(topBar,/exitFullscreen\(\)/);
 console.log('Landscape viewport, intact scene proportions, map clipping and fullscreen/windowed control checks passed.');
 
 const fullHandlers={},fullDocHandlers={},fullButton={hidden:true,setAttribute:(k,v)=>fullButton[k]=v,addEventListener:(n,fn)=>fullHandlers[n]=fn};
@@ -140,7 +140,7 @@ await fullHandlers.click();assert.equal(fullButton.textContent,'Windowed mode');
 await fullHandlers.click();assert.equal(fullButton.textContent,'Fullscreen');assert.equal(fullButton['aria-pressed'],'false');
 console.log('Fullscreen/windowed toggle callbacks passed.');
 
-const input=read('pwa/input-v1.3.1.js');assert.match(html,/id="mmc-virtual-pointer"/);assert.match(html,/id="controls-toggle"/);assert.match(html,/pwa\/input-v1\.3\.1\.js/);
+const input=read('pwa/input-v1.3.2.js');assert.match(html,/id="mmc-virtual-pointer"/);assert.match(html,/id="controls-toggle"/);assert.match(html,/pwa\/input-v1\.3\.2\.js/);
 assert.match(input,/const left=stick\(axes\[0\],axes\[1\]\),right=stick\(axes\[2\],axes\[3\]\)/);
 assert.match(input,/if\(rising\(0\)\).*activate\(targetAtPoint\(\)\)/);
 assert.match(input,/if\(rising\(1\)\)\{back\(\)/);
@@ -283,7 +283,7 @@ for(const c of garageCars){
 console.log('Pop-out garage, owned thumbnail/highlight versus confirmation, registration display, close and sky navigation checked.');
 
 // Sequential atomic transaction mock with retry/duplicate simulation.
-const {plateFromIndex,randomPlate,createPlateStore}=await import('./plates-v1.3.1.mjs');
+const {plateFromIndex,randomPlate,createPlateStore}=await import('./plates-v1.3.2.mjs');
 assert.equal(plateFromIndex(123),'AAA-123');assert.equal(plateFromIndex(17575999),'ZZZ-999');
 assert.throws(()=>plateFromIndex(-1),/Invalid/);
 assert.equal(randomPlate({getRandomValues(a){a[0]=123;return a;}}),'AAA-123');
@@ -322,8 +322,8 @@ assert.match(plateRules,/match \/vehiclePlates\/\{plate\}/);
 assert.match(plateRules,/!exists\(\/databases\/\$\(database\)\/documents\/vehiclePlates\/\$\(plate\)\)/);
 assert.match(plateRules,/getAfter\(starter\)\.data\.plate == plate/);
 assert.match(plateRules,/request.resource.data.keys\(\).hasOnly\(\['issuedAt'\]\)/);
-assert.match(read('pwa/account-v1.3.1.js'),/registerOwnedStarter\(\)/);
-assert.match(read('pwa/account-v1.3.1.js'),/ensureStarterVehicle:ensureVehicle/);
+assert.match(read('pwa/account-v1.3.2.js'),/registerOwnedStarter\(\)/);
+assert.match(read('pwa/account-v1.3.2.js'),/ensureStarterVehicle:ensureVehicle/);
 console.log('Plate format, candidate collisions, one-time issuance, concurrent same-account registration, account isolation, and atomic registry rule structure checked.');
 
 const priorSource=read('graphics-overhaul/game-v1.3.0.js');
@@ -345,3 +345,39 @@ for(const c of garageCars){
 }
 assert.match(game,/ctx\.closePath\(\);ctx\.clip\(\);/);
 console.log('All three front-view wheel sizes increased, arches clipped, near/far ground planes corrected and side-view wheel coordinates unchanged.');
+
+// A depth-bearing tyre projection must keep the rim narrower than the
+// total assembly, produce rounded shoulders and preserve the existing fit.
+const tyreCode=game.slice(game.indexOf('function angledTyreGeometry('),game.indexOf('function prepareFrontPose('));
+const operations=[];
+const texture={approvedWheel:true};
+const g2={addColorStop(){}};
+const fakeCtx={createLinearGradient:()=>g2,beginPath(){},ellipse(...a){operations.push(['ellipse',...a]);},fill(){},stroke(){},moveTo(){},lineTo(){},save(){},restore(){},clip(){},fillRect(){},
+ drawImage(...a){operations.push(['face',...a]);}};
+const tyreFunctions=vm.runInNewContext(tyreCode+'\n({angledTyreGeometry,renderAngledTyre})',{garageCanvas:(w,h)=>({width:w,height:h,getContext:()=>fakeCtx})});
+const v131=read('graphics-overhaul/game-v1.3.1.js');
+const oldFit=vm.runInNewContext(v131.slice(v131.indexOf('const cars='),v131.indexOf('const $='))+'\ncars');
+for(const car of garageCars){
+ const reference=oldFit.find(p=>p.id===car.id);
+ assert.equal(JSON.stringify(car.frontPose),JSON.stringify(reference.frontPose));
+ assert.equal(JSON.stringify(car.wheel),JSON.stringify(reference.wheel));
+ assert.equal(JSON.stringify(car.axles),JSON.stringify(reference.axles));
+ for(const w of car.frontPose.wheels){
+  const [width,height]=w.slice(6);
+  const g=tyreFunctions.angledTyreGeometry(width,height);
+  assert.ok(g.depth>width*.25&&g.depth<width*.4);
+  assert.ok(g.faceWidth<width*.8&&g.faceHeight<=height);
+  const first=g.rings[0],last=g.rings.at(-1);
+  assert.ok(last.x>first.x&&last.y>first.y);
+  assert.ok(g.rings[2].ry>first.ry&&g.rings[2].ry>last.ry);
+  operations.length=0;
+  const rendered=tyreFunctions.renderAngledTyre(texture,width,height);
+  assert.equal(rendered.width,width);assert.equal(rendered.height,height);
+  assert.ok(operations.filter(a=>a[0]==='ellipse').length>=50);
+  const faces=operations.filter(a=>a[0]==='face');
+  assert.equal(faces.length,1);assert.equal(faces[0][1],texture);
+  assert.ok(faces[0][4]<width*.8); // Texture applied only to the projected wheel face
+ }
+}
+assert.match(game,/image:renderAngledTyre\(crop\(im/);
+console.log('Rounded tyre barrel, real projected width, tread geometry, recessed original wheel face and unchanged wheel fit checked for all starters.');
