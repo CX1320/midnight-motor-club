@@ -38,3 +38,6 @@ Every starter receives a permanent random globally reserved game plate in AAA-12
 
 ## Front preview wheel fit (V1.3.1)
 Use individually calibrated near/far wheel bounds for each front three-quarter sprite, with the tyres vertically grounded below the bumper rather than squeezed into the body. Clip each wheel against its original fender arch and allow the lower tyre to extend to its perspective ground plane; draw a matching contact shadow. Do not resize garage side-view wheels, alter the source artwork or change registrations.
+
+## Three-quarter tyre depth (V1.3.2)
+Render the selected-car tyres as rounded projected volumes with a visible tread barrel, curved longitudinal grooves and sidewall lighting; map the existing factory wheel texture to the narrower outboard face. Cache each wheel composition at asset load, retain all approved body sprites and V1.3.1 wheel bounds/fender masks, and preserve the separate rotating side-view wheel sprites. No gameplay or registration changes.
