@@ -13,7 +13,7 @@ export function advanceRaceStability(boundaries,chassis,previousPose,nextPose,pr
  const nowS=input.nowS;if(!Number.isFinite(nowS)||nowS<0)throw new RangeError('Invalid race clock');
  const delay=input.nextCueDelayS;if(!Number.isFinite(delay)||delay<0)throw new RangeError('Invalid cue interval');
  const evaluated=evaluateRaceBoundaries(boundaries,chassis,previousPose,nextPose,previous.boundary,dt,{mode:input.mode});
- const heldDirections={...input.heldDirections},presses=reactionPresses(previous.heldDirections,heldDirections);
+ const heldDirections=input.evaluateCue===false?previous.heldDirections:{...input.heldDirections},presses=reactionPresses(previous.heldDirections,heldDirections);
  const state={...previous,boundary:evaluated.state,heldDirections};
  // The ledger records only newly adjudicated outcomes. Other race DQ
  // rules can use the same recorder when integrated (red light, tech, etc.).
@@ -35,6 +35,7 @@ export function advanceRaceStability(boundaries,chassis,previousPose,nextPose,pr
   state.cue=null;
   return {state,vehicle,prompt:null,recovered,impact,events:evaluated.events,rewardsAllowed:evaluated.rewardsAllowed,damageEnabled:evaluated.damageEnabled};
  }
+ if(input.evaluateCue===false)return {state,vehicle,prompt:null,recovered,impact,events:evaluated.events,rewardsAllowed:evaluated.rewardsAllowed,damageEnabled:evaluated.damageEnabled};
  const lane=warningLane(boundaries);
  const prompt=laneCorrectionPrompt(lane,vehicle,{...input.qteWarning,active:true});
  if(!prompt){

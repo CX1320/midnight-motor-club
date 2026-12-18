@@ -163,6 +163,7 @@ export function stepCoupledLaunch(spec,previous,input,dt){
  const count=Math.max(1,Math.ceil(dt/hMax));
  if(count>10000)throw new RangeError('Launch calibration too stiff');
  let s=previous,result,aeroCalibrationClamped=false,aeroDragWorkJ=0;const chuteEvents=[];
+ const diffSlipEnergyJ=Object.fromEntries(Object.keys(spec.axles).map(a=>[a,0]));
  const totals=Object.fromEntries(WHEELS.map(k=>[k,{frictionEnergyJ:0,rollingLossJ:0,brakeHeatJ:0,carcassDampingEnergyJ:0,shaftDampingEnergyJ:0}]));
  for(let i=0;i<count;i++){
   const h=dt/count;
@@ -175,8 +176,9 @@ export function stepCoupledLaunch(spec,previous,input,dt){
    z.carcassDampingEnergyJ+=result.carcassDampingPowerW[k]*h;
    z.shaftDampingEnergyJ+=(result.shaftTorque[k]?.dissipatedPowerW??0)*h;
   }
+  for(const a of Object.keys(spec.axles))diffSlipEnergyJ[a]+=result.driveResult[a].slipEnergyJ;
   s=result.state;
  }
  const animation=raceVehiclePose(result.vertical,{...s.planar,wheelRotationRad:Object.fromEntries(WHEELS.map(k=>[k,s.wheel[k].rimRotationRad]))});
- return {...result,totals,animation,aeroCalibrationClamped,aeroDragWorkJ,chuteEvents};
+ return {...result,totals,diffSlipEnergyJ,animation,aeroCalibrationClamped,aeroDragWorkJ,chuteEvents};
 }
