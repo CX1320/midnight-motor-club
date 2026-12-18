@@ -173,3 +173,27 @@ export async function loadTyreConditions(account){
     data.vehicle?.modelId!==before.modelId||data.safety?.plate!==before.plate)throw Error('Vehicle changed during tyre inspection');
  return {plate:before.plate,modelId:before.modelId,conditions:initialTyreConditions(data.safety.tyreCondition)};
 }
+// Vertical carcass and footprint calibration is separate from longitudinal
+// grip curves. Each tyre specifies intact/exposed/failed response. Use
+// measured reference stiffness, deformation/pressure factors and footprint
+// width/stress maps; do not substitute inflation pressure for contact stress.
+export function tyreVerticalProperties(spec,state,{gaugePressurePa,normalLoadN}){
+ const health=tyreConditionState(state.condition,spec.reinforcement);
+ const phase=health.failed?'failed':health.exposed?'exposed':'intact';
+ const p=spec.verticalProfiles?.[phase];
+ if(!p)throw new RangeError('Uncalibrated '+phase+' vertical tyre');
+ const pressure=health.failed?0:finite(gaugePressurePa,'gauge pressure',0);
+ const load=finite(normalLoadN,'normal load',0);
+ const temp=finite(state.carcassTempC,'carcass temperature',-200,1000);
+ const pressureFactor=table(p.stiffnessPressureFactor,pressure,'vertical pressure',0);
+ const loadFactor=table(p.stiffnessLoadFactor,load,'vertical load',0);
+ const temperatureFactor=table(p.stiffnessTemperatureFactor,temp,'vertical temperature');
+ const verticalTyreRateNPerM=finite(p.referenceVerticalRateNPerM,'reference vertical tyre stiffness',1)*pressureFactor*loadFactor*temperatureFactor;
+ finite(verticalTyreRateNPerM,'effective vertical tyre stiffness',1);
+ const verticalTyreDampingNsPerM=finite(p.verticalDampingNsPerM,'vertical tyre damping',0);
+ const unloadedRadiusM=finite(p.unloadedRadiusM,'unloaded carcass radius',.001);
+ const meanContactStressPa=table(p.contactStressByPressure,pressure,'patch stress',0)*table(p.contactStressLoadFactor,load,'patch load',0);
+ const effectiveWidthM=table(p.patchWidthByPressure,pressure,'patch width',0)*table(p.patchWidthLoadFactor,load,'patch width load',0);
+ const footprint=contactPatch({normalLoadN:load,meanContactStressPa,effectiveWidthM});
+ return {phase,gaugePressurePa:pressure,verticalTyreRateNPerM,verticalTyreDampingNsPerM,unloadedRadiusM,footprint};
+}
