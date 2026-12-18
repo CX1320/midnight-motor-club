@@ -23,9 +23,13 @@ service cloud.firestore {
           && request.auth.token.firebase.sign_in_provider == 'google.com'
           && request.auth.token.email_verified == true;
       }
+      function validTransmission(value) {
+        return value in ['automatic','manual'];
+      }
       function validProfile() {
         return request.resource.data.keys().hasAll(['id','cash','rep','createdAt'])
-          && request.resource.data.keys().hasOnly(['id','cash','rep','createdAt'])
+          && request.resource.data.keys().hasOnly(['id','cash','rep','createdAt','transmission'])
+          && (!request.resource.data.keys().hasAny(['transmission']) || validTransmission(request.resource.data.transmission))
           && request.resource.data.id in ['01','02','03']
           && (request.resource.data.cash is int || request.resource.data.cash is float)
           && (request.resource.data.rep is int || request.resource.data.rep is float)
@@ -35,7 +39,13 @@ service cloud.firestore {
       }
       allow get: if isGoogleOwner();
       allow create: if isGoogleOwner() && validProfile();
-      allow update, delete, list: if false;
+      // Existing profiles may add this field once, without changing anything else.
+      allow update: if isGoogleOwner()
+        && !resource.data.keys().hasAny(['transmission'])
+        && request.resource.data.keys().hasAll(['transmission'])
+        && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['transmission'])
+        && validTransmission(request.resource.data.transmission);
+      allow delete, list: if false;
     }
     function verifiedGoogle() {
       return request.auth != null
