@@ -25,10 +25,10 @@ export function enqueueAcceptedChallenge(queue,{challengeId,status,format,stakeC
  if(status!=='accepted'||!['heads-up','bracket'].includes(format)||!validRaceStake(stakeCash)||!Array.isArray(drivers)||drivers.length!==2)throw new RangeError('Invalid accepted challenge');
  if([...queue.waiting,...(queue.active?.entries??[])].some(e=>e.challengeId===challengeId))throw new RangeError('Challenge is already queued');
  let next=queue;
- for(const [i,driver] of drivers.entries())next=addQueueEntry(next,{...driver,entryId:challengeId+':'+i,mode:'driver',format,stakeCash,challengeId});
+ for(const [i,driver] of drivers.entries()){validText(driver.setupRevision,'locked setup revision');next=addQueueEntry(next,{...driver,entryId:challengeId+':'+i,mode:'driver',format,stakeCash,challengeId});}
  return next;
 }
-function addQueueEntry(queue,{accountId,entryId,driverName,plate,mode,format,stakeCash=0,challengeId=null}){
+function addQueueEntry(queue,{accountId,entryId,driverName,plate,mode,format,stakeCash=0,challengeId=null,setupRevision=null}){
  for(const [k,v] of Object.entries({accountId,entryId,driverName,plate}))validText(v,k);
  if(!['guest','driver'].includes(mode)||!formats.includes(format)||mode==='guest'&&format!=='solo')throw new RangeError('Invalid queue race type');
  if(!validRaceStake(stakeCash)||format==='solo'&&stakeCash!==0)throw new RangeError('Invalid race cash wager');
@@ -38,9 +38,10 @@ function addQueueEntry(queue,{accountId,entryId,driverName,plate,mode,format,sta
  if(all.some(e=>e.accountId===accountId||e.entryId===entryId||e.plate===plate))throw new RangeError('Driver or car is already in queue');
  const lastCallCancellation=queue.lastCallCancellation
   ?{...queue.lastCallCancellation,drivers:queue.lastCallCancellation.drivers.filter(d=>d.accountId!==accountId)}:null;
- return {...queue,lastCallCancellation,nextSequence:queue.nextSequence+1,waiting:[...queue.waiting,{accountId,entryId,driverName,plate,mode,format,stakeCash,challengeId,sequence:queue.nextSequence}]};
+ return {...queue,lastCallCancellation,nextSequence:queue.nextSequence+1,waiting:[...queue.waiting,{accountId,entryId,driverName,plate,mode,format,stakeCash,challengeId,setupRevision,sequence:queue.nextSequence}]};
 }
 export function leaveRaceQueue(queue,accountId){
+ if(queue.challengeOnly)throw new RangeError('Cancel the challenge through the aggregate lobby departure path');
  if(queue.active?.entries.some(e=>e.accountId===accountId)){
   if(queue.active.status==='spawning'||queue.active.status==='racing')throw new RangeError('Cannot leave a committed race through the lobby');
   const remaining=queue.challengeOnly?[]:queue.active.entries.filter(e=>e.accountId!==accountId);
@@ -102,6 +103,7 @@ export function beginQueuedRace(queue,matchId,meeting){
  for(const e of a.entries){
   const id=a.assignments[e.accountId],l=meeting.timing.lanes[id];
   if(!l||l.plate!==e.plate||l.driverName!==e.driverName||l.departedAtS!==null||l.preStaged||l.staged)throw new RangeError('Spawn must match queued car and assigned lane behind the beams');
+  if(e.challengeId&&meeting.lanes[id]?.spec?.setupRevision!==e.setupRevision)throw new RangeError('Spawn must match the locked accepted car setup');
  }
  return {...queue,active:{...a,status:'racing'}};
 }

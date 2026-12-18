@@ -2,7 +2,7 @@
 // a trusted authenticated coordinator in production, not client requests.
 // No transport, Firestore access, authorization or moderation service here.
 import {initialRaceQueue,raceQueueView} from './race-queue.mjs';
-import {challengeView} from './race-challenge.mjs';
+import {challengeView,challengeSetupLock,cancelChallengesOnLobbyExit} from './race-challenge.mjs';
 import {cleanDriverName} from '../../pwa/scrutineering-v1.3.28.mjs';
 // Only one public official heads-up room in the first release. The
 // expected initial population is around 20 concurrent players, not a cap.
@@ -66,6 +66,12 @@ export function leaveRaceLobby(room,accountId){
  // Queue departure/race disconnect is separately handled by the coordinator.
  return {...room,members:room.members.filter(m=>m.accountId!==accountId)};
 }
+// Aggregate room departure path for a public challenge lobby. Internal
+// transition to staging is not a lobby exit and must not cancel its race.
+export function leavePublicChallengeLobby({room,board,queue},accountId){
+ const result=cancelChallengesOnLobbyExit(board,queue,accountId);
+ return {...result,room:leaveRaceLobby(room,accountId)};
+}
 export function normalizeLobbyChat(text){
  if(typeof text!=='string')throw new RangeError('Enter a message');
  const normalized=text.trim().replace(/[\r\n\t]+/g,' ');
@@ -101,5 +107,5 @@ export function raceLobbyRoomView(room,queue,accountId,options={}){
  }).sort((a,b)=>a.driverName.localeCompare(b.driverName));
  // Do not expose the account IDs, email addresses, private lane choices,
  // car builds or server-side rate-limiting state to other users.
- return {...view,roomId:room.roomId,roster,chat:room.messages.map(m=>({...m})),canChat:true,allowedFormats:[...room.allowedFormats],challenges:options.challengeBoard?challengeView(options.challengeBoard,accountId,options):[]};
+ return {...view,setupLocked:options.challengeBoard?!!challengeSetupLock(options.challengeBoard,queue,accountId):!!(view.challengeOnly&&(view.matchId||view.position!==null)),roomId:room.roomId,roster,chat:room.messages.map(m=>({...m})),canChat:true,allowedFormats:[...room.allowedFormats],challenges:options.challengeBoard?challengeView(options.challengeBoard,accountId,options):[]};
 }
