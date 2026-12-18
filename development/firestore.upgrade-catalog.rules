@@ -152,13 +152,13 @@ service cloud.firestore {
       return kinds.get(sku,'');
     }
     function shopPrice(sku) {
-      return sku == 'shop-pack' ? 120 : 0;
+      return sku == 'shop-pack' ? 120 : sku == 'pit-pack' ? 132 : 0;
     }
     function shopStockWritten(uid,collection,sku) {
       return getAfter(/databases/$(database)/documents/$(collection)/$(uid)/items/$(sku)).data.purchasedAt == request.time;
     }
     function shopOrderWritten(uid,sku) {
-      return sku == 'shop-pack'
+      return shopPrice(sku) > 0
         && shopStockWritten(uid,'oilStock','shop-oil')
         && shopStockWritten(uid,'serviceStock','shop-coolant')
         && shopStockWritten(uid,'serviceStock','shop-filter')

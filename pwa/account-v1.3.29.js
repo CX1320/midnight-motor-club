@@ -226,9 +226,9 @@ window.MMCAccount={
   loadOilService,
   performOilService,
   isOilServiceReady(){return !!(oilLoaded&&loaded&&auth?.currentUser?.uid===window.MMC_ACCOUNT_UID&&starterVehicle);},
-  async loadShop(){
+  async loadShop(venue='town'){
     const uid=auth.currentUser?.uid,vehicle=await ensureVehicle();
-    const result=await shopStore.load(uid,vehicle.modelId);
+    const result=await shopStore.load(uid,vehicle.modelId,venue);
     if(auth.currentUser?.uid!==uid||starterVehicle?.plate!==vehicle.plate)throw Error('Player account changed');
     accountProfile=result.profile;
     // Catalog quantities reflect current totes, not stock from another session.
@@ -236,10 +236,10 @@ window.MMCAccount={
     if(auth.currentUser?.uid!==uid)throw Error('Player account changed');
     return result;
   },
-  async purchaseShopItem(id){
+  async purchaseShopItem(id,venue='town'){
     const uid=auth.currentUser?.uid,vehicle=await ensureVehicle();
     if(shopPending)throw Error('Purchase already in progress');
-    shopPending=shopStore.purchase(uid,vehicle.modelId,id).then(result=>{
+    shopPending=shopStore.purchase(uid,vehicle.modelId,id,venue).then(result=>{
       if(auth.currentUser?.uid!==uid||starterVehicle?.plate!==vehicle.plate)throw Error('Player account changed');
       accountProfile=result.profile;
       for(const part of result.stock){

@@ -68,6 +68,8 @@ export function resolveVehicleBuild(vehicle,parts,installed={}){
 // preparation/calibration is identified independently of map artwork.
 export function defineTrack(raw){
  id(raw.id,'track ID');id(raw.revision,'track revision');
+ const requiresScrutineering=raw.requiresScrutineering??true;
+ if(typeof requiresScrutineering!=='boolean')throw new RangeError('Invalid venue tech policy');
  const timedLengthM=finite(raw.timedLengthM,'timed length',.1),shutdownLengthM=finite(raw.shutdownLengthM,'shutdown length',0);
  const endM=finite(raw.endM,'track end',timedLengthM+shutdownLengthM);
  if(!Array.isArray(raw.lanes)||!raw.lanes.length)throw new RangeError('Missing track lanes');
@@ -84,7 +86,7 @@ export function defineTrack(raw){
   return {...clone(seg),fromM,toM,gradeRad:finite(seg.gradeRad,'road grade',-Math.PI/2,Math.PI/2)};
  });
  if(Math.abs(cursor-endM)>1e-7)throw new RangeError('Uncalibrated track extent');
- return freezeTree({id:raw.id,revision:raw.revision,timedLengthM,shutdownLengthM,endM,lanes,segments});
+ return freezeTree({id:raw.id,revision:raw.revision,timedLengthM,shutdownLengthM,endM,lanes,segments,requiresScrutineering});
 }
 export function trackAt(track,distanceM,laneId){
  finite(distanceM,'track distance');

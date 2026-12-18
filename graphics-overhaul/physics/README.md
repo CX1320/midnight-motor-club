@@ -130,3 +130,21 @@ node pwa/test.mjs
 ```
 
 All tests pass with synthetic engine parameters and mock service data. The separate candidate rule file is not emulator-tested or deployed; no live rules, version or game changes.
+
+
+### Venue and competition separation
+
+Track definitions carry a trusted, default-required scrutineering policy; the
+pure engine accepts no-tech venues without changing heads-up/bracket timing.
+The track's timing booth only accepts valid official multiplayer track passes.
+A previously verified visit snapshot may differ from actual pit fitment; measured
+safety DQs explicitly produce a loss and require revocation/recheck, using the
+current fitted hardware. The authoritative coordinator must verify both snapshots,
+the account, and session validity; pure calculations cannot grant rewards.
+
+The first public venue uses `initialPublicTrackLobby`: one heads-up room and a
+heads-up-only queue, with no artificial cap at the estimated 20 concurrent users.
+Guest solo and future venue/mode combinations are separate. Bracket is a match
+format; tournaments and King of the Hill are future competition controllers over
+the same match/queue/result interfaces. None is enabled as a future public room
+yet. This is configuration and local coordination, not a running network service.

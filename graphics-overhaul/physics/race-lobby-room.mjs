@@ -1,8 +1,16 @@
 // Pure development room model. Identity and timestamps MUST be supplied by
 // a trusted authenticated coordinator in production, not client requests.
 // No transport, Firestore access, authorization or moderation service here.
-import {raceQueueView} from './race-queue.mjs';
+import {initialRaceQueue,raceQueueView} from './race-queue.mjs';
 import {cleanDriverName} from '../../pwa/scrutineering-v1.3.28.mjs';
+// Only one public official heads-up room in the first release. The
+// expected initial population is around 20 concurrent players, not a cap.
+export const PUBLIC_TRACK_ROOM_ID='quarter-heads-up';
+export function initialPublicTrackLobby(track){
+ if(track?.requiresScrutineering!==true)throw new RangeError('Public racetrack lobby requires the configured tech policy');
+ const allowedFormats=['heads-up'];
+ return {room:initialRaceLobbyRoom(PUBLIC_TRACK_ROOM_ID,{requiresScrutineering:true,allowedFormats}),queue:initialRaceQueue(track,{allowedFormats})};
+}
 export const LOBBY_CHAT_MAX_LENGTH=240;
 export const LOBBY_CHAT_HISTORY=100;
 export const LOBBY_CHAT_INTERVAL_MS=1000;
@@ -23,20 +31,30 @@ export function trackVisitMode(checkIn){
    &&Number.isFinite(checkIn.declared.trapMph)&&checkIn.declared.trapMph>0))return 'multiplayer';
  throw new RangeError('Valid track check-in required');
 }
-export function raceEntryDestination({checkIn,format}){
+export function raceEntryDestination({checkIn,format,requiresScrutineering=true}){
+ // This policy comes from the trusted venue configuration, never a player flag.
+ if(typeof requiresScrutineering!=='boolean')throw new RangeError('Invalid venue tech policy');
+ if(!requiresScrutineering){
+  if(format==='solo')return 'solo-staging';
+  if(['heads-up','bracket'].includes(format))return 'multiplayer-lobby';
+  throw new RangeError('Invalid race type');
+ }
  const mode=trackVisitMode(checkIn);
  if(mode==='unchecked')return 'scrutineering';
  if(mode==='singleplayer'&&format==='solo')return 'solo-staging';
  if(mode==='multiplayer'&&['heads-up','bracket'].includes(format))return 'multiplayer-lobby';
  throw new RangeError(mode==='singleplayer'?'Guest check-in permits solo passes only':'Driver check-in enables multiplayer; recheck as guest for solo practice');
 }
-export function initialRaceLobbyRoom(roomId){
- return {roomId:nonempty(roomId,'room'),members:[],messages:[],nextMessage:0,lastChatMs:0};
+export function initialRaceLobbyRoom(roomId,{requiresScrutineering=true,allowedFormats=['heads-up','bracket']}={}){
+ if(typeof requiresScrutineering!=='boolean')throw new RangeError('Invalid venue tech policy');
+ if(!Array.isArray(allowedFormats)||!allowedFormats.length||allowedFormats.some(f=>!['heads-up','bracket'].includes(f))||new Set(allowedFormats).size!==allowedFormats.length)throw new RangeError('Invalid lobby race formats');
+ return {roomId:nonempty(roomId,'room'),requiresScrutineering,allowedFormats:[...allowedFormats],members:[],messages:[],nextMessage:0,lastChatMs:0};
 }
 export function enterRaceLobby(room,{accountId,driverName,checkIn}){
  accountId=nonempty(accountId,'account');
  driverName=nonempty(driverName,'driver name');
- if(trackVisitMode(checkIn)!=='multiplayer'||checkIn.signature!==driverName)throw new RangeError('Signed driver check-in required for multiplayer lobby');
+ if(room.requiresScrutineering!==false&&(trackVisitMode(checkIn)!=='multiplayer'||checkIn.signature!==driverName))throw new RangeError('Signed driver check-in required for multiplayer lobby');
+ if(cleanDriverName(driverName).name!==driverName)throw new RangeError('Invalid verified driver name');
  if(room.members.some(m=>m.accountId===accountId&&m.driverName===driverName))return room;
  if(room.members.some(m=>m.accountId===accountId))throw new RangeError('Driver name cannot change during a lobby visit');
  if(room.members.some(m=>m.driverName.toLowerCase()===driverName.toLowerCase()))throw new RangeError('Driver name already present');
@@ -69,7 +87,9 @@ export function postRaceLobbyChat(room,{accountId,text,nowMs}){
 }
 export function raceLobbyRoomView(room,queue,accountId){
  if(!room.members.some(m=>m.accountId===accountId))throw new RangeError('Lobby membership required');
+ if((room.requiresScrutineering!==false)!==(queue.track.requiresScrutineering!==false))throw new RangeError('Room venue policy mismatch');
  if([...queue.waiting,...(queue.active?.entries??[])].some(e=>e.mode!=='driver'||!['heads-up','bracket'].includes(e.format)))throw new RangeError('Solo runs have a separate staging flow');
+ if([...queue.waiting,...(queue.active?.entries??[])].some(e=>!room.allowedFormats.includes(e.format)))throw new RangeError('Race format is not enabled in this lobby');
  const view=raceQueueView(queue,accountId);
  const roster=room.members.map(member=>{
   const position=queue.waiting.findIndex(e=>e.accountId===member.accountId);

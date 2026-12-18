@@ -382,6 +382,8 @@ function openParts(){
 // The shop sells a universal service pack for every model. All
 // purchase prices and balances are revalidated by the Firestore transaction.
 let shopItems=[],shopType='',shopSelected='',shopReady=false,shopMessage='';
+let serviceOrigin='garage',shopOrigin='map';
+const shopVenue=()=>shopOrigin==='service'?'pits':'town';
 const SHOP_TYPES=['Service packs'];
 const formatMoney=v=>'$'+v.toLocaleString('en-AU');
 function shopRows(){return shopItems.filter(p=>p.type===shopType);}
@@ -408,12 +410,14 @@ function renderShopList(){
 async function loadShop(){
  if(scene!=='shop'||busy||!state||!selected)return;
  shopItems=[];shopType='';shopSelected='';shopReady=false;shopMessage='Loading shop…';busy=true;
- $('shop-car').textContent='Universal fitment — all cars';renderShopList();
+ $('shop-title').textContent=shopVenue()==='pits'?'Pit parts':'Discount Auto Parts';
+ $('shop-back').setAttribute('aria-label',shopVenue()==='pits'?'Return to pits':'Return to town map');
+ $('shop-car').textContent=shopVenue()==='pits'?'Track price · 10% surcharge · Universal fitment':'Universal fitment — all cars';renderShopList();
  try{
-  const result=await window.MMCAccount.loadShop();
+  const result=await window.MMCAccount.loadShop(shopVenue());
   if(!validSave(result.profile)||result.profile.id!==selected.id||!Array.isArray(result.items))throw Error('Invalid shop data');
   state=result.profile;write();hud();shopItems=result.items;shopReady=true;shopMessage='';
- }catch(error){shopMessage='Shop unavailable. Return to town and retry.';console.warn('Shop load deferred:',error?.message);}
+ }catch(error){shopMessage='Shop unavailable. Return and reopen to retry.';console.warn('Shop load deferred:',error?.message);}
  finally{busy=false;if(scene==='shop')renderShopList();}
 }
 async function buyShopItem(){
@@ -421,12 +425,12 @@ async function buyShopItem(){
  if(scene!=='shop'||busy||!shopReady||!item||!state||state.cash<item.price)return;
  busy=true;shopMessage='Purchasing…';renderShopDetails();
  try{
-  const result=await window.MMCAccount.purchaseShopItem(item.id);
+  const result=await window.MMCAccount.purchaseShopItem(item.id,shopVenue());
   if(!validSave(result.profile)||result.profile.id!==selected.id)throw Error('Invalid purchase response');
   state=result.profile;write();hud();shopMessage=item.name+' added to your totes.';
  }catch(error){
   shopReady=false;
-  shopMessage='Purchase not confirmed. Return to town and reopen to check cash and stock.';
+  shopMessage='Purchase not confirmed. Return and reopen to check cash and stock.';
   console.warn('Purchase deferred:',error?.message);
  }finally{busy=false;if(scene==='shop')renderShopList();}
 }
@@ -863,6 +867,9 @@ async function refreshServiceRegistration(c){
 }
 function renderService(){
  const c=selected;if(!c||!ownedCars().includes(c))return;
+ $('service-title').textContent=serviceOrigin==='track-map'?'Pits — Service & tuning':'Service & repairs';
+ $('service-back').setAttribute('aria-label',serviceOrigin==='track-map'?'Return to racetrack map':'Close service and repairs');
+ $('pit-parts').hidden=serviceOrigin!=='track-map';
  serviceSelection='vehicle';oilServiceMessage='';componentServiceMessage='';componentChoice=null;tuneServiceMessage='';
  $('service-car-name').textContent=c.name;renderTransmissionLabel('service-transmission',c);drawFrontPreview($('service-car-preview'),c);
  renderServiceDiagnosis(c);renderServiceInspection(c);
@@ -898,7 +905,7 @@ function cancelTransmission(){
 }
 const inspectionItems=['cage','parachutes','tyres'];
 const inspectionLabels={cage:'Roll cage',parachutes:'Parachute',tyres:'Tyre condition'};
-function newTrackCheck(){return {mode:'driver',data:null,results:null,rowStates:{},signed:null,loading:false,pending:false,message:'',connection:'',multiplayerSession:null};}
+function newTrackCheck(){return {mode:'driver',data:null,results:null,rowStates:{},signed:null,loading:false,pending:false,message:'',connection:'',multiplayerSession:null,recheckNotice:''};}
 let trackCheck=newTrackCheck();
 function updateTrackBadge(){
  const signed=!!trackCheck.signed;
@@ -931,7 +938,7 @@ function renderTrackCheck(){
   out.textContent=row==='waiting'?'—':row==='checking'?'CHECKING…':row.toUpperCase();
   out.dataset.result=row==='waiting'?'':row;
  }
- $('scrut-status').textContent=t.message||(t.loading?'Loading inspection…':t.signed?'Check-in complete.':t.data?'Ready for scrutineering.':'Vehicle data unavailable.');
+ $('scrut-status').textContent=t.message||t.recheckNotice||(t.loading?'Loading inspection…':t.signed?'Check-in complete.':t.data?'Ready for scrutineering.':'Vehicle data unavailable.');
  $('scrut-signature').textContent=t.signed?t.signed.signature:'';
  $('scrut-sign').textContent=t.pending?'Checking In…':guest?'Check In as Guest':'Check In';
  $('scrut-sign').disabled=!canSignTrack();$('scrut-sign').hidden=!!t.signed;
@@ -989,7 +996,7 @@ async function signTrack(createName=false){
   }
   if($('driver-name-dialog').open)$('driver-name-dialog').close();
   const signature=t.mode==='guest'?'Guest':t.data.driver.name;
-  const checkIn={mode:t.mode,signature,plate:t.data.vehicle.plate,declared:null,inspection:'automatic'};
+  const checkIn={mode:t.mode,signature,plate:t.data.vehicle.plate,declared:null,inspection:'automatic',inspectedSafety:{...t.data.safety,flag:t.data.safety.flag?{...t.data.safety.flag}:null}};
   // Optional future authenticated multiplayer adapter. Connection
   // preparation runs concurrently with the NPC checklist, but activation
   // is prohibited until all items pass. The current public app does not
@@ -1019,7 +1026,7 @@ async function signTrack(createName=false){
    t.multiplayerSession=session;activated=true;t.connection='Multiplayer connected.';
   }
   if(trackCheck!==t)return;
-  t.signed=checkIn;
+  t.signed=checkIn;t.recheckNotice='';
   t.message=t.mode==='guest'?'PASS — guest solo runs ready.':activated?'PASS — multiplayer ready.':'PASS — driver check-in complete.';
  }catch(e){
   if(trackCheck===t){t.message='Check-in could not be completed. Please retry.';if(t.mode==='driver')t.connection='Multiplayer access not granted.';if($('driver-name-dialog').open)$('driver-name-error').textContent=e.message==='That driver name is already taken.'?e.message:'Unable to save driver name. Please retry.';}
@@ -1031,14 +1038,25 @@ async function signTrack(createName=false){
 // Visit-local UI contract, not a server credential. Real multiplayer
 // readiness requires both physical inspection and activated transport.
 window.MMCTrack={
- getCheckIn(){const t=trackCheck.signed;return t?{...t}:null;},
+ getCheckIn(){const t=trackCheck.signed;return t?{...t,inspectedSafety:{...t.inspectedSafety,flag:t.inspectedSafety.flag?{...t.inspectedSafety.flag}:null}}:null;},
+ // This affects local UI/session only. The authoritative coordinator must
+ // persist the loss and revoke the visit independently before notifying us.
+ applySafetyDQ({plate,dq,kickOut}={}){
+  if(trackCheck.signed?.mode!=='driver'||trackCheck.signed.plate!==plate||dq!==true||kickOut!==true)return false;
+  resetTrackVisit();trackCheck.recheckNotice='Safety DQ — race lost. Repair the car, pass scrutineering and reconnect to multiplayer.';
+  if(scene==='scrutineering')renderTrackCheck();return true;
+ },
  isMultiplayerReady(){return !!(trackCheck.signed?.mode==='driver'&&trackCheck.multiplayerSession);},
  isBusy(){return trackCheck.pending||trackCheck.loading||$('driver-name-dialog').open;}
 };
 
 function show(name){
  const wasCollection=scene==='collection',wasParts=scene==='parts',wasService=scene==='service',wasShop=scene==='shop',wasTrackMap=scene==='track-map',wasScrutineering=scene==='scrutineering';
- if((name==='track-map'&&!wasTrackMap&&!wasScrutineering)||((wasTrackMap||wasScrutineering)&&name!=='track-map'&&name!=='scrutineering'))resetTrackVisit();
+ const wasPits=wasService&&serviceOrigin==='track-map',wasPitShop=wasShop&&shopOrigin==='service'&&serviceOrigin==='track-map';
+ const inTrackBefore=wasTrackMap||wasScrutineering||wasPits||wasPitShop;
+ const inTrackAfter=name==='track-map'||name==='scrutineering'||name==='service'&&serviceOrigin==='track-map'||name==='shop'&&shopOrigin==='service'&&serviceOrigin==='track-map';
+ if(inTrackBefore!==inTrackAfter)resetTrackVisit();
+ if(!inTrackAfter){serviceOrigin='garage';shopOrigin='map';}
  scene=name;game.dataset.scene=name;window.MMCMenu.setScene(name);onUpdateSceneChanged();
  const inGarage=name==='garage'||name==='collection';
  game.style.setProperty('--aspect',name==='map'||name==='track-map'?'1.333333':'1.5');
@@ -1049,7 +1067,7 @@ function show(name){
  if(inGarage){bg.src=L+'mum-and-dads-garage/garage.png';parkGarage(selected);status('');}
  if(name==='garage')renderGarageTotes();
  if(name==='map'){bg.src=L+'town-map/town-map.png';homeImage.src=H+'home-idle.png';home.dataset.down='false';status('');}
- if(name==='track-map'){bg.src=L+'racetrack/track-map.webp';status('');$(wasScrutineering?'track-scrutineering':'track-staging').focus({preventScroll:true});}
+ if(name==='track-map'){bg.src=L+'racetrack/track-map.webp';status('');$(wasScrutineering?'track-scrutineering':wasPits?'track-pits':'track-staging').focus({preventScroll:true});}
  if(name==='collection'){
   renderCollection();status('');void refreshPlate();
   const first=$('owned-cars').querySelector('button[aria-pressed="true"]');(first||collectionBack).focus({preventScroll:true});
@@ -1089,7 +1107,7 @@ $('transmission-back').addEventListener('click',cancelTransmission);
 keys.addEventListener('click',()=>{if(scene!=='garage'||busy||!state||buttonTimer)return;show('collection');});
 sky.addEventListener('click',()=>{if(scene!=='garage'||busy||!state||buttonTimer)return;drive(GARAGE.parkX,GARAGE.offscreenX,()=>show('map'));});
 shelves.addEventListener('click',()=>{});
-$('car-service').addEventListener('click',()=>{if(scene==='garage'&&!busy&&state&&selected&&!buttonTimer)show('service');});
+$('car-service').addEventListener('click',()=>{if(scene==='garage'&&!busy&&state&&selected&&!buttonTimer){serviceOrigin='garage';show('service');}});
 $('timing-close').addEventListener('click',closeTiming);
 $('timing-dialog').addEventListener('cancel',event=>{if(busy)event.preventDefault();});
 $('timing-dialog').addEventListener('close',()=>{timingDraft=null;timingMessage='';if(scene==='service'&&serviceSelection==='vehicle'&&!busy)renderServiceDiagnosis(selected);});
@@ -1111,17 +1129,20 @@ $('oil-choice-close').addEventListener('click',closeOilChoice);
 $('oil-choice-dialog').addEventListener('cancel',event=>{if(busy)event.preventDefault();});
 $('oil-choice-dialog').addEventListener('close',()=>{if(!busy&&scene==='service'){if(serviceSelection==='oil'&&oilServiceMessage==='Select an oil bottle.')oilServiceMessage='';if(componentChoice){componentChoice=null;componentServiceMessage='';}renderServiceDiagnosis(selected);}});
 for(const key of Object.keys(SERVICE_INSPECTION_TARGETS))$('inspect-'+key).addEventListener('click',()=>selectServiceTarget(key));
-$('service-back').addEventListener('click',()=>{if(scene==='service'&&!busy&&state)show('garage');});
-$('budget-shop-map').addEventListener('click',()=>{if(scene==='map'&&!busy&&state&&!buttonTimer)show('shop');});
-$('shop-back').addEventListener('click',()=>{if(scene==='shop'&&!busy)show('map');});
+$('service-back').addEventListener('click',()=>{if(scene==='service'&&!busy&&state)show(serviceOrigin==='track-map'?'track-map':'garage');});
+$('pit-parts').addEventListener('click',()=>{if(scene==='service'&&serviceOrigin==='track-map'&&!busy&&state){shopOrigin='service';show('shop');}});
+$('budget-shop-map').addEventListener('click',()=>{if(scene==='map'&&!busy&&state&&!buttonTimer){shopOrigin='map';show('shop');}});
+$('shop-back').addEventListener('click',()=>{if(scene==='shop'&&!busy)show(shopOrigin==='service'?'service':'map');});
 $('racetrack-map').addEventListener('click',()=>{
  if(scene==='map'&&!busy&&state&&!buttonTimer)show('track-map');
 });
 const trackDestinations={
  staging:{title:'Staging',message:'Track not open yet.'},
- timing:{title:'Timing',message:'Timing results will appear when racing is available.'},
- pits:{title:'Pit paddock',message:'Pit paddock is not open yet.'}
+ timing:{title:'Timing',message:'Timing results will appear when racing is available.'}
 };
+$('track-pits').addEventListener('click',()=>{
+ if(scene==='track-map'&&!busy&&state&&selected&&!buttonTimer&&!$('racetrack-dialog').open){serviceOrigin='track-map';show('service');}
+});
 let selectedTrackDestination=null;
 for(const [key,destination] of Object.entries(trackDestinations)){
  $('track-'+key).addEventListener('click',()=>{
@@ -1190,7 +1211,7 @@ function safeToUpdate(relog=false){const dialog=document.querySelector('dialog[o
 function updateDialog(){return $('major-update-dialog');}
 function majorDeferred(version){return majorSnooze?.version===version&&Date.now()<majorSnooze.until;}
 function makeUpdateUrl(version){const url=new URL('index.html',location.href);url.searchParams.set('v',version);url.searchParams.set('_reload',String(Date.now()));return url;}
-function saveForUpdate(){if(state){try{localStorage.setItem(SAVE,JSON.stringify(state));}catch{return false;}}try{sessionStorage.setItem(UPDATE_SCENE_KEY,scene);if(scene==='parts')sessionStorage.setItem(UPDATE_TOTE_KEY,partCategory);}catch{}return true;}
+function saveForUpdate(){if(state){try{localStorage.setItem(SAVE,JSON.stringify(state));}catch{return false;}}try{sessionStorage.setItem(UPDATE_SCENE_KEY,typeof serviceOrigin!=='undefined'&&serviceOrigin==='track-map'&&['service','shop'].includes(scene)?'track-map':scene);if(scene==='parts')sessionStorage.setItem(UPDATE_TOTE_KEY,partCategory);}catch{}return true;}
 function offerMajor(version){pendingMajor=version;$('major-update-message').textContent='V'+version+' is ready. Relog to start the new version.';$('major-update-status').textContent='';updateDialog().showModal();}
 function deferMajor(){if(relogInProgress)return;if(pendingMajor)majorSnooze={version:pendingMajor,until:Date.now()+MAJOR_REMINDER_MS};pendingMajor=null;updateDialog().close();}
 async function relogMajor(){if(relogInProgress||!pendingMajor)return;if(!safeToUpdate(true)){$('major-update-status').textContent='Reconnect and try again when the game is ready.';return;}if(!saveForUpdate()){$('major-update-status').textContent='Could not save progress. Try again before relogging.';return;}relogInProgress=true;updateReady=true;$('major-update-relog').disabled=true;$('major-update-later').disabled=true;$('major-update-status').textContent='Relogging…';try{await window.MMCAccount.relogForUpdate(makeUpdateUrl(pendingMajor).href);}catch(error){relogInProgress=false;updateReady=false;$('major-update-relog').disabled=false;$('major-update-later').disabled=false;$('major-update-status').textContent='Could not relog. Check your connection and try again.';}}

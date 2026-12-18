@@ -1282,7 +1282,7 @@ console.log('Basic ignition timing, stock reset, signed degree slider, save/canc
 
 // Purchase the universal starter bundle as a single
 // cash-and-stock transaction. Test universal fitment and retry boundaries.
-const {shopCatalog,createShopStore}=await import('./shop-v1.3.29.mjs');
+const {shopCatalog,createShopStore,venuePrice}=await import('./shop-v1.3.29.mjs');
 const shopStore=createShopStore({sdk:oilSdk,db:{},auth:oilAuth});
 const shopProfileKey='profiles/'+uid;
 oilDb.set(shopProfileKey,{id:model,cash:500,rep:0,transmission:'manual',createdAt:1});
@@ -1336,8 +1336,8 @@ await assert.rejects(shopStore.purchase(uid,model,'shop-pack'),/needs attention/
 assert.equal(oilDb.get(shopProfileKey).cash,500);
 oilDb.set(part('shop-headgasket'),savedBad);
 
-cg.window.MMCAccount.loadShop=()=>shopStore.load(uid,model);
-cg.window.MMCAccount.purchaseShopItem=(id)=>shopStore.purchase(uid,model,id);
+cg.window.MMCAccount.loadShop=(venue)=>shopStore.load(uid,model,venue);
+cg.window.MMCAccount.purchaseShopItem=(id,venue)=>shopStore.purchase(uid,model,id,venue);
 cg.scene='map';cg.busy=false;cg.selected=garageCars[0];
 callbacks['budget-shop-map:click']();assert.equal(cg.scene,'shop');
 while(cg.busy)await new Promise(resolve=>setTimeout(resolve,0));
@@ -1351,7 +1351,7 @@ assert.match(html,/id="budget-shop-map"[^>]*Torino/);assert.match(input,/shell.d
 assert.match(newRules,/shopOrderWritten/);assert.match(newRules,/d.cash == resource.data.cash - price/);
 assert.match(newRules,/request.resource.data.quantity == resource.data.quantity \+ 1/);
 assert.match(newRules,/shopStockWritten\(uid,'serviceStock','shop-headgasket'\)/);
-assert.match(newRules,/return sku == 'shop-pack' \? 120 : 0/);
+assert.match(newRules,/return sku == 'shop-pack' \? 120 : sku == 'pit-pack' \? 132 : 0/);
 console.log('Discount Auto Parts: universal bundle-only catalogue, five-item pack, atomic cash and stock, insufficient funds, concurrent purchases, service integration and Torino navigation checks passed.');
 
 // Map buttons share one responsive hitbox width; CSS artwork uses the matching
@@ -1390,7 +1390,7 @@ assert.equal(cg.$('track-map-layer').hidden,false);
 assert.equal(cg.bg.hidden,false);assert.equal(cg.bg.src,'locations/racetrack/track-map.webp');
 assert.equal(cg.home.hidden,true);assert.equal(cg.$('budget-shop-map').hidden,true);
 assert.equal(cg.$('options-toggle').disabled,false);
-for(const [key,title] of [['staging','Not checked in'],['timing','Timing'],['pits','Pit paddock']]){
+for(const [key,title] of [['staging','Not checked in'],['timing','Timing']]){
  callbacks['track-'+key+':click']();
  assert.equal(cg.$('racetrack-dialog').open,true);assert.equal(cg.$('racetrack-title').textContent,title);if(key==='staging')assert.match(cg.$('racetrack-status').textContent,/haven't checked in/);
  assert.ok(cg.$('racetrack-status').textContent);assert.equal(cg.scene,'track-map');
@@ -1398,6 +1398,32 @@ for(const [key,title] of [['staging','Not checked in'],['timing','Timing'],['pit
  callbacks['racetrack-close:click']();assert.equal(cg.$('racetrack-dialog').open,false);
  callbacks['racetrack-dialog:close']();
 }
+// Pits are available before check-in and reuse the actual town-shop
+// transactions at the owner-approved 10% surcharge with identical stock.
+assert.equal(venuePrice(120,'pits'),132);assert.equal(venuePrice(11,'pits'),13);
+assert.throws(()=>venuePrice(120,'invalid'),/Invalid/);
+assert.equal(shopCatalog(model,'pits')[0].id,'pit-pack');
+assert.equal(shopCatalog(model,'pits')[0].price,132);
+await assert.rejects(shopStore.purchase(uid,model,'shop-pack','pits'),/not available/);
+await assert.rejects(shopStore.purchase(uid,model,'pit-pack','town'),/not available/);
+callbacks['track-pits:click']();assert.equal(cg.scene,'service');
+assert.equal(cg.$('service-title').textContent,'Pits — Service & tuning');
+assert.equal(cg.$('pit-parts').hidden,false);assert.equal(cg.window.MMCTrack.getCheckIn(),null);
+callbacks['pit-parts:click']();while(cg.busy)await new Promise(resolve=>setTimeout(resolve,0));
+assert.equal(cg.scene,'shop');assert.equal(cg.$('shop-title').textContent,'Pit parts');
+assert.equal(cg.$('shop-buy').textContent,'Buy $132');
+assert.match(cg.$('shop-car').textContent,/10% surcharge/);
+const pitStockBefore=oilDb.get(part('shop-headgasket')).quantity;
+const pitCashBefore=cg.state.cash;
+await vm.runInNewContext('buyShopItem()',cg);
+assert.equal(cg.state.cash,pitCashBefore-132);
+assert.equal(oilDb.get(part('shop-headgasket')).quantity,pitStockBefore+1);
+assert.equal(oilDb.get(shopProfileKey).shopPurchase,'pit-pack');
+callbacks['shop-back:click']();assert.equal(cg.scene,'service');
+assert.equal(cg.$('pit-parts').hidden,false);
+callbacks['service-back:click']();assert.equal(cg.scene,'track-map');
+assert.equal(cg.$('track-map-layer').hidden,false);
+console.log('Pits: unchecked access, same service/tune UI, 10% surcharge, atomic purchase into the same totes and return path verified.');
 // Scrutineering is its own template scene, with real inspection and signatures.
 assert.match(html,/<section id="scrutineering" class="mmc-menu-screen" aria-label="Scrutineering" hidden><button id="scrutineering-back"/);
 assert.match(css,/#scrutineering\{[^}]*background:var\(--mmc-menu-backdrop\)/);
@@ -1502,9 +1528,19 @@ assert.equal(cg.window.MMCTrack.isMultiplayerReady(),true);
 callbacks['track-exit:click']();assert.equal(cg.scene,'scrutineering');
 callbacks['scrutineering-back:click']();assert.equal(cg.scene,'track-map');
 assert.equal(cg.$('scrutineering').hidden,true);assert.equal(cg.$('track-map-layer').hidden,false);
+callbacks['track-pits:click']();assert.equal(cg.scene,'service');assert.equal(cg.window.MMCTrack.isMultiplayerReady(),true);
+callbacks['pit-parts:click']();while(cg.busy)await flushTrack();assert.equal(cg.scene,'shop');assert.equal(cg.window.MMCTrack.isMultiplayerReady(),true);
+callbacks['shop-back:click']();callbacks['service-back:click']();assert.equal(cg.scene,'track-map');assert.equal(cg.window.MMCTrack.getCheckIn().signature,'Nick');assert.equal(closed,0);
 callbacks['track-staging:click']();assert.equal(cg.$('racetrack-title').textContent,'Staging');callbacks['racetrack-close:click']();callbacks['racetrack-dialog:close']();
 callbacks['track-scrutineering:click']();await flushTrack();assert.equal(cg.$('scrut-signature').textContent,'Nick');
-callbacks['scrutineering-back:click']();callbacks['track-exit:click']();
+assert.equal(cg.window.MMCTrack.applySafetyDQ({plate:'ZZZ-999',dq:true,kickOut:true}),false);
+assert.equal(cg.window.MMCTrack.applySafetyDQ({plate:stock.plate,dq:true,kickOut:true}),true);
+assert.equal(cg.window.MMCTrack.getCheckIn(),null);
+assert.match(cg.$('scrut-status').textContent,/race lost/);
+callbacks['scrutineering-back:click']();
+callbacks['track-staging:click']();assert.equal(cg.$('racetrack-title').textContent,'Not checked in');
+callbacks['racetrack-close:click']();callbacks['racetrack-dialog:close']();
+callbacks['track-exit:click']();
 assert.equal(cg.$('track-scrutineering').dataset.cleared,'false');assert.equal(cg.window.MMCTrack.getCheckIn(),null);assert.equal(closed,1);
 trackSpec=flagged;
 callbacks['racetrack-map:click']();callbacks['track-staging:click']();assert.equal(cg.$('racetrack-title').textContent,'Not checked in');
@@ -1532,7 +1568,7 @@ callbacks['scrutineering-back:click']();callbacks['track-exit:click']();callback
 failTrack=true;callbacks['track-scrutineering:click']();await flushTrack();
 assert.equal(cg.$('scrut-sign').disabled,true);assert.equal(cg.$('scrut-retry').hidden,false);
 failTrack=false;callbacks['scrutineering-back:click']();assert.equal(cg.scene,'track-map');
-assert.equal(cg.state.cash,380);
+assert.equal(cg.state.cash,248);
 console.log('NPC scrutineering: one-click sequential checks, automatic measured restrictions, concurrent multiplayer preparation/activation, failed cancellation, guest bypass, offline honesty, staged access and exit reset checked.');
 u=updateEnv({scene:'scrutineering'});await u.check();assert.equal(u.nav.length,1);assert.ok(u.saved.some(([key,value])=>key.startsWith('mmc-update-return-scene:')&&value==='scrutineering'));
 callbacks['track-exit:click']();assert.equal(cg.scene,'map');assert.equal(cg.$('track-map-layer').hidden,true);

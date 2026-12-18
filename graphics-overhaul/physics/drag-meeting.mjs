@@ -48,9 +48,23 @@ function verifyAdmission(spec,initial,admission){
  const safety=cleanTrackSafety(spec.plate,admission.safety);
  if(initial.mode==='driver'&&safety.parachutes!==(spec.launch.parachutes?.chutes.length??0))throw new RangeError('Fitted parachute count changed; recheck');
  const wear=Math.floor(Math.min(...WHEELS.map(k=>finite(initial.componentConditions[spec.damageBindings.tyres[k]],'saved tyre condition',0,1)))*100+1e-10);
- if(wear!==safety.tyreCondition)throw new RangeError('Tyre condition changed after inspection; recheck required');
- const inspection=admission.inspection==='automatic'?inspectTrackVehicleAutomatic(initial.mode,safety):inspectTrackVehicle(initial.mode,safety,admission.declared);
+ if(wear!==safety.tyreCondition)throw new RangeError('Actual tyre condition does not match fitted car');
+ // A previously passed visit may retain that pass after pit changes.
+ // The coordinator must supply the verified inspection snapshot separately
+ // from the CURRENT fitted equipment and must reject revoked visit IDs.
+ // Do not silently reuse a snapshot if a new measured DQ flag exists.
+ if(spec.launch.shutdownCourse.track.requiresScrutineering===false){
+  if(initial.mode==='driver'&&(typeof admission.driverName!=='string'||!admission.driverName.trim()))throw new RangeError('Signed driver profile required');
+  return safety;
+ }
+ const inspected=admission.inspectedSafety?cleanTrackSafety(spec.plate,admission.inspectedSafety):safety;
+ if(admission.inspectedSafety?.plate!==undefined&&admission.inspectedSafety.plate!==spec.plate)throw new RangeError('Inspection belongs to different car');
+ if(JSON.stringify(inspected.flag)!==JSON.stringify(safety.flag))throw new RangeError('Safety restriction changed; recheck required');
+ const inspection=admission.inspection==='automatic'?inspectTrackVehicleAutomatic(initial.mode,inspected):inspectTrackVehicle(initial.mode,inspected,admission.declared);
  if(Object.values(inspection).some(v=>!v.pass))throw new RangeError('Scrutineering not passed');
+ // Race-time safety uses actual fitment, not the old inspected snapshot.
+ // A worn tyre is physically simulated at its current condition. The 50%
+ // limit is checked at tech, not a magic new failure every time wear changes.
  if(initial.mode==='driver'&&(typeof admission.driverName!=='string'||!admission.driverName.trim()))throw new RangeError('Signed driver profile required');
  return safety;
 }
@@ -84,7 +98,9 @@ function recordSafety(s,id,timeS){
  }
  // Truncate hundredths at the threshold (9.999 still under 10.00). Use
  // unrounded trap MPH for exact cage/chute eligibility cutoffs.
- l.safetyOutcome=evaluateTrackRun(s.timing.mode,l.safety,{etHundredths:Math.max(1,Math.floor(tl.finish.etS*100+EPS)),trapMph:tl.finish.trapMph});
+ l.safetyOutcome=l.spec.launch.shutdownCourse.track.requiresScrutineering===false
+  ?{dq:false,kickOut:false,rewards:s.timing.mode==='driver',damage:s.timing.mode==='driver',flag:l.safety.flag}
+  :evaluateTrackRun(s.timing.mode,l.safety,{etHundredths:Math.max(1,Math.floor(tl.finish.etS*100+EPS)),trapMph:tl.finish.trapMph});
  return l.safetyOutcome.dq;
 }
 function oneMeetingStep(previous,controls){
@@ -172,7 +188,12 @@ export function dragMeetingResult(meeting){
   if(lane.car.phase==='impact')return false;
   return lane.car.phase==='stopped'||t.fouls.length>0&&t.departedAtS===null&&lane.stationaryS>=lane.spec.launch.shutdownCourse.stopDwellS;
  });
- return {decided,winnerLaneId:decided?winner:null,slips,finalSlipReady,
+ // Official loss and recheck disposition are explicit on the final slip.
+ // A safety DQ counts as a loss even when BOTH lanes are disqualified.
+ const driverOutcomes=Object.fromEntries(slips.map(l=>[l.laneId,finalSlipReady&&timing.mode==='driver'&&ids.length===2?
+  {outcome:l.dq?'loss':winner===l.laneId?'win':winner!==null?'loss':'tie',requiresRecheck:l.kickOut===true,revokeMultiplayer:l.kickOut===true,
+   rewardsCandidate:winner===l.laneId&&!l.dq}:null]));
+ return {decided,winnerLaneId:decided?winner:null,slips,finalSlipReady,driverOutcomes,
   // Never grant money or EXP on this untrusted simulator. A validated
   // paired official win is merely eligible for the future backend.
   rewardCandidate:finalSlipReady&&timing.mode==='driver'&&winner!==null,

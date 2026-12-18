@@ -106,3 +106,11 @@ assert.equal(dragMeetingResult(syntheticMeeting('heads-up',{etS:10,clockS:12},{e
 assert.equal(dragMeetingResult(syntheticMeeting('bracket',{etS:10,clockS:11,dialInS:10.1},{etS:10.5,clockS:11.5,dialInS:10.4})).winnerLaneId,'right');
 const bothFoul=dragMeetingResult(syntheticMeeting('heads-up',{etS:10,clockS:11,fouls:[{reason:'red-light'}]},{etS:10.2,clockS:11.2,fouls:[{reason:'centerline'}]}));
 assert.equal(bothFoul.winnerLaneId,null);assert.equal(bothFoul.rewardCandidate,false);assert.equal(bothFoul.rewardsAllowed,false);
+
+assert.equal(bothFoul.driverOutcomes.left.outcome,'loss');
+assert.equal(bothFoul.driverOutcomes.right.outcome,'loss');
+const safetyMeeting=syntheticMeeting('heads-up',{etS:9.99,clockS:11,fouls:[{reason:'scrutineering'}]},{etS:10.2,clockS:11.2});
+safetyMeeting.lanes.left.safetyOutcome={dq:true,kickOut:true,flag:{etHundredths:999,trapMph:140}};
+const safetyResult=dragMeetingResult(safetyMeeting);
+assert.deepEqual(safetyResult.driverOutcomes.left,{outcome:'loss',requiresRecheck:true,revokeMultiplayer:true,rewardsCandidate:false});
+assert.equal(safetyResult.driverOutcomes.right.outcome,'win');

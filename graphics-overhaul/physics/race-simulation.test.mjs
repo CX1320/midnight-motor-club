@@ -179,7 +179,12 @@ if(process.argv.includes('--full-pass')){
 // Exercise the real powertrain and front-wheel beam geometry, rather than
 // synthetic position samples alone. Race hold is a driver brake/clutch input.
 const dragSpec=defineDragTiming(track,{treeType:'pro',stageBeamHeightM:.05,stageHoldS:2,approachGapM:.10});
-const startMeeting=sp=>initialDragMeeting(dragSpec,{mode:'driver',participants:[{spec:sp,initial:{mode:'driver',componentConditions:Object.fromEntries(Object.keys(sp.damageManifest.eligible).map(k=>[k,1])),service,temperature:temp,engineRpm:3000},admission:{mode:'driver',driverName:'Fixture A',safety:{plate:'TST-001',cage:'none',parachutes:1,tyreCondition:100,flag:null},declared:null,inspection:'automatic'}}]});
+const startMeeting=(sp,admissionOverrides={})=>initialDragMeeting(dragSpec,{mode:'driver',participants:[{spec:sp,initial:{mode:'driver',componentConditions:Object.fromEntries(Object.keys(sp.damageManifest.eligible).map(k=>[k,1])),service,temperature:temp,engineRpm:3000},admission:{mode:'driver',driverName:'Fixture A',safety:{plate:'TST-001',cage:'none',parachutes:1,tyreCondition:100,flag:null},declared:null,inspection:'automatic',...admissionOverrides}}]});
+const actualSafety={plate:'TST-001',cage:'none',parachutes:1,tyreCondition:100,flag:{etHundredths:999,trapMph:140}};
+const inspectedSafety={...actualSafety,cage:'8.50'};
+assert.throws(()=>startMeeting(spec,{safety:actualSafety}),/Scrutineering not passed/);
+assert.equal(startMeeting(spec,{safety:actualSafety,inspectedSafety}).lanes.left.safety.cage,'none');
+assert.throws(()=>startMeeting(spec,{safety:{...actualSafety,flag:{etHundredths:849,trapMph:140}},inspectedSafety}),/restriction changed/);
 let meeting=startMeeting(spec);
 assert.equal(meetingLaneView(meeting,'left').tree.preStage,false);
 const initialDistance=meeting.lanes.left.car.launch.planar.distanceM;

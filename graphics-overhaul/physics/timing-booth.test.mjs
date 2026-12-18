@@ -28,6 +28,7 @@ const makeRace=({raceId='global-race-1',when=now-1000,left={},right={},distanceM
  return {queue,matchId:'race-0',meeting,raceId,raceStartedAtMs:when-14000,verifiedAtMs:when+11000,modelCatalog:catalog};
 };
 const extract=args=>verifiedMultiplayerRuns(makeRace(args));
+const nonTrack=makeRace();nonTrack.queue.track.requiresScrutineering=false;assert.deepEqual(verifiedMultiplayerRuns(nonTrack),[]);
 const clean=extract({when:now-20_000});assert.equal(clean.length,2);
 assert.equal(clean[0].won,true);assert.equal(clean[1].won,false,'legal losing pass counts');
 assert.equal(clean[0].etMs,12000);assert.equal(clean[0].finishAtMs,now-20_000);

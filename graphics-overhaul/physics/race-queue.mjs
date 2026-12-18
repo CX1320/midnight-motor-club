@@ -4,13 +4,15 @@
 import {assignDragLanes} from './drag-meeting.mjs';
 const formats=['solo','heads-up','bracket'];
 const validText=(v,n)=>{if(typeof v!=='string'||!v.trim())throw new RangeError('Missing '+n);return v;};
-export function initialRaceQueue(track){
+export function initialRaceQueue(track,{allowedFormats=formats}={}){
  if(track?.lanes?.length!==2)throw new RangeError('Queue requires a two-lane strip');
- return {track,nextSequence:0,nextMatch:0,waiting:[],active:null};
+ if(!Array.isArray(allowedFormats)||!allowedFormats.length||allowedFormats.some(f=>!formats.includes(f))||new Set(allowedFormats).size!==allowedFormats.length)throw new RangeError('Invalid queue race formats');
+ return {track,allowedFormats:[...allowedFormats],nextSequence:0,nextMatch:0,waiting:[],active:null};
 }
 export function joinRaceQueue(queue,{accountId,entryId,driverName,plate,mode,format}){
  for(const [k,v] of Object.entries({accountId,entryId,driverName,plate}))validText(v,k);
  if(!['guest','driver'].includes(mode)||!formats.includes(format)||mode==='guest'&&format!=='solo')throw new RangeError('Invalid queue race type');
+ if(!(queue.allowedFormats??formats).includes(format))throw new RangeError('Race format is not enabled in this queue');
  if(!/^[A-Z]{3}-[0-9]{3}$/.test(plate))throw new RangeError('Invalid queued plate');
  const all=[...queue.waiting,...(queue.active?.entries??[])];
  if(all.some(e=>e.accountId===accountId||e.entryId===entryId||e.plate===plate))throw new RangeError('Driver or car is already in queue');

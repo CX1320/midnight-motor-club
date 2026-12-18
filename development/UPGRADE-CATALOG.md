@@ -53,3 +53,15 @@ Catalog contents may be read by authenticated players; no private information.
   tests only. Firebase emulator/rule compilation and adversarial transaction
   tests must pass before requesting a one-time rules publication. No console
   changes, production data changes, or live updates performed.
+
+
+## Pit-shop pricing
+
+The existing universal consumables pack costs 10% extra when purchased in the
+pits ($132 versus $120 in town). Future generic catalog purchases must use the
+same venue pricing policy, rounding whole-dollar totals up. The trusted
+coordinator must determine the player's venue and price; never trust a
+client-selected town/pit label as authorization to avoid the surcharge. Keep
+base prices in the catalog and derive venue prices without individual rules per
+part. The generic upgrade adapter and rules candidate are still town-price-only
+until this authoritative integration is complete.

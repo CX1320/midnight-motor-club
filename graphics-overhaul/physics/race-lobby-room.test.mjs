@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict';
-import {initialRaceLobbyRoom,enterRaceLobby,leaveRaceLobby,postRaceLobbyChat,raceLobbyRoomView,trackVisitMode,raceEntryDestination,LOBBY_CHAT_HISTORY} from './race-lobby-room.mjs';
+import {initialPublicTrackLobby,initialRaceLobbyRoom,enterRaceLobby,leaveRaceLobby,postRaceLobbyChat,raceLobbyRoomView,trackVisitMode,raceEntryDestination,LOBBY_CHAT_HISTORY} from './race-lobby-room.mjs';
 import {initialRaceQueue,joinRaceQueue,callNextRace} from './race-queue.mjs';
 const check=(signature,plate='TST-001')=>({mode:'driver',signature,plate,declared:{etHundredths:1400,trapMph:100}});
 const guest={mode:'guest',signature:'Guest',plate:'TST-001',declared:null};
@@ -58,3 +58,24 @@ assert.ok(!JSON.stringify(view).includes('private-a'));
 const solo=joinRaceQueue(initialRaceQueue(track),join('a','Alice','TST-001','solo','guest'));
 assert.throws(()=>raceLobbyRoomView(room,solo,'private-a'),/separate staging/);
 console.log('Multiplayer check-in gate, guest bypass, roster, queue, chat identity, message cap, flood control and room isolation verified.');
+
+// Venue eligibility is independent of head-up/bracket race format.
+for(const format of ['heads-up','bracket']){
+ assert.equal(raceEntryDestination({checkIn:null,format,requiresScrutineering:false}),'multiplayer-lobby');
+ assert.equal(raceEntryDestination({checkIn:null,format,requiresScrutineering:true}),'scrutineering');
+}
+assert.equal(raceEntryDestination({checkIn:null,format:'solo',requiresScrutineering:false}),'solo-staging');
+const streetRoom=enterRaceLobby(initialRaceLobbyRoom('street',{requiresScrutineering:false}),{accountId:'private-a',driverName:'Alice'});
+const streetQueue=joinRaceQueue(initialRaceQueue({...track,requiresScrutineering:false}),join('a','Alice','TST-001','bracket'));
+assert.equal(raceLobbyRoomView(streetRoom,streetQueue,'private-a').position,1);
+assert.throws(()=>raceLobbyRoomView(streetRoom,queue,'private-a'),/venue policy mismatch/);
+
+// First release: single public heads-up room, no artificial 20-player cap.
+const publicLobby=initialPublicTrackLobby({...track,requiresScrutineering:true});
+assert.equal(publicLobby.room.roomId,'quarter-heads-up');
+assert.deepEqual(publicLobby.room.allowedFormats,['heads-up']);
+assert.throws(()=>joinRaceQueue(publicLobby.queue,join('a','Alice','TST-001','bracket')),/not enabled/);
+assert.throws(()=>joinRaceQueue(publicLobby.queue,join('a','Alice','TST-001','solo','guest')),/not enabled/);
+assert.throws(()=>initialPublicTrackLobby({...track,requiresScrutineering:false}),/tech policy/);
+for(let i=0;i<21;i++)publicLobby.room=enter(publicLobby.room,'pub-'+i,'Driver'+i,'AAA-'+String(i+100));
+assert.equal(raceLobbyRoomView(publicLobby.room,publicLobby.queue,'pub-0').roster.length,21);

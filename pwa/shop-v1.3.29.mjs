@@ -3,7 +3,11 @@ import {cleanOilStock} from './oil-v1.3.29.mjs';
 import {cleanServiceStock} from './service-v1.3.29.mjs';
 // Game economy: prices are original starter-shop values, not retail quotes.
 const MODELS=['01','02','03'];
-const PACK_ID='shop-pack';
+const PACK_ID='shop-pack',PIT_PACK_ID='pit-pack',BASE_PACK_PRICE=120;
+export function venuePrice(price,venue='town'){
+ if(!Number.isSafeInteger(price)||price<0||price>1e9||!['town','pits'].includes(venue))throw Error('Invalid shop price or venue');
+ return venue==='pits'?Math.ceil(price*11/10):price;
+}
 // The five delivered items share account-wide stock IDs, independent of car.
 function packGoods(){
  const part=(id,name,kind,type,appearance='')=>({
@@ -18,25 +22,25 @@ function packGoods(){
   part('headgasket','Stock head gasket','headgasket','Head gaskets')
  ];
 }
-export function shopCatalog(model){
+export function shopCatalog(model,venue='town'){
  if(!MODELS.includes(model))throw Error('Select your owned car');
- return [{id:PACK_ID,name:'Consumables Pack',price:120,type:'Service packs',
+ return [{id:venue==='pits'?PIT_PACK_ID:PACK_ID,name:'Consumables Pack',price:venuePrice(BASE_PACK_PRICE,venue),type:'Service packs',
   contents:packGoods().map(x=>x.id),
   description:'Universal fitment: 5 L engine oil, coolant, stock air filter, spark plug set and stock head gasket.'}];
 }
 export function createShopStore({sdk,db,auth,deadline=p=>p}){
  function verify(uid,model){if(!uid||auth.currentUser?.uid!==uid)throw Error('Player account changed');if(!MODELS.includes(model))throw Error('Invalid car model');}
- async function load(uid,model){
+ async function load(uid,model,venue='town'){
   verify(uid,model);
   const snap=await deadline(sdk.getDocFromServer(sdk.doc(db,'profiles',uid)));
   verify(uid,model);
   if(!snap.exists())throw Error('Player profile unavailable');
   const profile=cleanProfile(snap.data());if(profile.id!==model)throw Error('Owned car changed');
-  return {profile,items:shopCatalog(model).map(({collection,fields,...item})=>({...item}))};
+  return {profile,items:shopCatalog(model,venue).map(({collection,fields,...item})=>({...item}))};
  }
- async function purchase(uid,model,id){
+ async function purchase(uid,model,id,venue='town'){
   verify(uid,model);
-  const catalog=shopCatalog(model),item=catalog.find(x=>x.id===id);
+  const catalog=shopCatalog(model,venue),item=catalog.find(x=>x.id===id);
   if(!item)throw Error('Item not available for your car');
   const goods=packGoods();
   const profileRef=sdk.doc(db,'profiles',uid);

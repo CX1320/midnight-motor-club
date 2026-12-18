@@ -6,21 +6,26 @@ Owner decision: finish every racetrack area before the next live major update. N
 - [x] Live town-to-track map and four location buttons, existing MMC artwork and chrome.
 - [x] Development NPC loading-style inspection, one Check In button; permanent named driver or guest, current safety records, sequential cage/chute/tyre checks, pass/fail/exempt.
 - [x] Development staging gate: unchecked staging opens existing small MMC "Not checked in" dialog. Pits and timing are ungated. Successful visit shows green scrutineering surround; leaving/rechecking clears the pass.
-- [ ] Keep the visit alive while moving between actual track scenes, including pits, timing, lobby and race. End/close multiplayer session on track exit, account change or check-in mode change.
+- [x] Development visit survives the pits, pit shop and track map. Leaving track or safety DQ closes the local multiplayer-session handle.
+- [ ] Complete visit lifetime across actual timing, lobby, race, account changes and the trusted online coordinator.
 - [ ] Real authenticated multiplayer session preparation while inspection runs, activated only after successful inspection. Revalidate eligibility when the car/fitment changes. Guest goes directly to solo staging, no real multiplayer room.
 
 ## Pits
-- [ ] Connect the existing service, inventory and diagnosis menu to pits; correct return destination and track-visit lifetime.
+- [x] Development pits connect the existing service, inventory and diagnosis menu; direct purchases in pits are 10% extra (whole dollars rounded up), same totes, correct return destination and visit lifetime.
 - [ ] Persist damage, repairs, usable stock, component replacement and write-off paid rebuild using trusted transactions. No free repair or damage repair in guest practice.
 - [ ] Wire fitted upgrades and available tuning (tyre pressures, ratios, ignition and other hardware-supported adjustments) to actual race build; no invented or universal adjustments for unfitted parts.
-- [ ] Define in-track servicing/recheck workflow with owner if safety-related changes invalidate inspection; preserve known safety restriction. A DQ car cannot resume official racing before meeting requirements.
+- [x] Owner-approved pit changes preserve the current inspection. Running beyond actual fitted safety equipment limits is DQ, counts as a loss, no record/reward, requires multiplayer relog and retech. Development meeting result and local visit revocation tested.
+- [ ] Persist the actual safety flag, loss and session revocation authoritatively; reject a revoked visit even if the client keeps an old copy.
 
 ## Multiplayer lobby and race coordinator
 - [x] Development lobby/queue/roster/chat prototype; ready-pair FIFO, lane selection/coin rule, original race-call sound, spectator projection, private dial-in.
 - [ ] Authenticated room presence, transport, trusted matchmaking/coordinator, global match IDs, one race per strip, authoritative lane toss, queue cancellation and choice timeout.
 - [ ] Live chat/presence, moderation (mute/report, rate limits), disconnect cleanup, reconnect/rejoin and browser-background edge cases.
 - [ ] Mount real lobby using shared MMC menu, actual spectator race view, player list, queue and chat. Race call interrupts spectating.
-- [ ] Decide entry selection and public race modes (heads-up/bracket), dial-in workflow, payout/EXP and SC rules with owner before enabling official progression.
+- [x] Owner-approved first release: one public heads-up lobby for all checked-in drivers, one active race per strip; expected early concurrency ~20 players, not a hard cap. Development room and queue reject other formats for this initial public room. Guest remains separate solo staging.
+- [ ] Decide payout/EXP and SC rules with owner before enabling official progression.
+- [x] Venue-specific tech policy is separate from match format. Future street/non-track venues can omit scrutineering; official track leaderboards retain the valid multiplayer track-only rule.
+- [ ] Future scope (not a launch dependency): bracket, tournaments and King of the Hill on both street and track. Add competition coordinators over the shared heads-up/bracket match engine; venue-specific entry, records, rewards and event rules will be decided when introduced.
 
 ## Race and presentation
 - [x] Development physics/beam timing foundation, common clock, manual staging, 7-second double-bulb deadline, pro/sportsman tree, QTE, drivetrain/brakes/tyres, basic first impact, sand trap and timed slip projection.
@@ -35,7 +40,7 @@ Owner decision: finish every racetrack area before the next live major update. N
 - [ ] Authoritative global journal, indexed read-only public boards, model catalog mapping and final UI mounted. Record only completed valid multiplayer times; no client writes, spoofed time slip or duplicate race. Decide bracket-breakout leaderboard eligibility with owner if needed.
 
 ## Persistence, security and acceptance
-- [ ] Server-authoritative results, prize/EXP/SC, safety lockout, parts and repair transaction storage; generic revisioned upgrade catalog/rules enabling future compatible content without new per-part rules. Validate revised rules and all access paths, deploy only when approved.
+- [ ] Server-authoritative results, prize/EXP/SC, safety lockout, parts and repair transaction storage; generic revisioned upgrade catalog/rules enabling future compatible content without new per-part rules. Validate revised rules and all access paths, enforce trusted venue pricing (including new catalog parts), deploy only when approved.
 - [ ] Complete actual local and multiplayer runs for guest, valid player, red light, timeouts, DQ, boundary/crash, breakage, recovery, shutdown, recheck/exit, legal losing record, leaderboard expiry and race queue. Verify no reward/record for invalid or guest runs.
 - [ ] Automated regression pass, browser/device runtime and network performance (Steam Deck desktop/controller, keyboard/touch, landscape/portrait). Owner playtests visual and gameplay behavior. Ensure no stale PWA assets, versioned entry scripts, candidate major update/relogin behavior and no save/account corruption.
 - [ ] Only after the whole list is resolved, owner approval and explicit SHIP: publish the major release, not partial development modules.

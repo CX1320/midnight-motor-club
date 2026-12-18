@@ -31,6 +31,7 @@ export function verifiedMultiplayerRuns({queue,matchId,meeting,raceId,raceStarte
  // The room-local match ID repeats between rooms, hence the distinct
  // globally unique race ID assigned by the authoritative coordinator.
  const a=queue.active;
+ if(queue.track.requiresScrutineering===false)return [];
  if(!a||a.matchId!==matchId||a.status!=='racing'||a.entries.length!==2||a.entries.some(e=>e.mode!=='driver'||!['heads-up','bracket'].includes(e.format)))return [];
  if(meeting.timing.mode!=='driver'||Object.keys(meeting.lanes).length!==2)return [];
  text(raceId,'global race ID');timestamp(raceStartedAtMs,'race start');timestamp(verifiedAtMs,'verification time');
