@@ -64,3 +64,6 @@ The revised V1.3.6 includes a 0–100% device-local master volume slider in Sett
 
 ## Louder UI click (V1.3.7)
 Increase the original 35 ms click waveform amplitude by 4× (approximately +12 dB) with a peak ceiling at 0.8. Keep the sound shape, menu-only gating, on/off and 0–100% master volume preference unchanged.
+
+## Garage car diagnosis menu (V1.3.8)
+Clicking the parked car itself opens Service & Repairs. The transparent hotspot follows the car silhouette and is disabled during garage movement or other scenes. Use the original MMC chrome and shared neutral menu backdrop. Show a compact diagnosis list beside the approved front three-quarter preview, vehicle name and permanent registration. Display the actual available service supply (Dad's old oil, 5 L) without exposing unlimited use. The current release is read-only: no invented damaged parts, hypothetical repair costs, oil changes, repair transactions, cash deductions or new Firestore rules. An optional future account-owned diagnosis adapter can supply actual recorded fault data keyed by vehicle registration; until then indicate that wear tracking is not active. Close via X, Escape or controller B and return focus to the car. Safe patch refresh restores the diagnosis scene.
