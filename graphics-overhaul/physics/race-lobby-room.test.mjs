@@ -6,6 +6,8 @@ const guest={mode:'guest',signature:'Guest',plate:'TST-001',declared:null};
 assert.equal(trackVisitMode(null),'unchecked');
 assert.equal(trackVisitMode(guest),'singleplayer');
 assert.equal(trackVisitMode(check('Alice')),'multiplayer');
+assert.equal(trackVisitMode({...check('Alice'),declared:null,inspection:'automatic'}),'multiplayer');
+assert.throws(()=>trackVisitMode({...check('Alice'),declared:null}),/check-in/);
 assert.equal(raceEntryDestination({checkIn:null,format:'heads-up'}),'scrutineering');
 assert.equal(raceEntryDestination({checkIn:guest,format:'solo'}),'solo-staging');
 assert.equal(raceEntryDestination({checkIn:check('Alice'),format:'heads-up'}),'multiplayer-lobby');

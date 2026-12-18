@@ -18,8 +18,9 @@ export function trackVisitMode(checkIn){
  if(!/^[A-Z]{3}-[0-9]{3}$/.test(checkIn.plate))throw new RangeError('Valid track check-in required');
  if(checkIn.mode==='guest'&&checkIn.signature==='Guest'&&checkIn.declared===null)return 'singleplayer';
  if(checkIn.mode==='driver'&&cleanDriverName(checkIn.signature).name===checkIn.signature
-   &&Number.isSafeInteger(checkIn.declared?.etHundredths)&&checkIn.declared.etHundredths>0
-   &&Number.isFinite(checkIn.declared.trapMph)&&checkIn.declared.trapMph>0)return 'multiplayer';
+   &&((checkIn.inspection==='automatic'&&checkIn.declared===null)
+   ||Number.isSafeInteger(checkIn.declared?.etHundredths)&&checkIn.declared.etHundredths>0
+   &&Number.isFinite(checkIn.declared.trapMph)&&checkIn.declared.trapMph>0))return 'multiplayer';
  throw new RangeError('Valid track check-in required');
 }
 export function raceEntryDestination({checkIn,format}){

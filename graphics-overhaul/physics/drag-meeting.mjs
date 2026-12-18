@@ -4,7 +4,7 @@ import {tyreVerticalProperties,warmGaugePressurePa,WHEELS} from './tyre.mjs';
 import {initialRaceSimulation,advanceRaceSimulationStep,raceSimulationReport} from './race-simulation.mjs';
 import {initialDragTiming,advanceDragTiming,dragTreeView,timingSlip} from './drag-timing.mjs';
 import {recordStreetCredEvent} from './street-cred.mjs';
-import {inspectTrackVehicle,evaluateTrackRun,cleanTrackSafety} from '../../pwa/scrutineering-v1.3.28.mjs';
+import {inspectTrackVehicle,inspectTrackVehicleAutomatic,evaluateTrackRun,cleanTrackSafety} from '../../pwa/scrutineering-v1.3.29.mjs';
 const EPS=1e-9;
 const finite=(v,n,min=-Infinity,max=Infinity)=>{if(!Number.isFinite(v)||v<min||v>max)throw new RangeError('Invalid '+n);return v;};
 export function assignDragLanes(track,{driverA,driverB=null,choiceA,choiceB=null,coinBit}){
@@ -49,7 +49,7 @@ function verifyAdmission(spec,initial,admission){
  if(initial.mode==='driver'&&safety.parachutes!==(spec.launch.parachutes?.chutes.length??0))throw new RangeError('Fitted parachute count changed; recheck');
  const wear=Math.floor(Math.min(...WHEELS.map(k=>finite(initial.componentConditions[spec.damageBindings.tyres[k]],'saved tyre condition',0,1)))*100+1e-10);
  if(wear!==safety.tyreCondition)throw new RangeError('Tyre condition changed after inspection; recheck required');
- const inspection=inspectTrackVehicle(initial.mode,safety,admission.declared);
+ const inspection=admission.inspection==='automatic'?inspectTrackVehicleAutomatic(initial.mode,safety):inspectTrackVehicle(initial.mode,safety,admission.declared);
  if(Object.values(inspection).some(v=>!v.pass))throw new RangeError('Scrutineering not passed');
  if(initial.mode==='driver'&&(typeof admission.driverName!=='string'||!admission.driverName.trim()))throw new RangeError('Signed driver profile required');
  return safety;
