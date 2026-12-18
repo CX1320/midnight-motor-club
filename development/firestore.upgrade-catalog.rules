@@ -1,0 +1,488 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+    match /players/{uid} {
+      function isGoogleOwner() {
+        return request.auth != null && request.auth.uid == uid
+          && request.auth.token.firebase.sign_in_provider == 'google.com'
+          && request.auth.token.email_verified == true;
+      }
+      function validActivity() {
+        return request.resource.data.keys().hasAll(['lastSeen', 'version'])
+          && request.resource.data.keys().hasOnly(['lastSeen', 'version'])
+          && request.resource.data.lastSeen == request.time
+          && request.resource.data.version is string
+          && request.resource.data.version.size() <= 20;
+      }
+      allow create, update: if isGoogleOwner() && validActivity();
+      allow get, list, delete: if false;
+    }
+    match /profiles/{uid} {
+      function isGoogleOwner() {
+        return request.auth != null && request.auth.uid == uid
+          && request.auth.token.firebase.sign_in_provider == 'google.com'
+          && request.auth.token.email_verified == true;
+      }
+      function validTransmission(value) {
+        return value in ['automatic','manual'];
+      }
+      function validProfile() {
+        return request.resource.data.keys().hasAll(['id','cash','rep','createdAt'])
+          && request.resource.data.keys().hasOnly(['id','cash','rep','createdAt','transmission'])
+          && (!request.resource.data.keys().hasAny(['transmission']) || validTransmission(request.resource.data.transmission))
+          && request.resource.data.id in ['01','02','03']
+          && (request.resource.data.cash is int || request.resource.data.cash is float)
+          && (request.resource.data.rep is int || request.resource.data.rep is float)
+          && request.resource.data.cash >= 0 && request.resource.data.cash <= 1000000000000
+          && request.resource.data.rep >= 0 && request.resource.data.rep <= 1000000000000
+          && request.resource.data.createdAt == request.time;
+      }
+      allow get: if isGoogleOwner();
+      allow create: if isGoogleOwner() && validProfile();
+      // Existing profiles may add this field once, without changing anything else.
+      allow update: if isGoogleOwner()
+        && !resource.data.keys().hasAny(['transmission'])
+        && request.resource.data.keys().hasAll(['transmission'])
+        && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['transmission'])
+        && validTransmission(request.resource.data.transmission);
+      allow update: if isGoogleOwner() && validShopPurchase();
+      allow update: if isGoogleOwner() && validUpgradePurchase(uid);
+      function validShopPurchase() {
+        let d = request.resource.data;
+        let price = shopPrice(d.shopPurchase);
+        return d.diff(resource.data).affectedKeys().hasOnly(['cash','shopPurchase','shopPurchaseAt'])
+          && d.keys().hasAll(['cash','shopPurchase','shopPurchaseAt'])
+          && d.shopPurchaseAt == request.time && price > 0
+          && d.cash == resource.data.cash - price && d.cash >= 0
+          && shopOrderWritten(uid,d.shopPurchase);
+      }
+      allow delete, list: if false;
+    }
+    function verifiedGoogle() {
+      return request.auth != null
+        && request.auth.token.firebase.sign_in_provider == 'google.com'
+        && request.auth.token.email_verified == true;
+    }
+    function validPlate(plate) {
+      return plate is string && plate.matches('^[A-Z]{3}-[0-9]{3}$');
+    }
+    match /starterVehicles/{uid} {
+      function validStarterVehicle() {
+        let plate = request.resource.data.plate;
+        return request.resource.data.keys().hasAll(['modelId','plate','createdAt'])
+          && request.resource.data.keys().hasOnly(['modelId','plate','createdAt'])
+          && validPlate(plate)
+          && request.resource.data.modelId == get(/databases/$(database)/documents/profiles/$(uid)).data.id
+          && request.resource.data.createdAt == request.time
+          && !exists(/databases/$(database)/documents/vehiclePlates/$(plate))
+          && getAfter(/databases/$(database)/documents/vehiclePlates/$(plate)).data.issuedAt == request.time;
+      }
+      allow get: if verifiedGoogle() && request.auth.uid == uid;
+      allow create: if verifiedGoogle() && request.auth.uid == uid && validStarterVehicle();
+      allow update, delete, list: if false;
+    }
+    match /vehiclePlates/{plate} {
+      // Registry contains only issuedAt, never an account ID or other player data.
+      function pairedStarter() {
+        let uid = request.auth.uid;
+        let starter = /databases/$(database)/documents/starterVehicles/$(uid);
+        return !exists(starter)
+          && getAfter(starter).data.plate == plate
+          && getAfter(starter).data.createdAt == request.time;
+      }
+      allow get: if verifiedGoogle();
+      allow create: if verifiedGoogle() && validPlate(plate)
+        && request.resource.data.keys().hasAll(['issuedAt'])
+        && request.resource.data.keys().hasOnly(['issuedAt'])
+        && request.resource.data.issuedAt == request.time
+        && pairedStarter();
+      allow update, delete, list: if false;
+    }
+    // First successful oil read with no document represents full clean oil.
+    // Only drain and refill transitions may be written by the owning player.
+    function ownsOilVehicle(plate) {
+      return verifiedGoogle() && validPlate(plate)
+        && get(/databases/$(database)/documents/starterVehicles/$(request.auth.uid)).data.plate == plate;
+    }
+    function validOilStockId(id) {
+      return id is string && id.matches('^[A-Za-z0-9_-]{1,128}$');
+    }
+    match /vehicleOil/{plate} {
+      function validOilState() {
+        let d = request.resource.data;
+        return d.keys().hasAll(['oilPercent','oilCondition','source','stockId','updatedAt'])
+          && d.keys().hasOnly(['oilPercent','oilCondition','source','stockId','updatedAt'])
+          && d.oilPercent in [0,100]
+          && d.oilCondition is int && d.oilCondition >= 0 && d.oilCondition <= 100
+          && d.updatedAt == request.time;
+      }
+      function drainOil() {
+        let d = request.resource.data;
+        return d.oilPercent == 0 && d.oilCondition == 0
+          && d.source == 'drain' && d.stockId == '';
+      }
+      function fillDadOil() {
+        let d = request.resource.data;
+        return d.oilPercent == 100 && d.oilCondition == 0
+          && d.source == 'dad' && d.stockId == '';
+      }
+      function fillStockOil() {
+        let d = request.resource.data;
+        let id = d.stockId;
+        let uid = request.auth.uid;
+        let part = /databases/$(database)/documents/oilStock/$(uid)/items/$(id);
+        let before = get(part).data;
+        let after = getAfter(part).data;
+        return d.oilPercent == 100 && d.source == 'stock' && validOilStockId(id)
+          && before.quantity is int && before.quantity >= 1
+          && before.condition is int && d.oilCondition == before.condition
+          && (before.volumeLitres is int || before.volumeLitres is float) && before.volumeLitres > 0
+          && after.quantity == before.quantity - 1;
+      }
+      allow get: if ownsOilVehicle(plate);
+      allow create: if ownsOilVehicle(plate) && validOilState() && drainOil();
+      allow update: if ownsOilVehicle(plate) && validOilState()
+        && ((resource.data.oilPercent == 100 && drainOil())
+          || (resource.data.oilPercent == 0 && (fillDadOil() || fillStockOil())));
+      allow list, delete: if false;
+    }
+    // Universal starter pack. Components themselves cannot be purchased separately.
+    function shopKind(sku) {
+      let kinds = {'shop-oil':'oil','shop-coolant':'coolant','shop-filter':'filter','shop-plug':'plug','shop-headgasket':'headgasket'};
+      return kinds.get(sku,'');
+    }
+    function shopPrice(sku) {
+      return sku == 'shop-pack' ? 120 : 0;
+    }
+    function shopStockWritten(uid,collection,sku) {
+      return getAfter(/databases/$(database)/documents/$(collection)/$(uid)/items/$(sku)).data.purchasedAt == request.time;
+    }
+    function shopOrderWritten(uid,sku) {
+      return sku == 'shop-pack'
+        && shopStockWritten(uid,'oilStock','shop-oil')
+        && shopStockWritten(uid,'serviceStock','shop-coolant')
+        && shopStockWritten(uid,'serviceStock','shop-filter')
+        && shopStockWritten(uid,'serviceStock','shop-plug')
+        && shopStockWritten(uid,'serviceStock','shop-headgasket');
+    }
+    function shopProductName(kind) {
+      let names = {'oil':'Budget engine oil','coolant':'Budget green coolant','filter':'Stock air filter','plug':'Stock spark plug set','headgasket':'Stock head gasket'};
+      return names.get(kind,'');
+    }
+    function shopProductFields(collection,d,kind) {
+      return d.quantity is int && d.quantity >= 1 && d.quantity <= 1000000
+        && d.name == shopProductName(kind) && d.condition == 100
+        && d.purchasedAt == request.time
+        && ((collection == 'oilStock' && kind == 'oil'
+          && d.keys().hasAll(['name','quantity','condition','volumeLitres','purchasedAt'])
+          && d.keys().hasOnly(['name','quantity','condition','volumeLitres','purchasedAt'])
+          && d.volumeLitres == 5)
+        || (collection == 'serviceStock'
+          && kind in ['coolant','filter','plug','headgasket']
+          && d.keys().hasAll(['kind','name','quantity','condition','appearance','modelId','purchasedAt'])
+          && d.keys().hasOnly(['kind','name','quantity','condition','appearance','modelId','purchasedAt'])
+          && d.kind == kind && d.modelId == 'any'
+          && d.appearance == (kind == 'plug' ? 'normal' : '')));
+    }
+    function shopPaid(uid,collection,sku) {
+      let profile = /databases/$(database)/documents/profiles/$(uid);
+      let before = get(profile).data;
+      let after = getAfter(profile).data;
+      let kind = shopKind(sku);
+      let price = shopPrice(after.shopPurchase);
+      return price > 0 && after.shopPurchaseAt == request.time
+        && after.cash == before.cash - price && after.cash >= 0
+        && shopProductFields(collection,request.resource.data,kind);
+    }
+    function shopStockCreate(uid,collection,sku) {
+      return request.resource.data.quantity == 1 && shopPaid(uid,collection,sku);
+    }
+    function shopStockUpdate(uid,collection,sku) {
+      return resource.data.quantity is int && resource.data.quantity >= 0
+        && request.resource.data.quantity == resource.data.quantity + 1
+        && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['quantity','purchasedAt'])
+        && shopPaid(uid,collection,sku);
+    }
+    match /oilStock/{uid}/items/{id} {
+      function pairedOilFill() {
+        let plate = get(/databases/$(database)/documents/starterVehicles/$(uid)).data.plate;
+        let oil = /databases/$(database)/documents/vehicleOil/$(plate);
+        let before = get(oil).data;
+        let after = getAfter(oil).data;
+        return validPlate(plate) && before.oilPercent == 0
+          && after.oilPercent == 100 && after.source == 'stock'
+          && after.stockId == id && after.oilCondition == resource.data.condition
+          && after.updatedAt == request.time;
+      }
+      allow get, list: if verifiedGoogle() && request.auth.uid == uid;
+      // A player can consume one bottle only with the matching fill.
+      allow update: if verifiedGoogle() && request.auth.uid == uid
+        && validOilStockId(id)
+        && resource.data.quantity is int && resource.data.quantity >= 1
+        && request.resource.data.quantity is int
+        && request.resource.data.quantity == resource.data.quantity - 1
+        && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['quantity'])
+        && pairedOilFill();
+      allow create: if verifiedGoogle() && request.auth.uid == uid && shopStockCreate(uid,'oilStock',id);
+      allow update: if verifiedGoogle() && request.auth.uid == uid && shopStockUpdate(uid,'oilStock',id);
+      allow delete: if false;
+    }
+    // Service items are registered to the permanent plate. The initial
+    // full/clean factory state exists implicitly until the first service.
+    function serviceKind(kind) { return kind in ['coolant','filter','plug']; }
+    function conditionValid(v) { return v is int && v >= 0 && v <= 100; }
+    function plugAppearance(v) {
+      return v in ['normal','carbon-fouled','oil-fouled','overheated','worn','ash-fouled'];
+    }
+    function servicePartValid(d,kind,model) {
+      return d.keys().hasAll(['kind','name','quantity','condition','appearance','modelId'])
+        && d.keys().hasOnly(['kind','name','quantity','condition','appearance','modelId','purchasedAt'])
+        && d.kind == kind && d.name is string && d.name.size() > 0 && d.name.size() <= 100
+        && d.quantity is int && d.quantity >= 0 && conditionValid(d.condition)
+        && ((kind == 'coolant' && d.modelId == 'any' && d.condition == 100 && d.appearance == '')
+          || (kind == 'filter' && d.modelId in [model,'any'] && d.appearance == '')
+          || (kind == 'plug' && d.modelId in [model,'any'] && plugAppearance(d.appearance)));
+    }
+    function starterModel(uid) {
+      return get(/databases/$(database)/documents/starterVehicles/$(uid)).data.modelId;
+    }
+    match /vehicleService/{plate}/items/{kind} {
+      function validComponent() {
+        let d = request.resource.data;
+        return serviceKind(kind)
+          && d.keys().hasAll(['installed','condition','appearance','action','stockId','updatedAt'])
+          && d.keys().hasOnly(['installed','condition','appearance','action','stockId','updatedAt'])
+          && d.installed is bool && conditionValid(d.condition)
+          && d.stockId is string && d.updatedAt == request.time;
+      }
+      function drained() {
+        let d = request.resource.data;
+        return kind == 'coolant' && d.action == 'drain' && !d.installed
+          && d.condition == 0 && d.appearance == '' && d.stockId == '';
+      }
+      function fitted() {
+        let d = request.resource.data;
+        let uid = request.auth.uid;
+        let path = /databases/$(database)/documents/serviceStock/$(uid)/items/$(d.stockId);
+        let before = get(path).data;
+        let after = getAfter(path).data;
+        return validOilStockId(d.stockId) && d.installed
+          && ((kind == 'coolant' && d.action == 'fill') || (kind in ['filter','plug'] && d.action == 'fit'))
+          && servicePartValid(before,kind,starterModel(uid)) && before.quantity >= 1
+          && d.condition == before.condition && d.appearance == before.appearance
+          && after.quantity == before.quantity - 1;
+      }
+      function removed(oldCondition) {
+        let d = request.resource.data;
+        let uid = request.auth.uid;
+        let path = /databases/$(database)/documents/serviceStock/$(uid)/items/$(d.stockId);
+        let returned = getAfter(path).data;
+        return kind == 'filter' && d.action == 'remove' && !d.installed
+          && d.condition == 0 && d.appearance == '' && validOilStockId(d.stockId)
+          && d.stockId.matches('^returned-[A-Z]{3}-[0-9]{3}-[A-Za-z0-9_-]+$')
+          && !exists(path) && servicePartValid(returned,'filter',starterModel(uid))
+          && returned.modelId == starterModel(uid) && !returned.keys().hasAny(['purchasedAt'])
+          && returned.quantity == 1 && returned.condition == oldCondition
+          && returned.name == 'Removed air filter';
+      }
+      function cleaned() {
+        let d = request.resource.data;
+        return kind == 'plug' && resource.data.installed
+          && resource.data.appearance in ['carbon-fouled','oil-fouled','ash-fouled']
+          && d.action == 'clean' && d.installed && d.condition == resource.data.condition
+          && d.appearance == 'normal' && d.stockId == '';
+      }
+      allow get: if ownsOilVehicle(plate) && serviceKind(kind);
+      allow create: if ownsOilVehicle(plate) && validComponent()
+        && (drained() || removed(100) || (kind in ['filter','plug'] && fitted()));
+      allow update: if ownsOilVehicle(plate) && validComponent()
+        && ((kind == 'coolant' && resource.data.condition > 0 && drained())
+          || (kind == 'coolant' && resource.data.condition == 0 && fitted())
+          || (kind == 'filter' && resource.data.installed && removed(resource.data.condition))
+          || (kind in ['filter','plug'] && fitted()) || cleaned());
+      allow list, delete: if false;
+    }
+    match /serviceStock/{uid}/items/{id} {
+      function starterPlate() {
+        return get(/databases/$(database)/documents/starterVehicles/$(uid)).data.plate;
+      }
+      function pairedReturn() {
+        let plate = starterPlate();
+        let path = /databases/$(database)/documents/vehicleService/$(plate)/items/filter;
+        let after = getAfter(path).data;
+        let oldCondition = exists(path) ? get(path).data.condition : 100;
+        let oldInstalled = !exists(path) || get(path).data.installed;
+        let d = request.resource.data;
+        return validPlate(plate) && oldInstalled && servicePartValid(d,'filter',starterModel(uid))
+          && d.modelId == starterModel(uid) && !d.keys().hasAny(['purchasedAt'])
+          && d.name == 'Removed air filter' && d.quantity == 1 && d.condition == oldCondition
+          && after.action == 'remove' && !after.installed && after.stockId == id
+          && after.updatedAt == request.time;
+      }
+      function pairedFit() {
+        let plate = starterPlate();
+        let d = resource.data;
+        let path = /databases/$(database)/documents/vehicleService/$(plate)/items/$(d.kind);
+        let after = getAfter(path).data;
+        return validPlate(plate) && serviceKind(d.kind) && servicePartValid(d,d.kind,starterModel(uid))
+          && d.quantity >= 1 && after.installed && after.stockId == id
+          && after.condition == d.condition && after.appearance == d.appearance
+          && after.action == (d.kind == 'coolant' ? 'fill' : 'fit')
+          && after.updatedAt == request.time;
+      }
+      allow get, list: if verifiedGoogle() && request.auth.uid == uid;
+      allow create: if verifiedGoogle() && request.auth.uid == uid && validOilStockId(id)
+        && id.matches('^returned-[A-Z]{3}-[0-9]{3}-[A-Za-z0-9_-]+$') && pairedReturn();
+      allow update: if verifiedGoogle() && request.auth.uid == uid && validOilStockId(id)
+        && request.resource.data.quantity is int
+        && request.resource.data.quantity == resource.data.quantity - 1
+        && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['quantity'])
+        && pairedFit();
+      allow create: if verifiedGoogle() && request.auth.uid == uid && shopStockCreate(uid,'serviceStock',id);
+      allow update: if verifiedGoogle() && request.auth.uid == uid && shopStockUpdate(uid,'serviceStock',id);
+      allow delete: if false;
+    }
+    match /vehiclePlugGap/{plate} {
+      function plugsFitted() {
+        let plug = /databases/$(database)/documents/vehicleService/$(plate)/items/plug;
+        return !exists(plug) || get(plug).data.installed == true;
+      }
+      function validPlugSettings() {
+        return request.resource.data.keys().hasAll(['gap','updatedAt'])
+          && request.resource.data.keys().hasOnly(['gap','heatRange','updatedAt'])
+          && request.resource.data.gap is int
+          && request.resource.data.gap >= 40 && request.resource.data.gap <= 150
+          && request.resource.data.gap % 5 == 0
+          && (!request.resource.data.keys().hasAny(['heatRange'])
+            || (request.resource.data.heatRange is int
+              && request.resource.data.heatRange >= 1
+              && request.resource.data.heatRange <= 9))
+          && request.resource.data.updatedAt == request.time;
+      }
+      allow get: if ownsOilVehicle(plate);
+      allow create: if ownsOilVehicle(plate) && plugsFitted() && validPlugSettings();
+      allow update: if ownsOilVehicle(plate) && plugsFitted() && validPlugSettings()
+        && (!resource.data.keys().hasAny(['heatRange'])
+          || request.resource.data.keys().hasAll(['heatRange']));
+      allow list, delete: if false;
+    }
+    match /vehicleTune/{plate} {
+      allow get: if ownsOilVehicle(plate);
+      allow create, update: if ownsOilVehicle(plate)
+        && request.resource.data.keys().hasAll(['ignitionTimingOffset','updatedAt'])
+        && request.resource.data.keys().hasOnly(['ignitionTimingOffset','updatedAt'])
+        && request.resource.data.ignitionTimingOffset is int
+        && request.resource.data.ignitionTimingOffset >= -20
+        && request.resource.data.ignitionTimingOffset <= 20
+        && request.resource.data.updatedAt == request.time;
+      allow list, delete: if false;
+    }
+    // Permanent case-insensitive driver identity, reserved atomically with
+    // an owner-only profile. Registry contains no account identity.
+    function validDriverName(name) {
+      return name is string
+        && name.matches('^[A-Za-z0-9][A-Za-z0-9 _-]{0,22}[A-Za-z0-9]$')
+        && !name.matches('.*  .*');
+    }
+    function validDriverKey(key) {
+      return key is string && validDriverName(key) && key == key.lower();
+    }
+    match /driverProfiles/{uid} {
+      function validDriverProfile() {
+        let d = request.resource.data;
+        let registry = /databases/$(database)/documents/driverNames/$(d.key);
+        return d.keys().hasAll(['name','key','createdAt'])
+          && d.keys().hasOnly(['name','key','createdAt'])
+          && validDriverName(d.name) && validDriverKey(d.key)
+          && d.key == d.name.lower() && d.createdAt == request.time
+          && exists(/databases/$(database)/documents/profiles/$(uid))
+          && !exists(registry) && getAfter(registry).data.issuedAt == request.time;
+      }
+      allow get: if verifiedGoogle() && request.auth.uid == uid;
+      allow create: if verifiedGoogle() && request.auth.uid == uid && validDriverProfile();
+      allow update, delete, list: if false;
+    }
+    match /driverNames/{key} {
+      function pairedDriver() {
+        let profile = /databases/$(database)/documents/driverProfiles/$(request.auth.uid);
+        return !exists(profile)
+          && getAfter(profile).data.key == key
+          && getAfter(profile).data.createdAt == request.time;
+      }
+      allow get: if verifiedGoogle() && validDriverKey(key);
+      allow create: if verifiedGoogle() && validDriverKey(key)
+        && request.resource.data.keys().hasAll(['issuedAt'])
+        && request.resource.data.keys().hasOnly(['issuedAt'])
+        && request.resource.data.issuedAt == request.time && pairedDriver();
+      allow update, delete, list: if false;
+    }
+    // Only a future authorised upgrade/race backend may change the actual
+    // tyre condition, safety equipment or measured DQ restriction.
+    match /vehicleTrackSafety/{plate} {
+      allow get: if ownsOilVehicle(plate);
+      allow create, update, delete, list: if false;
+    }
+// DEVELOPMENT CANDIDATE ONLY. Insert the profile allow in match /profiles/{uid}
+// and the helpers/matches at database document scope. No client catalog writes.
+// Generic data-driven purchases. Catalog docs are versioned, admin-managed,
+// and contain non-secret published part data (including retired revisions).
+    function validCatalogId(id) {
+      return id is string && id.matches('^[A-Za-z0-9_-]{1,100}$');
+    }
+    function validUpgradeInstanceId(id) {
+      return id is string && id.matches('^[A-Za-z0-9_-]{16,80}$');
+    }
+    function upgradeCatalogOffer(c,model,rep) {
+      return c.enabled == true && c.price is int && c.price > 0 && c.price <= 1000000000
+        && c.initialCondition is int && c.initialCondition > 0 && c.initialCondition <= 100
+        && c.minimumRep is int && c.minimumRep >= 0 && rep >= c.minimumRep
+        && c.fitmentModelIds is list && ('any' in c.fitmentModelIds || model in c.fitmentModelIds)
+        && c.toteId in ['consumables','engine','induction-fuel-exhaust','transmission','driveline','suspension-steering','wheels-tyres','brakes','body-safety'];
+    }
+    function validUpgradePurchase(uid) {
+      let d = request.resource.data;
+      let instanceId = d.upgradePurchaseId;
+      let itemPath = /databases/$(database)/documents/upgradeStock/$(uid)/items/$(instanceId);
+      let item = getAfter(itemPath).data;
+      let c = get(/databases/$(database)/documents/partsCatalog/$(item.catalogId)).data;
+      return d.diff(resource.data).affectedKeys().hasOnly(['cash','upgradePurchaseId','upgradePurchaseAt'])
+        && d.keys().hasAll(['cash','upgradePurchaseId','upgradePurchaseAt'])
+        && validUpgradeInstanceId(instanceId) && validCatalogId(item.catalogId)
+        && d.upgradePurchaseAt == request.time && !exists(itemPath)
+        && item.purchasedAt == request.time
+        && upgradeCatalogOffer(c,resource.data.id,resource.data.rep)
+        && item.condition == c.initialCondition && item.paidPrice == c.price
+        && d.cash == resource.data.cash - c.price && d.cash >= 0;
+    }
+    match /partsCatalog/{catalogId} {
+      allow get, list: if verifiedGoogle();
+      allow create, update, delete: if false;
+    }
+    match /upgradeStock/{uid}/items/{instanceId} {
+      function pairedCatalogPurchase() {
+        let item = request.resource.data;
+        let profilePath = /databases/$(database)/documents/profiles/$(uid);
+        let before = get(profilePath).data;
+        let after = getAfter(profilePath).data;
+        let c = get(/databases/$(database)/documents/partsCatalog/$(item.catalogId)).data;
+        return validUpgradeInstanceId(instanceId)
+          && item.keys().hasAll(['catalogId','condition','paidPrice','purchasedAt'])
+          && item.keys().hasOnly(['catalogId','condition','paidPrice','purchasedAt'])
+          && validCatalogId(item.catalogId)
+          && item.condition is int && item.condition == c.initialCondition
+          && item.paidPrice is int && item.paidPrice == c.price
+          && item.purchasedAt == request.time
+          && upgradeCatalogOffer(c,before.id,before.rep)
+          && after.diff(before).affectedKeys().hasOnly(['cash','upgradePurchaseId','upgradePurchaseAt'])
+          && after.upgradePurchaseId == instanceId && after.upgradePurchaseAt == request.time
+          && after.cash == before.cash - c.price && after.cash >= 0;
+      }
+      allow get, list: if verifiedGoogle() && request.auth.uid == uid;
+      allow create: if verifiedGoogle() && request.auth.uid == uid && pairedCatalogPurchase();
+      // Fit, remove, race wear, transfer and repairs require separate
+      // authorized transactions; no client may reset a condition or mint stock.
+      allow update, delete: if false;
+    }
+    match /{document=**} { allow read, write: if false; }
+  }
+}

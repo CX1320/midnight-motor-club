@@ -1,0 +1,61 @@
+// DEVELOPMENT CANDIDATE ONLY. Insert the profile allow in match /profiles/{uid}
+// and the helpers/matches at database document scope. No client catalog writes.
+// Generic data-driven purchases. Catalog docs are versioned, admin-managed,
+// and contain non-secret published part data (including retired revisions).
+    function validCatalogId(id) {
+      return id is string && id.matches('^[A-Za-z0-9_-]{1,100}$');
+    }
+    function validUpgradeInstanceId(id) {
+      return id is string && id.matches('^[A-Za-z0-9_-]{16,80}$');
+    }
+    function upgradeCatalogOffer(c,model,rep) {
+      return c.enabled == true && c.price is int && c.price > 0 && c.price <= 1000000000
+        && c.initialCondition is int && c.initialCondition > 0 && c.initialCondition <= 100
+        && c.minimumRep is int && c.minimumRep >= 0 && rep >= c.minimumRep
+        && c.fitmentModelIds is list && ('any' in c.fitmentModelIds || model in c.fitmentModelIds)
+        && c.toteId in ['consumables','engine','induction-fuel-exhaust','transmission','driveline','suspension-steering','wheels-tyres','brakes','body-safety'];
+    }
+    function validUpgradePurchase(uid) {
+      let d = request.resource.data;
+      let instanceId = d.upgradePurchaseId;
+      let itemPath = /databases/$(database)/documents/upgradeStock/$(uid)/items/$(instanceId);
+      let item = getAfter(itemPath).data;
+      let c = get(/databases/$(database)/documents/partsCatalog/$(item.catalogId)).data;
+      return d.diff(resource.data).affectedKeys().hasOnly(['cash','upgradePurchaseId','upgradePurchaseAt'])
+        && d.keys().hasAll(['cash','upgradePurchaseId','upgradePurchaseAt'])
+        && validUpgradeInstanceId(instanceId) && validCatalogId(item.catalogId)
+        && d.upgradePurchaseAt == request.time && !exists(itemPath)
+        && item.purchasedAt == request.time
+        && upgradeCatalogOffer(c,resource.data.id,resource.data.rep)
+        && item.condition == c.initialCondition && item.paidPrice == c.price
+        && d.cash == resource.data.cash - c.price && d.cash >= 0;
+    }
+    match /partsCatalog/{catalogId} {
+      allow get, list: if verifiedGoogle();
+      allow create, update, delete: if false;
+    }
+    match /upgradeStock/{uid}/items/{instanceId} {
+      function pairedCatalogPurchase() {
+        let item = request.resource.data;
+        let profilePath = /databases/$(database)/documents/profiles/$(uid);
+        let before = get(profilePath).data;
+        let after = getAfter(profilePath).data;
+        let c = get(/databases/$(database)/documents/partsCatalog/$(item.catalogId)).data;
+        return validUpgradeInstanceId(instanceId)
+          && item.keys().hasAll(['catalogId','condition','paidPrice','purchasedAt'])
+          && item.keys().hasOnly(['catalogId','condition','paidPrice','purchasedAt'])
+          && validCatalogId(item.catalogId)
+          && item.condition is int && item.condition == c.initialCondition
+          && item.paidPrice is int && item.paidPrice == c.price
+          && item.purchasedAt == request.time
+          && upgradeCatalogOffer(c,before.id,before.rep)
+          && after.diff(before).affectedKeys().hasOnly(['cash','upgradePurchaseId','upgradePurchaseAt'])
+          && after.upgradePurchaseId == instanceId && after.upgradePurchaseAt == request.time
+          && after.cash == before.cash - c.price && after.cash >= 0;
+      }
+      allow get, list: if verifiedGoogle() && request.auth.uid == uid;
+      allow create: if verifiedGoogle() && request.auth.uid == uid && pairedCatalogPurchase();
+      // Fit, remove, race wear, transfer and repairs require separate
+      // authorized transactions; no client may reset a condition or mint stock.
+      allow update, delete: if false;
+    }

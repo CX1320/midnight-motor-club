@@ -61,11 +61,14 @@ function firstCrossing(point,previous,next,boundaryM,side,strict){
  return null;
 }
 function firstEdge(points,previous,next,position,side,strict){
- let result=null;
+ let result=null;const tied=[];
  for(const point of points){
   const fraction=firstCrossing(point,previous,next,position,side,strict);
-  if(fraction!==null&&(!result||fraction<result.fraction))result={fraction,point};
+  if(fraction===null)continue;
+  if(!result||fraction<result.fraction-1e-9){result={fraction,point};tied.length=0;tied.push(point);}
+  else if(Math.abs(fraction-result.fraction)<=1e-9)tied.push(point);
  }
+ if(result&&tied.length>1)result.point={xM:tied.reduce((s,p)=>s+p.xM,0)/tied.length,yM:tied.reduce((s,p)=>s+p.yM,0)/tied.length};
  return result;
 }
 function eventAt(hit,previous,next,kind,side,dt){
@@ -75,7 +78,7 @@ function eventAt(hit,previous,next,kind,side,dt){
  const contactSideVelocity=blend('lateralVelocityMps')+arm*blend('yawRateRadS');
  const sideSign=side==='right'?1:-1;
  return {kind,side,fraction:f,timeWithinStepS:f*dt,distanceM:blend('distanceM'),
-  forwardSpeedMps:blend('forwardSpeedMps'),normalImpactSpeedMps:Math.max(0,contactSideVelocity*sideSign)};
+  forwardSpeedMps:blend('forwardSpeedMps'),contactPointBodyM:{...p},outwardNormal:{x:0,y:sideSign},normalImpactSpeedMps:Math.max(0,contactSideVelocity*sideSign)};
 }
 export function initialBoundaryOutcome(){return {disqualified:false,dqReason:null,crashed:false,crash:null};}
 export function evaluateRaceBoundaries(boundaries,spec,previous,next,outcome,dt,{mode='driver'}={}){
@@ -103,7 +106,7 @@ export function evaluateRaceBoundaries(boundaries,spec,previous,next,outcome,dt,
    const f=hit.fraction,blend=k=>previous[k]+(next[k]-previous[k])*f,yaw=blend('yawRad');
    const arm=-hit.point.xM*Math.sin(yaw)-hit.point.yM*Math.cos(yaw);
    events.push({kind:'end-arrestor',side:'end',fraction:f,timeWithinStepS:f*dt,distanceM:blend('distanceM'),
-    forwardSpeedMps:blend('forwardSpeedMps'),normalImpactSpeedMps:Math.max(0,blend('forwardSpeedMps')+arm*blend('yawRateRadS'))});
+    forwardSpeedMps:blend('forwardSpeedMps'),contactPointBodyM:{...hit.point},outwardNormal:{x:1,y:0},normalImpactSpeedMps:Math.max(0,blend('forwardSpeedMps')+arm*blend('yawRateRadS'))});
   }
  }
  events.sort((a,b)=>a.fraction-b.fraction);
