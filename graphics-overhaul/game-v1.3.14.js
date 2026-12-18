@@ -1,0 +1,800 @@
+'use strict';
+const VERSION='1.3.14',SAVE='mmc-v1-profile:'+window.MMC_ACCOUNT_UID,A='graphics-overhaul/assets/',C=A+'starter-cars/',L=A+'locations/',H=L+'town-map/icons/home/';
+const cars=[{id:'01',name:'Holden VX Commodore Executive',file:'car01_vx_commodore_executive.png',wheel:[53,345,130,127],axles:[[150,235],[517,235]],diameter:104,scale:1,frontPose:{wheels:[[667,345,121,126,283,164,76,118],[786,345,119,124,463,155,52,88]],arches:[[[319,168],[334,168],[343,176],[349,191],[352,210],[352,244],[363,260],[363,290],[277,290],[278,262],[289,244],[292,225],[296,210],[303,190],[310,177]],[[487,157],[500,157],[506,166],[509,184],[509,209],[519,222],[519,250],[455,250],[455,225],[467,211],[472,190],[479,169]]]}},{id:'02',name:'Toyota KE70 Corolla',file:'car02_ke70_corolla.png',wheel:[52,324,128,128],axles:[[150,235],[518,234]],diameter:106,scale:.84,frontPose:{wheels:[[664,325,119,123,294,177,77,107],[783,325,121,123,457,160,51,86]],arches:[[[334,180],[350,180],[359,189],[364,204],[364,238],[374,256],[374,290],[287,290],[288,260],[303,244],[307,226],[313,210],[320,195],[326,187]],[[482,164],[498,161],[503,173],[504,195],[502,207],[513,224],[513,253],[449,253],[449,226],[464,210],[470,187],[477,171]]]}},{id:'03',name:'Hyundai Excel X3',file:'car03_x3_hyundai_excel.png',wheel:[49,337,134,133],axles:[[132,231],[513,231]],diameter:106,scale:.84,checker:true,frontPose:{wheels:[[656,339,128,131,289,170,77,113],[784,339,121,131,462,154,52,89]],arches:[[[326,173],[341,173],[351,184],[356,198],[358,226],[357,250],[367,264],[367,290],[283,290],[283,265],[297,249],[301,230],[306,210],[312,194],[319,183]],[[489,158],[502,158],[509,170],[511,189],[508,217],[519,229],[519,250],[454,250],[455,226],[468,215],[473,192],[481,170]]]}}];
+const $=id=>document.getElementById(id),game=$('game'),bg=$('bg'),car=$('car'),canvas=car.querySelector('canvas'),home=$('home'),homeImage=home.querySelector('img'),keys=$('keys'),sky=$('sky-exit'),collectionBack=$('collection-back'),collectionSelect=$('collection-select'),shelves=$('shelves');let state=null,scene='choose',busy=false,selected=null,buttonTimer=0,highlighted=null,vehicleRegistration=null,registrationState='loading',transmissionCar=null,transmissionChoice=null,serviceSelection='vehicle',oilServiceMessage='';
+/* Garage storage capacity is independent of the selected car and catalogue.
+   Current profiles own one starter; future acquisition code must use this rule
+   at the inventory transaction boundary, with the actual owned vehicle count. */
+const STARTER_GARAGE='mum-and-dads-garage';
+const GARAGE_CAPACITIES=Object.freeze({[STARTER_GARAGE]:2});
+function garageStorageStatus(ownedCount,garageId=STARTER_GARAGE){
+ const capacity=GARAGE_CAPACITIES[garageId];
+ if(!Object.hasOwn(GARAGE_CAPACITIES,garageId)||!Number.isSafeInteger(ownedCount)||ownedCount<0)throw Error('Invalid garage storage');
+ return Object.freeze({garageId,capacity,occupied:ownedCount,available:Math.max(0,capacity-ownedCount),full:ownedCount>=capacity});
+}
+function canStoreCars(ownedCount,incoming=1,garageId=STARTER_GARAGE){
+ if(!Number.isSafeInteger(incoming)||incoming<1)throw Error('Invalid incoming car count');
+ const storage=garageStorageStatus(ownedCount,garageId);
+ return incoming<=storage.available;
+}
+function requireGarageSpace(ownedCount,incoming=1,garageId=STARTER_GARAGE){
+ if(!canStoreCars(ownedCount,incoming,garageId))throw Error('Garage full — no free parking space.');
+}
+function ownedStarterCount(){return state?.id?1:0;}
+window.MMCGarage=Object.freeze({
+ getStatus:()=>garageStorageStatus(ownedStarterCount()),
+ canStoreCars,requireGarageSpace
+});
+function loadImage(url){return new Promise((resolve,reject)=>{const im=new Image();im.onload=()=>resolve(im);im.onerror=()=>reject(Error('Missing artwork: '+url));im.src=url;});}
+function crop(im,x,y,w,h,checker){const c=document.createElement('canvas');c.width=w;c.height=h;const ctx=c.getContext('2d',{willReadFrequently:true});ctx.drawImage(im,x,y,w,h,0,0,w,h);if(checker){const d=ctx.getImageData(0,0,w,h),p=d.data,seen=new Uint8Array(w*h),q=new Int32Array(w*h);let tail=0,head=0;function push(i){if(seen[i])return;seen[i]=1;let j=i*4,r=p[j],g=p[j+1],b=p[j+2];if(Math.min(r,g,b)>=220&&Math.max(r,g,b)-Math.min(r,g,b)<=15)q[tail++]=i;}for(let i=0;i<w;i++){push(i);push((h-1)*w+i)}for(let i=0;i<h;i++){push(i*w);push(i*w+w-1)}while(head<tail){let i=q[head++],x=i%w,y=(i/w)|0;p[i*4+3]=0;if(x>0)push(i-1);if(x<w-1)push(i+1);if(y>0)push(i-w);if(y<h-1)push(i+w)}ctx.putImageData(d,0,0)}return c;}
+function draw(target,c,angle=0){const ctx=target.getContext('2d');ctx.clearRect(0,0,635,310);ctx.drawImage(c.body,0,0);for(const [x,y] of c.axles){ctx.save();ctx.translate(x,y);ctx.rotate(angle);let d=c.diameter;ctx.drawImage(c.tire,-d/2,-d/2,d,d);ctx.restore();}}
+// An angled tyre is a rounded solid with an inboard shoulder, a tread
+// barrel and an outboard wheel face. Keep the original hubcap/tyre texture
+// on the outboard face, not stretched over the entire visible tyre volume.
+function angledTyreGeometry(width,height){
+ const depth=width*.31,faceWidth=width-depth,faceHeight=height*.97;
+ return {depth,faceWidth,faceHeight,
+  // The inboard side recedes up and toward the nose.
+  rings:[
+   {t:0,scale:.90},{t:.16,scale:.98},{t:.34,scale:1},
+   {t:.70,scale:1},{t:.91,scale:.985},{t:1,scale:.96}
+  ].map(r=>({x:faceWidth/2+depth*r.t,y:height*(.47+.045*r.t),rx:faceWidth/2*r.scale,ry:faceHeight/2*r.scale,t:r.t}))};
+}
+function renderAngledTyre(image,width,height){
+ const cv=garageCanvas(width,height),ctx=cv.getContext('2d');
+ const {depth,faceWidth,faceHeight,rings}=angledTyreGeometry(width,height);
+ // Rounded shoulders and tread barrel. A single continuous projection
+ // shares the face orientation and provides a visible rubber section.
+ const rubber=ctx.createLinearGradient(0,0,width*.15,height);
+ rubber.addColorStop(0,'#35373a');rubber.addColorStop(.19,'#555759');
+ rubber.addColorStop(.40,'#414346');rubber.addColorStop(.69,'#292b2e');
+ rubber.addColorStop(.89,'#181a1c');rubber.addColorStop(1,'#101113');
+ ctx.fillStyle=rubber;
+ for(let i=0;i<rings.length-1;i++){
+  const a=rings[i],b=rings[i+1];
+  // Fill the interpolated solid between each pair of profile rings.
+  for(let s=0;s<=1;s+=.08){
+   const f=k=>a[k]+(b[k]-a[k])*s;
+   ctx.beginPath();ctx.ellipse(f('x'),f('y'),f('rx'),f('ry'),0,0,Math.PI*2);ctx.fill();
+  }
+ }
+ // The three longitudinal grooves curve around the tread barrel,
+ // stopping at the shoulders; keep their contrast restrained in a small preview.
+ for(const i of [1,2,3]){
+  const r=rings[i];ctx.beginPath();
+  ctx.ellipse(r.x,r.y,r.rx,r.ry,0,Math.PI*.50,Math.PI*1.50);
+  ctx.strokeStyle='rgba(10,11,12,.64)';ctx.lineWidth=Math.max(.7,width*.015);ctx.stroke();
+ }
+ // Short diagonal sipes follow the curved tyre rather than the screen.
+ for(let i=0;i<13;i++){
+  const a=Math.PI*.54+i*Math.PI*.91/12,r0=rings[1],r1=rings[3];
+  ctx.beginPath();
+  ctx.moveTo(r0.x+Math.cos(a)*r0.rx,r0.y+Math.sin(a)*r0.ry);
+  ctx.lineTo(r1.x+Math.cos(a+.055)*r1.rx,r1.y+Math.sin(a+.055)*r1.ry);
+  ctx.strokeStyle='rgba(12,13,14,.32)';ctx.lineWidth=Math.max(.5,width*.010);ctx.stroke();
+ }
+ const face=rings[rings.length-1];
+ // Map the approved wheel texture onto the foreshortened outboard face.
+ // The original rubber sidewall remains around the recessed factory rim.
+ ctx.save();ctx.beginPath();ctx.ellipse(face.x,face.y,face.rx,face.ry,0,0,Math.PI*2);ctx.clip();
+ ctx.fillStyle='#17191b';ctx.fill();
+ ctx.drawImage(image,face.x-faceWidth*.515,face.y-faceHeight*.52,faceWidth*1.03,faceHeight*1.04);
+ const faceLight=ctx.createLinearGradient(face.x-face.rx,face.y-face.ry,face.x+face.rx,face.y+face.ry);
+ faceLight.addColorStop(0,'rgba(225,231,236,.045)');faceLight.addColorStop(.48,'rgba(0,0,0,0)');faceLight.addColorStop(1,'rgba(2,3,5,.30)');
+ ctx.fillStyle=faceLight;ctx.fillRect(0,0,width,height);ctx.restore();
+ return cv;
+}
+function prepareFrontPose(c,im){
+ c.frontBody=crop(im,640,0,550,310,c.checker);
+ c.frontWheels=c.frontPose.wheels.map((w,i)=>({image:renderAngledTyre(crop(im,...w.slice(0,4),c.checker),w[6],w[7]),bounds:w.slice(4),arch:c.frontPose.arches[i]}));
+}
+function drawFrontPreview(cv,c){
+ const ctx=cv.getContext('2d');ctx.clearRect(0,0,550,310);
+ const ground=Math.max(...c.frontWheels.map(w=>w.bounds[1]+w.bounds[3]));
+ shadeEllipse(ctx,285,ground-7,252,22,'20,16,18',.55);
+ for(const w of c.frontWheels){
+  const [x,y,width,height]=w.bounds;
+  shadeEllipse(ctx,x+width/2,y+height-2,width*.58,7,'20,16,18',.65);
+ }
+ ctx.drawImage(c.frontBody,0,0);
+ // Clip wheel upper edges to the original fender openings, while allowing the
+ // correctly sized tyres to extend below the body onto the ground plane.
+ for(const w of c.frontWheels){
+  ctx.save();ctx.beginPath();ctx.moveTo(...w.arch[0]);for(const point of w.arch.slice(1))ctx.lineTo(...point);ctx.closePath();ctx.clip();
+  ctx.drawImage(w.image,...w.bounds);ctx.restore();
+ }
+}
+/* Garage-only composition. Use a single tyre-contact plane across car sizes,
+   with the approved closer placement and lighting/reflection layers. */
+const GARAGE={parkX:52,offscreenX:-50,width:88,ground:94-23*88*1.5/635,canvasHeight:390};
+function garageLayout(c){
+ const ground=Math.max(...c.axles.map(([,y])=>y+c.diameter/2));
+ const width=GARAGE.width*c.scale;
+ return {ground,width,top:GARAGE.ground-ground*width*1.5/635};
+}
+function garageCanvas(w,h){const cv=document.createElement('canvas');cv.width=w;cv.height=h;return cv;}
+function shadeEllipse(ctx,x,y,rx,ry,rgb,alpha){
+ ctx.save();ctx.translate(x,y);ctx.scale(rx,ry);
+ const g=ctx.createRadialGradient(0,0,0,0,0,1);
+ g.addColorStop(0,'rgba('+rgb+','+alpha+')');
+ g.addColorStop(.48,'rgba('+rgb+','+alpha*.7+')');
+ g.addColorStop(1,'rgba('+rgb+',0)');
+ ctx.fillStyle=g;ctx.fillRect(-1,-1,2,2);ctx.restore();
+}
+function garageEffects(c){
+ if(c.garageEffects)return c.garageEffects;
+ const {ground}=garageLayout(c), shadow=garageCanvas(635,GARAGE.canvasHeight), sc=shadow.getContext('2d');
+ shadeEllipse(sc,317.5,ground-7.5,635*.48,27.5,'25,18,22',.64);
+ shadeEllipse(sc,317.5,ground-8.4,635*.37,11.7,'20,16,18',.51);
+ for(const [x,y] of c.axles){
+  const bottom=y+c.diameter/2;
+  shadeEllipse(sc,x,bottom+.8,31,8.5,'20,16,17',.90);
+  shadeEllipse(sc,x,bottom+.8,15,3.1,'13,10,12',.86);
+ }
+ const lit=garageCanvas(635,310),lc=lit.getContext('2d'),reflection=garageCanvas(635,90),rc=reflection.getContext('2d');
+ const light=lc.createLinearGradient(0,20,0,300);
+ light.addColorStop(0,'rgba(255,211,163,0.12)');light.addColorStop(.40,'rgba(255,207,162,0.045)');
+ light.addColorStop(.62,'rgba(55,40,50,0.025)');light.addColorStop(1,'rgba(37,26,28,0.19)');
+ const fade=rc.createLinearGradient(0,0,0,44);
+ fade.addColorStop(0,'rgba(0,0,0,0.70)');fade.addColorStop(.35,'rgba(0,0,0,0.32)');fade.addColorStop(1,'rgba(0,0,0,0)');
+ return c.garageEffects={ground,shadow,lit,lc,reflection,rc,light,fade};
+}
+function drawGarage(target,c,angle=0){
+ const {ground,shadow,lit,lc,reflection,rc,light,fade}=garageEffects(c);
+ draw(lit,c,angle);lc.save();lc.globalCompositeOperation='source-atop';lc.fillStyle=light;lc.fillRect(0,0,635,310);lc.restore();
+ rc.clearRect(0,0,635,90);rc.save();rc.scale(1,-.23);rc.translate(0,-ground);rc.drawImage(lit,0,0);rc.restore();
+ rc.save();rc.globalCompositeOperation='destination-in';rc.fillStyle=fade;rc.fillRect(0,0,635,90);rc.restore();
+ const ctx=target.getContext('2d');ctx.clearRect(0,0,635,GARAGE.canvasHeight);
+ ctx.save();ctx.globalAlpha=.24;if('filter' in ctx)ctx.filter='blur(1.8px)';ctx.drawImage(reflection,0,ground);ctx.restore();
+ ctx.drawImage(shadow,0,0);ctx.drawImage(lit,0,0);
+}
+function parkGarage(c){
+ const layout=garageLayout(c);
+ car.style.setProperty('--car-width',layout.width+'%');car.style.top=layout.top+'%';car.style.left=GARAGE.parkX+'%';drawGarage(canvas,c);
+}
+function write(){try{localStorage.setItem(SAVE,JSON.stringify(state))}catch{}}
+function validTransmission(value){return value==='automatic'||value==='manual';}
+function validSave(s){return s&&cars.some(c=>c.id===s.id)&&Number.isFinite(s.cash)&&Number.isFinite(s.rep)&&(!Object.hasOwn(s,'transmission')||validTransmission(s.transmission));}
+function read(){const profile=window.MMCAccount.getProfile();if(profile===null)return null;if(!validSave(profile))throw Error('Invalid saved account profile');return profile;}
+function status(s=''){$('message').textContent=s;}
+function hud(){ $('money').textContent=state?'$'+state.cash.toLocaleString('en-AU'):'$ —';$('rep').textContent=state?'REP '+state.rep:'REP —';$('version').textContent='V'+VERSION;}
+// The current authoritative profile contains one owned vehicle. The starter
+// catalogue is NOT the collection; future inventory records replace this adapter.
+function ownedCars(){return state?cars.filter(c=>c.id===state.id):[];}
+function makeCarCard(c,label,action){
+ const b=document.createElement('button');b.type='button';b.className='choice';
+ b.dataset.car=c.id;b.setAttribute('aria-label',label+' '+c.name);
+ const cv=document.createElement('canvas');cv.width=635;cv.height=310;draw(cv,c);
+ const name=document.createElement('span');name.textContent=c.name;b.append(cv,name);b.onclick=action;return b;
+}
+function renderTransmissionLabel(id,c){
+ const node=$(id),value=state&&c&&state.id===c.id?state.transmission:null;
+ node.hidden=!validTransmission(value);
+ node.textContent=validTransmission(value)?value==='automatic'?'Automatic':'Manual':'';
+}
+function plateLabel(c){
+ if(vehicleRegistration&&c&&vehicleRegistration.modelId===c.id)return vehicleRegistration.plate;
+ return registrationState==='error'?'Unregistered':'Registering…';
+}
+function makePlateLabel(c){
+ const plate=document.createElement('span');plate.className='vehicle-plate';
+ const tag=document.createElement('small');tag.textContent='MMC';
+ const value=document.createElement('strong');value.dataset.plateModel=c.id;value.textContent=plateLabel(c);plate.append(tag,value);return plate;
+}
+function updatePlateLabels(){
+ for(const node of $('collection').querySelectorAll('[data-plate-model]')){
+  node.textContent=plateLabel(cars.find(c=>c.id===node.dataset.plateModel));
+ }
+ $('preview-plate-value').textContent=plateLabel(highlighted);
+ $('plate-retry').hidden=registrationState!=='error';
+}
+async function refreshPlate(){
+ if(!state||scene!=='collection')return;
+ if(vehicleRegistration?.modelId===state.id){updatePlateLabels();return;}
+ const modelId=state.id;registrationState='loading';updatePlateLabels();
+ try{
+  const vehicle=await window.MMCAccount.ensureStarterVehicle();
+  if(state?.id!==modelId||vehicle.modelId!==modelId||!(/^[A-Z]{3}-[0-9]{3}$/).test(vehicle.plate))throw Error('Invalid registration');
+  vehicleRegistration=vehicle;registrationState='ready';
+ }catch(error){registrationState='error';console.warn('Plate unavailable:',error?.message);}
+ if(scene==='collection'&&state?.id===modelId)updatePlateLabels();
+}
+function highlightOwnedCar(c){
+ if(scene!=='collection'||busy||!ownedCars().includes(c))return;
+ highlighted=c;
+ for(const b of $('owned-cars').querySelectorAll('button[data-car]'))b.setAttribute('aria-pressed',String(b.dataset.car===c.id));
+ $('preview-name').textContent=c.name;renderTransmissionLabel('preview-transmission',c);drawFrontPreview($('selected-preview'),c);collectionSelect.disabled=false;
+ updatePlateLabels();
+}
+function selectOwnedCar(c){
+ if(scene!=='collection'||busy||!ownedCars().includes(c))return;
+ selected=c;show('garage');
+}
+function renderCollection(){
+ const owned=ownedCars(),storage=garageStorageStatus(owned.length),list=$('owned-cars');
+ list.replaceChildren();
+ for(const c of owned){
+  const b=document.createElement('button');b.type='button';b.className='owned-card';b.dataset.car=c.id;
+  b.setAttribute('aria-label','Preview '+c.name);b.setAttribute('aria-pressed','false');
+  const cv=document.createElement('canvas');cv.width=635;cv.height=310;draw(cv,c);
+  b.append(cv,makePlateLabel(c));b.onclick=()=>highlightOwnedCar(c);list.append(b);
+ }
+ for(let i=0;i<storage.available;i++){
+  const empty=document.createElement('div');empty.className='empty-slot';empty.textContent='Empty space';list.append(empty);
+ }
+ $('garage-slots').textContent=storage.occupied+' / '+storage.capacity+' spaces';
+ highlighted=null;collectionSelect.disabled=true;
+ if(owned.length)highlightOwnedCar(owned.includes(selected)?selected:owned[0]);
+}
+// Shared hierarchical parts browser: categories -> types -> owned instances.
+// No catalogue entries are granted to the player by opening the shelves.
+const PART_TYPES=Object.freeze({
+ 'Consumables':['Fluid','Oil filters','Air filters','Fuel filters','Spark plugs','Other service items'],
+ 'Engine':['Complete engines','Blocks','Cylinder heads','Pistons','Connecting rods','Crankshafts','Camshafts','Valvetrain','Gaskets'],
+ 'Intake & boost':['Air filters','Intake manifolds','Throttle bodies','Turbochargers','Superchargers','Intercoolers','Boost control','Nitrous kits','Nitrous bottles','Nitrous jets','Nitrous solenoids'],
+ 'Fuel & ignition':['Fuel pumps','Injectors','Fuel rails','Regulators','Carburettors','Fuel tanks','ECUs','Ignition coils','Spark plugs','Wiring','Gauges','Sensors'],
+ 'Exhaust & cooling':['Headers','Manifolds','Downpipes','Catalytic converters','Mufflers','Piping','Radiators','Fans','Oil coolers','Water pumps','Hoses'],
+ 'Drivetrain':['Clutches','Gearboxes','Torque converters','Differentials','Axles','Driveshafts','Flywheels'],
+ 'Suspension & brakes':['Springs','Dampers','Coilovers','Sway bars','Bushes','Steering','Rotors','Calipers','Pads','Brake lines','Master cylinders'],
+ 'Wheels & tyres':['Wheels','Street tyres','Drag tyres','Other tyres'],
+ 'Body & safety':['Body panels','Body kits','Seats','Interior trim','Accessories','Roll cages','Harnesses','Fire systems','Other']
+});
+const PART_CATEGORY_ALIASES=Object.freeze({
+ 'Fuel system':'Fuel & ignition','Ignition & electronics':'Fuel & ignition',
+ 'Exhaust':'Exhaust & cooling','Cooling':'Exhaust & cooling',
+ 'Suspension & steering':'Suspension & brakes','Brakes':'Suspension & brakes',
+ 'Body & interior':'Body & safety','Safety':'Body & safety','Nitrous':'Intake & boost',
+ 'Fluids & other':'Consumables'
+});
+// All nine physical positions are permanently assigned. Only a tote with
+// actual stock is rendered or available to click.
+const TOTE_SLOTS=Object.freeze(Array.from({length:9},(_,i)=>({id:i+1,x:73.5+(i%3)*7.1,y:39.5+Math.floor(i/3)*10.65})));
+const ACTIVE_TOTES=Object.freeze([
+ {slot:1,category:'Consumables',label:'SERVICE'},
+ {slot:2,category:'Engine',label:'ENGINE'},
+ {slot:3,category:'Intake & boost',label:'BOOST'},
+ {slot:4,category:'Fuel & ignition',label:'FUEL/ELEC'},
+ {slot:5,category:'Exhaust & cooling',label:'EXH/COOL'},
+ {slot:6,category:'Drivetrain',label:'DRIVELINE'},
+ {slot:7,category:'Suspension & brakes',label:'CHASSIS'},
+ {slot:8,category:'Wheels & tyres',label:'WHEELS'},
+ {slot:9,category:'Body & safety',label:'BODY'}
+].map(Object.freeze));
+const FLUID_TYPES=new Set(['Fluid','Fluids','Oil','Oils','Engine oil','Coolant','Brake fluid','Gear oil','Transmission fluid','Power steering fluid']);
+const DADS_OLD_OIL=Object.freeze({
+ id:'garage-entitlement:dad-oil',name:"Dad's old oil",category:'Consumables',type:'Fluid',fluidKind:'Engine oil',
+ volumeLitres:5,condition:0,unlimited:true,price:0,canSell:false,canTrade:false,
+ source:'garage-entitlement',notes:'Dad lets you use his old oil for free.'
+});
+function stockedTotes(items){
+ const categories=new Set(items.map(p=>p.category));
+ return ACTIVE_TOTES.filter(t=>categories.has(t.category));
+}
+let requestedPartCategory='';
+function openShelf(category){
+ if(scene!=='garage'||busy||!state||buttonTimer||!stockedTotes(ownedSpareParts()).some(t=>t.category===category))return;
+ requestedPartCategory=category;show('parts');
+}
+function renderGarageTotes(){
+ const layer=$('tote-slots');layer.replaceChildren();
+ for(const tote of stockedTotes(ownedSpareParts())){
+  const slot=TOTE_SLOTS.find(s=>s.id===tote.slot);if(!slot)continue;
+  const button=document.createElement('button');button.type='button';button.className='shelf-tote';
+  button.style.left=slot.x+'%';button.style.top=slot.y+'%';button.dataset.category=tote.category;
+  button.setAttribute('aria-label','Open '+tote.category+' tote');button.title=tote.category;
+  const label=document.createElement('span');label.textContent=tote.label;button.append(label);
+  button.onclick=()=>openShelf(tote.category);layer.append(button);
+ }
+}
+const PARTS_PER_PAGE=35;
+function indexOwnedParts(records){
+ const result=[],ids=new Set();
+ for(const record of Array.isArray(records)?records:[]){
+  if(!record||typeof record.id!=='string'||!record.id||ids.has(record.id)||typeof record.name!=='string'||!record.name.trim()||(typeof record.quantity==='number'&&(!Number.isFinite(record.quantity)||record.quantity<=0)))continue;
+  const alias=Object.hasOwn(PART_CATEGORY_ALIASES,record.category)?PART_CATEGORY_ALIASES[record.category]:record.category;
+  const category=Object.hasOwn(PART_TYPES,alias)?alias:'Body & safety';
+  const candidate=record.category==='Nitrous'&&typeof record.type==='string'?'Nitrous '+record.type.toLowerCase():record.type;
+  const isFluid=category==='Consumables'&&FLUID_TYPES.has(candidate);
+  const type=isFluid?'Fluid':PART_TYPES[category].includes(candidate)?candidate:category==='Consumables'?'Other service items':'Other';
+  ids.add(record.id);result.push({...record,category,type,...(isFluid&&!record.fluidKind&&!['Fluid','Fluids'].includes(candidate)?{fluidKind:candidate}:{})});
+ }
+ return result.sort((a,b)=>a.name.localeCompare(b.name)||a.id.localeCompare(b.id));
+}
+function filterOwnedParts(items,category,type){
+ return items.filter(p=>(!category||p.category===category)&&(!type||p.type===type));
+}
+function getPartTypes(items,category){
+ const present=new Set(items.filter(p=>p.category===category).map(p=>p.type));
+ return [...(PART_TYPES[category]||[]).filter(type=>present.delete(type)),...Array.from(present).sort()];
+}
+function partsPage(items,page){
+ const pages=Math.max(1,Math.ceil(items.length/PARTS_PER_PAGE)),current=Math.max(0,Math.min(pages-1,Number.isInteger(page)?page:0));
+ return {rows:items.slice(current*PARTS_PER_PAGE,(current+1)*PARTS_PER_PAGE),current,pages};
+}
+// The garage entitlement is derived from each verified existing or newly
+// created profile, independently of purchased stock. It cannot be depleted,
+// duplicated or traded; a future service action must respect unlimited=true.
+function ownedSpareParts(){
+ if(!state)return [];
+ const records=window.MMCAccount.getOwnedSpareParts?.();
+ return indexOwnedParts([DADS_OLD_OIL,...(Array.isArray(records)?records:[])]);
+}
+let partsStock=[],partCategory='',partType='',partSelection=null,partPage=0;
+function partRow(label,count,pressed,action){
+ const row=document.createElement('button');row.type='button';row.className='parts-row';row.setAttribute('aria-pressed',String(pressed));
+ const name=document.createElement('span');name.textContent=label;row.append(name);
+ if(count!==null){const n=document.createElement('span');n.className='parts-count';n.textContent=String(count);row.append(n);}
+ row.onclick=action;return row;
+}
+function renderPartDetails(){
+ const part=partsStock.find(p=>p.id===partSelection);
+ $('parts-details').hidden=!part;
+ $('part-name').textContent=part?part.name:'';
+ const info=[];
+ if(part){
+  if(Number.isFinite(part.volumeLitres))info.push(part.volumeLitres+' L');
+  if(Number.isFinite(part.condition))info.push('Condition: '+Math.max(0,Math.min(100,Math.round(part.condition)))+'%');
+  if(typeof part.compatibility==='string'&&part.compatibility)info.push(part.compatibility);
+  if(typeof part.notes==='string'&&part.notes)info.push(part.notes);
+ }
+ $('part-info').textContent=part?info.join(' · ')||part.category+' / '+part.type:'';
+}
+function renderPartsTypes(){
+ const list=$('part-types');list.replaceChildren();
+ const types=getPartTypes(partsStock,partCategory);
+ for(const type of types)list.append(partRow(type,filterOwnedParts(partsStock,partCategory,type).length,partType===type,()=>{
+  partType=type;partPage=0;partSelection=null;renderPartsTypes();renderPartItems();
+  const active=list.children[types.indexOf(type)];active?.focus({preventScroll:true});active?.scrollIntoView?.({block:'nearest'});
+ }));
+ list.scrollTop=0;
+}
+function renderPartItems(){
+ const list=$('part-items');list.replaceChildren();
+ const shown=partsPage(filterOwnedParts(partsStock,partCategory,partType),partPage);partPage=shown.current;
+ if(!shown.rows.length){const empty=document.createElement('p');empty.className='parts-empty';empty.textContent='No spare parts stored here.';list.append(empty);}
+ else for(const part of shown.rows)list.append(partRow(part.name,Number.isFinite(part.volumeLitres)?part.volumeLitres+' L':null,part.id===partSelection,()=>{
+  partSelection=part.id;
+  for(let i=0;i<shown.rows.length;i++)list.children[i].setAttribute('aria-pressed',String(shown.rows[i].id===partSelection));
+  renderPartDetails();
+ }));
+ $('parts-page-count').textContent=(shown.current+1)+' / '+shown.pages;
+ $('parts-prev').disabled=shown.current===0;$('parts-next').disabled=shown.current===shown.pages-1;
+ $('parts-pagination').hidden=shown.pages<=1;list.scrollTop=0;renderPartDetails();
+}
+function openParts(){
+ // Only a stocked tote may open. A specific tote that became empty
+ // during reload returns to the garage, never another tote's contents.
+ const inventory=ownedSpareParts(),visible=stockedTotes(inventory);
+ const tote=requestedPartCategory?visible.find(t=>t.category===requestedPartCategory):visible[0];
+ requestedPartCategory='';if(!tote){show('garage');return;}partCategory=tote.category;
+ partsStock=partCategory?filterOwnedParts(inventory,partCategory,''):[];
+ partType=getPartTypes(partsStock,partCategory)[0]||'';partPage=0;partSelection=null;
+ $('parts-title').textContent=partCategory||'Spare parts';
+ $('parts-total').textContent=partsStock.length+' stored';
+ $('parts-browser').hidden=partsStock.length===0;$('parts-empty-state').hidden=partsStock.length>0;
+ renderPartsTypes();renderPartItems();
+ const active=$('part-types').querySelector('button[aria-pressed="true"]');
+ (active||$('parts-back')).focus({preventScroll:true});
+}
+
+// Read-only diagnosis presentation. Vehicle damage tracking and service
+// transactions are not implemented yet; do not invent faults or charges.
+function recordedVehicleFaults(c){
+ const registration=vehicleRegistration?.modelId===c.id?vehicleRegistration:null;
+ const records=registration?window.MMCAccount.getVehicleDiagnostics?.(registration.plate):null;
+ if(!Array.isArray(records))return null;
+ return records.filter(f=>f&&typeof f.name==='string'&&f.name.trim()).map(f=>({name:f.name,description:typeof f.description==='string'?f.description:'',severity:typeof f.severity==='string'?f.severity:''}));
+}
+// Inspection data is per registered vehicle, not derived from spare-parts stock.
+// Unknown is distinct from a measured zero level or a missing component.
+function normalizeInspection(raw){
+ const percent=v=>typeof v==='number'&&Number.isFinite(v)?Math.min(100,Math.max(0,v)):null;
+ const oil=percent(raw?.oilPercent),oilCondition=percent(raw?.oilCondition),coolant=percent(raw?.coolantPercent);
+ const filter=raw?.filter,condition=percent(filter?.condition);
+ const filterState=filter?.installed===false?'missing':filter?.installed!==true||condition===null?'unknown':condition<=20?'replace':condition<75?'dirty':'clean';
+ const plug=raw?.sparkPlug;
+ const plugColors={normal:'#b6a48b','carbon-fouled':'#292729','oil-fouled':'#171715',overheated:'#eee8d8',worn:'#9d9181','ash-fouled':'#c4a67c'};
+ const validPlug=typeof plug?.appearance==='string'&&Object.hasOwn(plugColors,plug.appearance);
+ const plugState=plug?.installed===false?'missing':plug?.installed===true&&validPlug?plug.appearance:'unknown';
+ return {oil,oilCondition,coolant,filterState,condition,plugState,plugColor:plugColors[plugState]||null};
+}
+function recordedVehicleInspection(c){
+ const registration=vehicleRegistration?.modelId===c.id?vehicleRegistration:null;
+ if(!registration||!(/^[A-Z]{3}-[0-9]{3}$/).test(registration.plate))return normalizeInspection(null);
+ return normalizeInspection(window.MMCAccount.getVehicleInspection?.(registration.plate));
+}
+// Oil quantity and quality are separate measurements. A visibly darker oil
+// can be full, and a small amount of clean oil can still be golden.
+function oilShade(condition){
+ if(condition===null)return ['#92979b','#50555a']; // level known; quality not inspected
+ const stops=[
+  {at:0,light:[28,27,25],dark:[4,4,4]},
+  {at:25,light:[67,43,26],dark:[22,13,9]},
+  {at:50,light:[137,78,30],dark:[70,34,13]},
+  {at:75,light:[206,145,45],dark:[142,72,14]},
+  {at:100,light:[255,213,105],dark:[181,108,25]}
+ ];
+ const high=stops.findIndex(s=>condition<=s.at);
+ if(high===0)return ['rgb('+stops[0].light.join(',')+')','rgb('+stops[0].dark.join(',')+')'];
+ const a=stops[high-1],b=stops[high],t=(condition-a.at)/(b.at-a.at);
+ return ['light','dark'].map(key=>'rgb('+a[key].map((v,i)=>Math.round(v+(b[key][i]-v)*t)).join(',')+')');
+}
+function renderServiceInspection(c){
+ const inspection=recordedVehicleInspection(c);
+ function setState(id,state,label){
+  const el=$(id);el.dataset.state=state;el.setAttribute('aria-label',label);$(id+'-title').textContent=label;
+ }
+ function fluid(id,name,level,bottom,range,detail=''){
+  const height=level===null?0:range*level/100;
+  const fill=$(id+'-fill');fill.setAttribute('y',bottom-height);fill.setAttribute('height',height);
+  setState(id,level===null?'unknown':level===0?'empty':'filled',name+': '+(level===null?'not inspected':level===0?'empty':Math.round(level)+'%'+detail));
+ }
+ const oilCondition=inspection.oilCondition;
+ const [oilLight,oilDark]=oilShade(oilCondition);
+ $('inspection-oil-light').setAttribute('stop-color',oilLight);
+ $('inspection-oil-dark').setAttribute('stop-color',oilDark);
+ fluid('inspection-oil','Engine oil',inspection.oil,55,41,oilCondition===null?', condition not inspected':', condition '+Math.round(oilCondition)+'%');
+ fluid('inspection-coolant','Radiator coolant',inspection.coolant,54,40);
+ const filterLabels={unknown:'not inspected',missing:'not fitted',clean:'clean',dirty:'dirty',replace:'needs replacement'};
+ setState('inspection-filter',inspection.filterState,'Panel air filter: '+filterLabels[inspection.filterState]);
+ const fittedCondition=inspection.filterState!=='missing'&&inspection.filterState!=='unknown';
+ const shade=fittedCondition?inspection.condition:100;
+ const dirt=1-shade/100;
+ const lerp=(dirty,clean)=>Math.round(dirty+(clean-dirty)*shade/100);
+ $('inspection-filter-media').setAttribute('fill','rgb('+[lerp(64,243),lerp(43,230),lerp(27,199)].join(',')+')');
+ // Dirt is continuous, not just a clean/dirty toggle. A clogged element's
+ // media is almost blocked and its pleat pattern is partially obscured.
+ $('inspection-filter-grime').setAttribute('opacity',fittedCondition?Math.pow(dirt,.85):0);
+ $('inspection-filter-pleats').setAttribute('opacity',fittedCondition?1-.8*dirt:0);
+ const plugLabel=inspection.plugState==='unknown'?'not inspected':inspection.plugState==='missing'?'not fitted':inspection.plugState.replaceAll('-',' ');
+ setState('inspection-plug',inspection.plugState,'Spark plug: '+plugLabel);
+ $('inspection-plug-tip').setAttribute('fill',inspection.plugColor||'#b6a48b');
+}
+const SERVICE_INSPECTION_TARGETS=Object.freeze({vehicle:'Vehicle',oil:'Engine oil',coolant:'Radiator coolant',filter:'Air filter',plug:'Spark plug'});
+function serviceReadout(target,inspection){
+ const amount=(value,what)=>value===null?what+' level not inspected.':value===0?'No '+what.toLowerCase()+' present.':what+' level '+Math.round(value)+'% — '+(value===100?'full.':value<25?'very low.':'below full.');
+ if(target==='oil'){
+  const condition=inspection.oilCondition;
+  const lines=[amount(inspection.oil,'Engine oil')];
+  if(inspection.oil!==0)lines.push(condition===null?'Oil condition not inspected.':condition>=75?'Oil condition '+Math.round(condition)+'% — clean.':condition>20?'Oil condition '+Math.round(condition)+'% — used and darkening.':'Oil condition '+Math.round(condition)+'% — heavily degraded.');
+  return {lines,actions:['Drain','Fill']};
+ }
+ if(target==='coolant')return {lines:[amount(inspection.coolant,'Coolant')],actions:['Top up']};
+ if(target==='filter'){
+  const descriptions={unknown:'Air filter fitment or condition not inspected.',missing:'No air filter fitted. Intake is unfiltered.',clean:'Filter is clean. No visible blockage.',dirty:'Dirt is building up between the pleats.',replace:'Filter is heavily clogged. Replacement due.'};
+  const status=inspection.filterState;
+  return {lines:[descriptions[status]],actions:status==='missing'?['Fit filter']:['Replace','Remove']};
+ }
+ if(target==='plug'){
+  const descriptions={unknown:'Spark plug condition not inspected.',missing:'No spark plug fitted.',normal:'Firing tip looks normal, with no visible fouling.','carbon-fouled':'Dry black carbon deposits on the firing tip.','oil-fouled':'Wet, oily deposits on the firing tip.',overheated:'Pale, blistered firing tip shows signs of excess heat.',worn:'Electrode is worn, leaving a larger firing gap.','ash-fouled':'Light crusty deposits on the firing tip.'};
+  return {lines:[descriptions[inspection.plugState]],actions:[inspection.plugState==='missing'?'Fit plug':'Replace']};
+ }
+ return {lines:[],actions:['Repair','Tune']};
+}
+// Inventory availability is independent of implementation availability.
+// Service operations must recheck actual stock, quantities and fitment at
+// the transaction boundary when the mechanical actions are implemented.
+function servicePartFits(part,c,fluid=false){
+ if(!c||!part)return false;
+ if(Object.hasOwn(part,'quantity')&&(!Number.isFinite(part.quantity)||part.quantity<=0))return false;
+ if(fluid&&Object.hasOwn(part,'volumeLitres')&&(!Number.isFinite(part.volumeLitres)||part.volumeLitres<=0))return false;
+ const models=Object.hasOwn(part,'compatibleModelIds'),model=Object.hasOwn(part,'modelId');
+ if(models&&(!Array.isArray(part.compatibleModelIds)||!part.compatibleModelIds.includes(c.id)))return false;
+ if(model&&part.modelId!==c.id)return false;
+ if(models||model)return true;
+ if(part.universal===true||part.id===DADS_OLD_OIL.id)return true;
+ // Fluids match their actual fluid kind; model-specific solid parts must
+ // have confirmed fitment or an explicit universal designation.
+ return fluid&&part.universal!==false;
+}
+function serviceStockStatus(c,target,label,items){
+ let match=null,fluid=false;
+ if(target==='oil'&&label==='Drain')return 'not-required';
+ if(target==='oil'&&label==='Fill'){
+  fluid=true;match=p=>p.category==='Consumables'&&p.type==='Fluid'&&p.fluidKind==='Engine oil';
+ }else if(target==='coolant'&&label==='Top up'){
+  fluid=true;match=p=>p.category==='Consumables'&&p.type==='Fluid'&&p.fluidKind==='Coolant';
+ }else if(target==='filter'&&(label==='Replace'||label==='Fit filter')){
+  match=p=>['Consumables','Intake & boost'].includes(p.category)&&p.type==='Air filters';
+ }else if(target==='plug'&&(label==='Replace'||label==='Fit plug')){
+  match=p=>['Consumables','Fuel & ignition'].includes(p.category)&&p.type==='Spark plugs';
+ }else if(target==='vehicle'&&label==='Repair')return 'unknown'; // no repair bill of materials yet
+ else if((target==='vehicle'&&label==='Tune')||(target==='filter'&&label==='Remove'))return 'not-required';
+ else return 'unknown';
+ return items.some(p=>match(p)&&servicePartFits(p,c,fluid))?'available':'missing';
+}
+function serviceActionGate(stock,mechanicsReady){
+ if(stock==='missing')return {disabled:true,reason:'No compatible stock in totes.'};
+ if(stock==='unknown')return {disabled:true,reason:'Parts requirements not diagnosed yet.'};
+ if(stock!=='available'&&stock!=='not-required')return {disabled:true,reason:'Stock availability unknown.'};
+ if(!mechanicsReady)return {disabled:true,reason:stock==='available'?'Stock available; servicing not active yet.':'Service actions not active yet.'};
+ return {disabled:false,reason:''};
+}
+function oilChoices(c){
+ return ownedSpareParts().filter(p=>p.category==='Consumables'&&p.type==='Fluid'&&p.fluidKind==='Engine oil'&&servicePartFits(p,c,true)&&
+  (p.id===DADS_OLD_OIL.id||(p.source==='oilStock'&&Number.isInteger(p.quantity)&&p.quantity>0&&Number.isInteger(p.condition)&&p.condition>=0&&p.condition<=100)))
+  .sort((a,b)=>a.id===DADS_OLD_OIL.id?-1:b.id===DADS_OLD_OIL.id?1:a.name.localeCompare(b.name));
+}
+function oilReady(c){
+ return !!window.MMCAccount.isOilServiceReady?.()&&recordedVehicleInspection(c).oil!==null;
+}
+function renderServiceActions(actions,c,target){
+ const panel=$('service-actions');panel.replaceChildren();
+ const inventory=ownedSpareParts(),stockStates=[];
+ const level=target==='oil'?recordedVehicleInspection(c).oil:null;
+ const ready=target==='oil'&&oilReady(c);
+ for(const label of actions){
+  const stock=serviceStockStatus(c,target,label,inventory);
+  const canAct=ready&&!busy&&((label==='Drain'&&level>0)||(label==='Fill'&&level===0));
+  const gate=serviceActionGate(stock,canAct);
+  if(target==='oil'&&ready&&!busy&&gate.disabled&&stock!=='missing')gate.reason=label==='Drain'?'Engine oil is already empty.':'Drain the oil before filling.';
+  stockStates.push(stock);
+  const button=document.createElement('button');button.type='button';button.disabled=gate.disabled;button.textContent=label;
+  button.dataset.stock=stock;button.title=gate.reason;button.setAttribute('aria-label',label+(gate.reason?' — '+gate.reason:''));
+  if(!gate.disabled)button.onclick=()=>void runOilFlow(label==='Drain'?'drain':'fill');
+  panel.append(button);
+ }
+ if(target==='oil'){
+  $('service-actions-status').textContent=oilServiceMessage||(ready?(level===0?'Ready to fill.':'Drain before filling.'):'Oil service state not loaded yet.');
+ }else $('service-actions-status').textContent=stockStates.includes('missing')?'No compatible stock in totes.':stockStates.includes('unknown')?'Repair parts not diagnosed yet.':stockStates.includes('available')?'Stock available; servicing not active yet.':'Service actions not active yet.';
+}
+function openOilChoice(c,choices){
+ if(scene!=='service'||serviceSelection!=='oil'||busy||selected!==c||recordedVehicleInspection(c).oil!==0)return;
+ const list=$('oil-choice-list');list.replaceChildren();
+ for(const oil of choices){
+  const button=document.createElement('button');button.type='button';
+  const name=document.createElement('span');name.textContent=oil.name;
+  const info=document.createElement('small');info.textContent=(Number.isFinite(oil.volumeLitres)?oil.volumeLitres+' L · ':'')+(oil.id===DADS_OLD_OIL.id?'Free · dirty oil':oil.quantity+' bottle'+(oil.quantity===1?'':'s')+' · condition '+oil.condition+'%');
+  button.append(name,info);button.onclick=()=>void runOilFlow('choose',oil.id);list.append(button);
+ }
+ if(list.children.length){$('oil-choice-dialog').showModal();list.children[0].focus({preventScroll:true});}
+}
+function closeOilChoice(){
+ if(busy)return;
+ const dialog=$('oil-choice-dialog');if(dialog.open)dialog.close();
+}
+async function runOilFlow(kind,stockId=''){
+ const c=selected,dialog=$('oil-choice-dialog');
+ if(scene!=='service'||serviceSelection!=='oil'||!c||!ownedCars().includes(c)||busy||!oilReady(c)||!['drain','fill','choose'].includes(kind))return;
+ if(kind==='choose'&&(!dialog.open||!oilChoices(c).some(p=>p.id===stockId)))return;
+ if(kind!=='choose'&&dialog.open)return;
+ const initialLevel=recordedVehicleInspection(c).oil;
+ if(kind==='drain'?initialLevel===0:initialLevel!==0)return;
+ if(dialog.open)dialog.close();
+ busy=true;let choices=null;
+ oilServiceMessage=kind==='drain'?'Draining oil…':kind==='fill'?'Checking oil stock…':'Filling engine oil…';renderServiceDiagnosis(c);
+ try{
+  if(kind==='fill'){
+   await window.MMCAccount.loadOilService();
+   if(recordedVehicleInspection(c).oil!==0)throw Error('Drain oil before filling');
+   const oils=oilChoices(c);
+   if(oils.some(p=>p.id!==DADS_OLD_OIL.id)){choices=oils;oilServiceMessage='Select an oil bottle.';}
+   else{stockId=DADS_OLD_OIL.id;await window.MMCAccount.performOilService('fill',stockId);oilServiceMessage="Filled with Dad's old oil.";}
+  }else{
+   await window.MMCAccount.performOilService(kind==='drain'?'drain':'fill',stockId);
+   oilServiceMessage=kind==='drain'?'Oil drained.':stockId===DADS_OLD_OIL.id?"Filled with Dad's old oil.":'Oil filled.';
+  }
+ }catch(error){
+  oilServiceMessage='Oil service failed. Check connection and try again.';
+  try{await window.MMCAccount.loadOilService();}catch{}
+  console.warn('Oil service deferred:',error?.message);
+ }finally{
+  busy=false;
+  if(scene==='service'&&selected===c){
+   renderServiceDiagnosis(c);renderServiceInspection(c);
+   if(choices)openOilChoice(c,choices);
+  }
+ }
+}
+function renderServiceDiagnosis(c){
+ const list=$('service-faults');list.replaceChildren();list.scrollTop=0;
+ $('service-target-name').textContent=SERVICE_INSPECTION_TARGETS[serviceSelection];
+ for(const key of Object.keys(SERVICE_INSPECTION_TARGETS))$('inspect-'+key).setAttribute('aria-pressed',String(key===serviceSelection));
+ if(serviceSelection!=='vehicle'){
+  const details=serviceReadout(serviceSelection,recordedVehicleInspection(c));
+  for(const line of details.lines){const p=document.createElement('p');p.className='service-readout';p.textContent=line;list.append(p);}
+  $('service-diagnosis-status').textContent='';
+  renderServiceActions(details.actions,c,serviceSelection);
+  return;
+ }
+ const faults=recordedVehicleFaults(c);
+ if(!faults?.length){
+  const message=document.createElement('p');message.className='service-empty';
+  message.textContent=faults===null?'No faults recorded yet.':'No faults recorded.';list.append(message);
+ }else for(const fault of faults){
+  const row=document.createElement('div');row.className='service-fault';
+  const name=document.createElement('strong');name.textContent=fault.name;row.append(name);
+  if(fault.severity){const severity=document.createElement('small');severity.textContent=fault.severity;row.append(severity);}
+  if(fault.description){const description=document.createElement('p');description.textContent=fault.description;row.append(description);}
+  list.append(row);
+ }
+ $('service-diagnosis-status').textContent=faults===null?'Vehicle wear tracking not active yet.':'';
+ renderServiceActions(['Repair','Tune'],c,'vehicle');
+}
+function selectServiceTarget(target){
+ if(scene!=='service'||busy||!selected||!ownedCars().includes(selected)||!Object.hasOwn(SERVICE_INSPECTION_TARGETS,target))return;
+ serviceSelection=target;renderServiceDiagnosis(selected);renderServiceInspection(selected);
+}
+async function refreshServiceRegistration(c){
+ if(scene!=='service'||selected!==c)return;
+ $('service-plate-value').textContent=plateLabel(c);
+ if(vehicleRegistration?.modelId!==c.id){
+  try{
+   const v=await window.MMCAccount.ensureStarterVehicle();
+   if(scene!=='service'||selected!==c||v.modelId!==c.id||!(/^[A-Z]{3}-[0-9]{3}$/).test(v.plate))return;
+   vehicleRegistration=v;registrationState='ready';
+  }catch(error){
+   if(scene!=='service'||selected!==c)return;
+   registrationState='error';console.warn('Service registration unavailable:',error?.message);
+  }
+ }
+ if(scene==='service'&&selected===c&&typeof window.MMCAccount.loadOilService==='function'){
+  try{await window.MMCAccount.loadOilService();}
+  catch(error){if(scene==='service'&&selected===c)oilServiceMessage='Oil service unavailable; reopen to retry.';console.warn('Oil state unavailable:',error?.message);}
+ }
+ if(scene==='service'&&selected===c){$('service-plate-value').textContent=plateLabel(c);renderServiceDiagnosis(c);renderServiceInspection(c);}
+}
+function renderService(){
+ const c=selected;if(!c||!ownedCars().includes(c))return;
+ serviceSelection='vehicle';oilServiceMessage='';
+ $('service-car-name').textContent=c.name;renderTransmissionLabel('service-transmission',c);drawFrontPreview($('service-car-preview'),c);
+ renderServiceDiagnosis(c);renderServiceInspection(c);
+ const oil=ownedSpareParts().find(p=>p.id===DADS_OLD_OIL.id);
+ $('service-supplies').hidden=!oil;
+ $('service-oil-label').textContent=oil?oil.name+' · '+oil.volumeLitres+' L':'';
+ $('service-back').focus({preventScroll:true});void refreshServiceRegistration(c);
+}
+function beginTransmission(c){
+ if(busy||!cars.includes(c)||(state&&(state.id!==c.id||state.transmission)))return;
+ transmissionCar=c;transmissionChoice=null;
+ show('transmission');status('');
+ $('transmission-car-name').textContent=c.name;
+ draw($('transmission-preview'),c);
+ $('transmission-back').hidden=!!state;
+ updateTransmissionControls();
+ $('transmission-auto').focus({preventScroll:true});
+}
+function updateTransmissionControls(){
+ for(const [id,value] of [['transmission-auto','automatic'],['transmission-manual','manual']]){
+  $(id).setAttribute('aria-pressed',String(transmissionChoice===value));$(id).disabled=busy;
+ }
+ $('transmission-confirm').disabled=busy||!validTransmission(transmissionChoice);
+ $('transmission-back').disabled=busy||!!state;
+}
+function chooseTransmission(value){
+ if(scene!=='transmission'||busy||!validTransmission(value))return;
+ transmissionChoice=value;updateTransmissionControls();status('');
+}
+function cancelTransmission(){
+ if(scene!=='transmission'||busy||state)return;
+ transmissionCar=null;transmissionChoice=null;show('choose');status('');
+}
+function show(name){
+ const wasCollection=scene==='collection',wasParts=scene==='parts',wasService=scene==='service';
+ scene=name;game.dataset.scene=name;window.MMCMenu.setScene(name);onUpdateSceneChanged();
+ const inGarage=name==='garage'||name==='collection';
+ game.style.setProperty('--aspect',name==='map'?'1.333333':'1.5');
+ $('choose').hidden=name!=='choose';$('transmission').hidden=name!=='transmission';$('collection').hidden=name!=='collection';$('parts').hidden=name!=='parts';$('service').hidden=name!=='service';$('car-service').hidden=name!=='garage';$('car-service').disabled=name!=='garage'||busy;
+ bg.hidden=!inGarage&&name!=='map';car.hidden=!inGarage;home.hidden=name!=='map';
+ keys.hidden=!inGarage;keys.disabled=name==='collection'||busy;sky.hidden=name!=='garage';shelves.hidden=true;shelves.disabled=true;$('tote-slots').hidden=name!=='garage';
+ $('options-toggle').disabled=['collection','parts','service'].includes(name);
+ if(inGarage){bg.src=L+'mum-and-dads-garage/garage.png';parkGarage(selected);status('');}
+ if(name==='garage')renderGarageTotes();
+ if(name==='map'){bg.src=L+'town-map/town-map.png';homeImage.src=H+'home-idle.png';home.dataset.down='false';status('');}
+ if(name==='collection'){
+  renderCollection();status('');void refreshPlate();
+  const first=$('owned-cars').querySelector('button[aria-pressed="true"]');(first||collectionBack).focus({preventScroll:true});
+ }else if(name==='parts'){status('');openParts();}
+ else if(name==='service'){status('');renderService();}
+ else if(wasCollection&&name==='garage')keys.focus({preventScroll:true});
+ else if(wasService&&name==='garage')$('car-service').focus({preventScroll:true});
+ else if(wasParts&&name==='garage'){const tote=Array.from($('tote-slots').children).find(b=>b.dataset.category===partCategory);(tote||keys).focus({preventScroll:true});}
+ hud();
+}
+async function pick(c,transmission){
+ if(busy||scene!=='transmission'||c!==transmissionCar||!validTransmission(transmission)||transmission!==transmissionChoice||!cars.includes(c)||state?.transmission||(state&&state.id!==c.id))return;
+ busy=true;updateTransmissionControls();
+ status('Saving your transmission…');
+ try{
+  let saved;
+  if(state)saved=await window.MMCAccount.assignStarterTransmission(state.id,transmission);
+  else{requireGarageSpace(ownedStarterCount());const created=await window.MMCAccount.createProfile({id:c.id,cash:500,rep:0,transmission});saved=created;}
+  if(!validSave(saved))throw Error('Invalid saved account profile');
+  state=saved;selected=cars.find(car=>car.id===state.id);write();
+  // A previous game version in another tab may have created a legacy profile first.
+  if(!state.transmission){busy=false;beginTransmission(selected);return;}
+  transmissionCar=null;transmissionChoice=null;show('garage');
+ }
+ catch(e){status('Could not save your transmission. Check your connection and retry.');console.warn('Starter transmission save deferred:',e);}
+ finally{busy=false;updateTransmissionControls();if(scene==='garage'){$('car-service').disabled=false;keys.disabled=false;}}
+}
+function drive(from,to,done){busy=true;keys.disabled=true;sky.disabled=true;shelves.disabled=true;home.disabled=true;$('car-service').disabled=true;car.style.left=from+'%';drawGarage(canvas,selected);const start=performance.now();function frame(now){let t=Math.min(1,(now-start)/700);let x=from+(to-from)*t;car.style.left=x+'%';drawGarage(canvas,selected,(x-from)*.22);if(t<1)requestAnimationFrame(frame);else{busy=false;keys.disabled=false;sky.disabled=false;shelves.disabled=true;home.disabled=false;$('car-service').disabled=scene!=='garage';done();}}requestAnimationFrame(frame);}
+$('transmission-auto').addEventListener('click',()=>chooseTransmission('automatic'));
+$('transmission-manual').addEventListener('click',()=>chooseTransmission('manual'));
+$('transmission-confirm').addEventListener('click',()=>{void pick(transmissionCar,transmissionChoice);});
+$('transmission-back').addEventListener('click',cancelTransmission);
+keys.addEventListener('click',()=>{if(scene!=='garage'||busy||!state||buttonTimer)return;show('collection');});
+sky.addEventListener('click',()=>{if(scene!=='garage'||busy||!state||buttonTimer)return;drive(GARAGE.parkX,GARAGE.offscreenX,()=>show('map'));});
+shelves.addEventListener('click',()=>{});
+$('car-service').addEventListener('click',()=>{if(scene==='garage'&&!busy&&state&&selected&&!buttonTimer)show('service');});
+$('oil-choice-close').addEventListener('click',closeOilChoice);
+$('oil-choice-dialog').addEventListener('cancel',event=>{if(busy)event.preventDefault();});
+$('oil-choice-dialog').addEventListener('close',()=>{if(!busy&&scene==='service'&&serviceSelection==='oil'&&oilServiceMessage==='Select an oil bottle.'){oilServiceMessage='';renderServiceDiagnosis(selected);}});
+for(const key of Object.keys(SERVICE_INSPECTION_TARGETS))$('inspect-'+key).addEventListener('click',()=>selectServiceTarget(key));
+$('service-back').addEventListener('click',()=>{if(scene==='service'&&!busy&&state)show('garage');});
+$('parts-back').addEventListener('click',()=>{if(scene==='parts'&&!busy&&state)show('garage');});
+$('parts-prev').addEventListener('click',()=>{if(scene!=='parts'||partPage===0)return;partPage--;partSelection=null;renderPartItems();});
+$('parts-next').addEventListener('click',()=>{if(scene!=='parts'||$('parts-next').disabled)return;partPage++;partSelection=null;renderPartItems();});
+collectionBack.addEventListener('click',()=>{if(scene==='collection'&&!busy&&state)show('garage');});
+collectionSelect.addEventListener('click',()=>selectOwnedCar(highlighted));
+$('plate-retry').addEventListener('click',()=>{void refreshPlate();});
+function press(on){if(scene!=='map'||busy)return;home.dataset.down=String(on);homeImage.src=H+(on?'home-pressed.png':'home-idle.png');}
+home.addEventListener('pointerdown',()=>press(true));home.addEventListener('pointercancel',()=>press(false));home.addEventListener('pointerleave',()=>{if(!buttonTimer)press(false)});home.addEventListener('pointerenter',e=>{if(e.pointerType==='mouse'&&!busy)homeImage.src=H+'home-hover.png';});home.addEventListener('pointerup',()=>{if(!buttonTimer)press(false)});home.addEventListener('click',()=>{if(scene!=='map'||busy||buttonTimer)return;press(true);buttonTimer=setTimeout(()=>{buttonTimer=0;press(false);show('garage');drive(GARAGE.offscreenX,GARAGE.parkX,()=>status(''));},140);});
+async function init(){try{state=read();await Promise.all([loadImage(L+'mum-and-dads-garage/garage.png'),loadImage(L+'town-map/town-map.png'),...['idle','hover','pressed'].map(n=>loadImage(H+'home-'+n+'.png')),...cars.map(async c=>{let im=await loadImage(C+c.file);c.body=crop(im,0,0,635,280,c.checker);c.tire=crop(im,...c.wheel,c.checker);prepareFrontPose(c,im);})]);if(!state)for(const c of cars)$('choices').append(makeCarCard(c,'Choose',()=>beginTransmission(c)));if(state){selected=cars.find(c=>c.id===state.id);if(state.transmission)show('garage');else beginTransmission(selected)}else{show('choose');status('')}}catch(e){status(e.message+' — refresh to retry.');console.error(e)}}
+
+/* Auto-update: fetch only a tiny release manifest every five seconds in safe menus.
+   Download the new entry point/script only after detecting a newer version.
+   Patch releases refresh automatically; feature/major releases offer an explicit relog. */
+const UPDATE_POLL_MS=5000, MAJOR_REMINDER_MS=5*60*1000, UPDATE_SCENE_KEY='mmc-update-return-scene:'+window.MMC_ACCOUNT_UID,UPDATE_TOTE_KEY='mmc-update-return-tote:'+window.MMC_ACCOUNT_UID;
+let lastUpdateCheck=-Infinity,checkingUpdate=false,updateReady=false,checkingController=null,pendingMajor=null,majorSnooze=null,relogInProgress=false;
+const heldPointers=new Set(),heldKeys=new Set();
+window.addEventListener('pointerdown',e=>{heldPointers.add(e.pointerId);},true);
+for(const type of ['pointerup','pointercancel'])window.addEventListener(type,e=>{heldPointers.delete(e.pointerId);},true);
+window.addEventListener('keydown',e=>{heldKeys.add(e.code||e.key);},true);
+window.addEventListener('keyup',e=>{heldKeys.delete(e.code||e.key);},true);
+window.addEventListener('blur',()=>{heldPointers.clear();heldKeys.clear();});
+document.addEventListener('visibilitychange',()=>{heldPointers.clear();heldKeys.clear();if(document.hidden)checkingController?.abort();});
+function isNewerVersion(candidate,current){const pattern=/^\d+\.\d+\.\d+$/;if(!pattern.test(candidate)||!pattern.test(current))return false;const a=candidate.split('.').map(Number),b=current.split('.').map(Number);for(let i=0;i<3;i++){if(a[i]!==b[i])return a[i]>b[i];}return false;}
+function isSmallPatch(candidate,current){return isNewerVersion(candidate,current)&&candidate.split('.').slice(0,2).join('.')===current.split('.').slice(0,2).join('.');}
+function isUpdateMenu(){return ['garage','map','choose','collection','parts','service'].includes(scene);}
+function onUpdateSceneChanged(){if(!isUpdateMenu())checkingController?.abort();}
+function canPoll(){return !document.hidden&&navigator.onLine!==false&&!busy&&!buttonTimer&&isUpdateMenu();}
+function safeToUpdate(relog=false){const dialog=document.querySelector('dialog[open]');return canPoll()&&(!dialog||(relog&&dialog.id==='major-update-dialog'))&&(relog||!window.MMCInput?.isBusy())&&!window.MMCMenu.isOpen()&&!heldPointers.size&&!heldKeys.size;}
+function updateDialog(){return $('major-update-dialog');}
+function majorDeferred(version){return majorSnooze?.version===version&&Date.now()<majorSnooze.until;}
+function makeUpdateUrl(version){const url=new URL('index.html',location.href);url.searchParams.set('v',version);url.searchParams.set('_reload',String(Date.now()));return url;}
+function saveForUpdate(){if(state){try{localStorage.setItem(SAVE,JSON.stringify(state));}catch{return false;}}try{sessionStorage.setItem(UPDATE_SCENE_KEY,scene);if(scene==='parts')sessionStorage.setItem(UPDATE_TOTE_KEY,partCategory);}catch{}return true;}
+function offerMajor(version){pendingMajor=version;$('major-update-message').textContent='V'+version+' is ready. Relog to start the new version.';$('major-update-status').textContent='';updateDialog().showModal();}
+function deferMajor(){if(relogInProgress)return;if(pendingMajor)majorSnooze={version:pendingMajor,until:Date.now()+MAJOR_REMINDER_MS};pendingMajor=null;updateDialog().close();}
+async function relogMajor(){if(relogInProgress||!pendingMajor)return;if(!safeToUpdate(true)){$('major-update-status').textContent='Reconnect and try again when the game is ready.';return;}if(!saveForUpdate()){$('major-update-status').textContent='Could not save progress. Try again before relogging.';return;}relogInProgress=true;updateReady=true;$('major-update-relog').disabled=true;$('major-update-later').disabled=true;$('major-update-status').textContent='Relogging…';try{await window.MMCAccount.relogForUpdate(makeUpdateUrl(pendingMajor).href);}catch(error){relogInProgress=false;updateReady=false;$('major-update-relog').disabled=false;$('major-update-later').disabled=false;$('major-update-status').textContent='Could not relog. Check your connection and try again.';}}
+function bindMajorPrompt(){$('major-update-later').addEventListener('click',deferMajor);$('major-update-relog').addEventListener('click',relogMajor);updateDialog().addEventListener('cancel',event=>{event.preventDefault();deferMajor();});}
+async function checkForUpdate(){
+ if(checkingUpdate||updateReady||pendingMajor||!canPoll()||performance.now()-lastUpdateCheck<UPDATE_POLL_MS)return;
+ checkingUpdate=true;lastUpdateCheck=performance.now();
+ const controller=new AbortController(),timeout=setTimeout(()=>controller.abort(),12000);
+ checkingController=controller;
+ try{
+  const manifest=new URL('release.json',location.href);manifest.searchParams.set('_update',String(Date.now()));
+  const result=await fetch(manifest,{cache:'no-store',signal:controller.signal});
+  if(!result.ok)return;
+  const {version}=await result.json();
+  if(typeof version!=='string'||!isNewerVersion(version,VERSION)||!safeToUpdate()||majorDeferred(version))return;
+  const url=new URL('index.html',location.href);url.searchParams.set('_update',String(Date.now()));
+  const response=await fetch(url,{cache:'no-store',signal:controller.signal});
+  if(!response.ok||!safeToUpdate())return;
+  const doc=new DOMParser().parseFromString(await response.text(),'text/html');
+  if(doc.title!=='Midnight Motor Club V'+version)return;
+  const expected='graphics-overhaul/game-v'+version+'.js';
+  const script=Array.from(doc.querySelectorAll('script[src]')).find(s=>s.getAttribute('src')===expected);
+  let entry=null;try{entry=JSON.parse(doc.getElementById('game-entry')?.textContent||'null')}catch{}
+  if(!script&&entry!==expected)return;
+  const asset=new URL(expected,url);
+  const assetResponse=await fetch(asset,{cache:'no-store',signal:controller.signal});
+  if(!assetResponse.ok||!(await assetResponse.text()).includes("VERSION='"+version+"'"))return;
+  if(!safeToUpdate())return;
+  if(!isSmallPatch(version,VERSION)){offerMajor(version);return;}
+  if(!saveForUpdate())return;
+  updateReady=true;
+  location.replace(makeUpdateUrl(version).href);
+ }catch(e){if(e.name!=='AbortError')console.debug('Update check deferred:',e);}
+ finally{clearTimeout(timeout);checkingUpdate=false;checkingController=null;}
+}
+function startAutoUpdate(){
+ bindMajorPrompt();
+ setInterval(checkForUpdate,UPDATE_POLL_MS);
+ document.addEventListener('visibilitychange',()=>{if(!document.hidden){lastUpdateCheck=-Infinity;checkForUpdate();}});
+ window.addEventListener('online',()=>{lastUpdateCheck=-Infinity;checkForUpdate();});
+ checkForUpdate();
+}
+function restoreUpdateScene(){try{const previous=sessionStorage.getItem(UPDATE_SCENE_KEY);sessionStorage.removeItem(UPDATE_SCENE_KEY);const tote=sessionStorage.getItem(UPDATE_TOTE_KEY);sessionStorage.removeItem(UPDATE_TOTE_KEY);if(previous==='parts')requestedPartCategory=tote||'';if(state&&validTransmission(state.transmission)&&(previous==='map'||previous==='collection'||previous==='parts'||previous==='service'))show(previous);}catch{}}
+init().then(()=>{restoreUpdateScene();startAutoUpdate();});
