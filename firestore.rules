@@ -17,6 +17,26 @@ service cloud.firestore {
       allow create, update: if isGoogleOwner() && validActivity();
       allow get, list, delete: if false;
     }
+    match /profiles/{uid} {
+      function isGoogleOwner() {
+        return request.auth != null && request.auth.uid == uid
+          && request.auth.token.firebase.sign_in_provider == 'google.com'
+          && request.auth.token.email_verified == true;
+      }
+      function validProfile() {
+        return request.resource.data.keys().hasAll(['id','cash','rep','createdAt'])
+          && request.resource.data.keys().hasOnly(['id','cash','rep','createdAt'])
+          && request.resource.data.id in ['01','02','03']
+          && (request.resource.data.cash is int || request.resource.data.cash is float)
+          && (request.resource.data.rep is int || request.resource.data.rep is float)
+          && request.resource.data.cash >= 0 && request.resource.data.cash <= 1000000000000
+          && request.resource.data.rep >= 0 && request.resource.data.rep <= 1000000000000
+          && request.resource.data.createdAt == request.time;
+      }
+      allow get: if isGoogleOwner();
+      allow create: if isGoogleOwner() && validProfile();
+      allow update, delete, list: if false;
+    }
     match /{document=**} { allow read, write: if false; }
   }
 }
