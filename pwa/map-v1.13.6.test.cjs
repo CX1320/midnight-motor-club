@@ -344,34 +344,49 @@ async function test(browser){
   });
   show('garage');closeWalkthrough();
  });
+ const checkClipboardFit=async()=>assert.deepEqual(await $('#clipboard').evaluate(dialog=>{
+  const list=dialog.querySelector('#clipboard-list');
+  return [dialog,list,...list.children].filter(el=>el.scrollWidth>el.clientWidth+1||el.scrollHeight>el.clientHeight+1)
+   .map(el=>el.id||el.innerText);
+ }),[]);
  for(const [width,height] of [[844,390],[390,844],[1280,800]]){
   await page.setViewportSize({width,height});await page.waitForTimeout(160);
   await shot('wall'+width);
   await $('#garage-clipboard').click({timeout:2200});await $('.clipboard-row').first().waitFor({timeout:2600});
   assert.match(await $('#clipboard-car').textContent(),/LS 5.3/);
-  const parts=[];
-  for(let n=0;n<20;n++){
-   const rows=$('.clipboard-row');
-   parts.push(...await $('.clipboard-row>span:first-child').allTextContents());
-   assert.equal(await $('#clipboard .part-copy').count(),0);
-   await rows.first().click();
-   assert.equal(await $('#clipboard .part-copy').count(),1);
-   if(!n)await shot('clip'+width);
-   assert(await $('#clipboard').evaluate(el=>el.scrollWidth<=el.clientWidth+1&&el.scrollHeight<=el.clientHeight+1));
-   await rows.last().click();
-   assert.equal(await $('#clipboard .part-copy').count(),1);
-   if(await $('#clipboard-next').isDisabled())break;
-   await $('#clipboard-next').click();
-  }
+  const rows=$('.clipboard-row'),parts=await $('.clipboard-row>span:first-child').allTextContents();
+  assert.equal(parts.length,28);
   assert(parts.includes('CNC billet heads (pair)')&&parts.includes('Spark plugs')&&parts.includes('Tube front')&&parts.includes('Back half'));
   assert(!parts.includes('Air filter'));assert.equal(parts.length,new Set(parts).size);
-  await $('#clipboard-prev').click();
+  assert.equal(await $('#clipboard-next,#clipboard-prev').count(),0);
+  assert.equal(await $('#clipboard-list button,#clipboard-list [tabindex],#clipboard-list [aria-expanded]').count(),0);
+  await rows.first().click();
+  await rows.last().click();
+  assert.equal(await $('#clipboard .part-copy,#clipboard-detail').count(),0);
+  await checkClipboardFit();
+  await shot('clip'+width);
   if(width===844)await page.keyboard.press('Escape');else if(width===1280)await pressB();else await $('#clipboard-close').click();
   await $('#clipboard').waitFor({state:'hidden',timeout:1500});
  }
- await $('#garage-clipboard').click();
- await page.evaluate(()=>show('map'));assert(!await $('#clipboard').isVisible());
- console.log('Garage wall clipboard, flat list, fitted hardware, expandable descriptions, paging and Back passed.');
+ // Reopen with stock hardware, then rotate the read-only list.
+ await page.evaluate(async()=>{
+  const {currentParts}=await import('/pwa/wear-v1.13.1.mjs');
+  window.tunedInspection=window.MMCAccount.inspectWear;
+  window.MMCAccount.inspectWear=async()=>({...currentParts({health:{tyres:86e6},epoch:0},{installed:'stock',parts:[]},[],{},'automatic'),
+    modelId:'01',plate:'YUB-002',work:{},fitted:[],transmission:'automatic'});
+ });
+ await $('#garage-clipboard').click();await $('.clipboard-row').first().waitFor();
+ assert.equal(await $('.clipboard-row').count(),21);
+ assert.match(await $('.clipboard-row').filter({hasText:'Tyres'}).textContent(),/14% wear/);
+ await checkClipboardFit();await shot('clip-stock');
+ await $('.clipboard-row').last().click();
+ for(const [width,height] of [[390,844],[844,390],[320,568],[568,320],[1280,800]]){
+  await page.setViewportSize({width,height});
+  await checkClipboardFit();
+  assert.equal(await $('.clipboard-row>span:first-child').last().textContent(),'Spark plugs');
+ }
+ await page.evaluate(()=>{window.MMCAccount.inspectWear=window.tunedInspection;show('map')});assert(!await $('#clipboard').isVisible());
+ console.log('Garage wall clipboard, one-page stock and modified lists, rotation, read-only rows and Back passed.');
  await page.evaluate(()=>{
   closeWalkthrough();
   Object.assign(window.MMCAccount,{

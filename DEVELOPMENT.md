@@ -494,8 +494,10 @@ This release includes the staged V1.12.1 safety and chassis pricing. All work us
 - The V1.13.5 browser fixture holds writes open, checks the gate, restores tuning and history, then serves a local next-version manifest to verify automatic navigation from the open dyno.
 - Point parked cars to the right along the angled Macca’s bay markings. Scope the horizontal flip to the parked canvas so it cannot reverse the text, restaurant, hit area, garage or race camera. The browser test checks all five directions, challenge amounts and labels on phone and Steam Deck layouts.
 
-### V1.13.6 – Mechanic part selection
+### V1.13.6 – Mechanic part selection and garage clipboard
 
 - Fix all opens with every worn part ticked. Click a row to toggle it or use Clear all and Select all. Recalculate parts and the existing 20% labour charge per selected item. Disable payment when the selection is empty or costs more than the current balance.
 - Before fitting parts, match the selected rows to a fresh quote for the same car. Verify the total and available cash, then buy only the selected replacements and return the removed parts to the totes. Garage toolbox and individual tote swaps remain free.
 - Run the V1.13.6 repair selection, map and garage staging tests. The partial payment case uses $600 to replace tyres from a $3,624 quote while leaving a failed gearbox and worn bearings fitted.
+- The garage clipboard displays all installed parts in a single grid. It fills down one column on portrait phones, two on Steam Deck and three on short landscape screens. Rows show the part name and wear or fitted status. Only Dyno sheets and Close are interactive.
+- Check the V1.13.6 clipboard and map tests for stock and modified builds, read-only rows, screen rotation, wear readings, hardware fitment, Back and dyno history.

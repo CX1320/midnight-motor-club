@@ -1235,14 +1235,12 @@ async function openClipboard(){
  dialog.session=token;
  $('clipboard-car').textContent=car.name;
  $('clipboard-dyno').disabled=true;
- $('clipboard-list').style.minHeight='';
  $('clipboard-list').textContent='Checking fitted parts…';
- dialog.querySelector('footer').hidden=true;
  $('clipboard-close').onclick=()=>dialog.close();
  dialog.showModal();
  try{
   const account=window.MMCAccount;
-  const [ui,ctx,service,oil]=await Promise.all([import('../pwa/clipboard-v1.13.3.mjs'),account.inspectWear(),account.loadServiceComponents(),account.loadOilService()]);
+  const [ui,ctx,service,oil]=await Promise.all([import('../pwa/clipboard-v1.13.6.mjs'),account.inspectWear(),account.loadServiceComponents(),account.loadOilService()]);
   if(!dialog.open||dialog.session!==token||scene!=='garage'||selected!==car)return;
   if(ctx.modelId!==car.id)throw Error('Car changed');
   ui.renderClipboard(dialog,car.name,ctx,{...service,...oil});
