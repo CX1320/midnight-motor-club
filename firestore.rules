@@ -619,9 +619,9 @@ service cloud.firestore {
     // Paid permanent work belongs to a plate. A write and the matching
     // owner's cash debit must commit together, one changed build slot only.
     function raceworksPrice(slot,n) {
-      let cost = slot == 'frame' ? [0,1000,1600,2600,6000]
-        : slot == 'cage' ? [0,650,1200,2200]
-        : slot == 'chutes' ? [0,450,850] : [0,600,1800,3800];
+      let cost = slot == 'frame' ? [0,5000,15000,20000,50000]
+        : slot == 'cage' ? [0,2000,10000,25000]
+        : slot == 'chutes' ? [0,2500,4500] : [0,600,1800,3800];
       return n is int && n >= 0 && n < cost.size() ? cost[n] : -1;
     }
     function raceworksMotor(uid,slot) {
