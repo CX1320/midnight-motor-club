@@ -357,3 +357,9 @@ The local two-car race immediately shows the time slip on the second measured qu
 - Keep discoveries out of onboarding, hints and release notes. The garage uses the existing permanent vehicle plate. Swaps preserve the original motor, transmission, service state and upgrades. Engine calibrations are gameplay estimates. NPC and licence training builds remain stock.
 - Deploy the engineProjects owner rules before the game using the existing Firestore release procedure. The live game reads the fitted engine at race entry. No profile migration or balance update is needed.
 - Node checks in pwa are engine-projects-v1.11.0.test.mjs, garage-staging-v1.11.0.test.mjs and mechanic-v1.10.0.test.mjs. In graphics-overhaul/physics run offline-race-renderer-v1.11.0.test.mjs and offline-track-ui-v1.11.0.test.mjs. The browser tests in pwa require Playwright and Chromium. For engine-rules-v1.11.0.test.mjs, use a loopback demo-mmc Firestore emulator loaded with firestore.rules and set FIRESTORE_EMULATOR_HOST to 127.0.0.1 with its port.
+
+## V1.11.1 — Saved item confirmations
+
+Each confirmed item shows its engine, part name and kit progress. The first receipt also confirms the garage stand and the final receipt for each kit marks it ready. The player dismisses the receipt with Got it, keyboard or controller. Failed saves have a separate message. Keep pre-discovery UI silent. No data or rules migration.
+
+Run the versioned salvage and viewport browser fixtures and the garage-staging test under pwa. The salvage test uses one real interval followed by simulated time in an isolated account fixture for the rest of the catalogue.
