@@ -422,13 +422,43 @@ async function test(browser){
   });
   show('map');closeWalkthrough();
  });
+ // Hold each write open long enough to exercise the real update gates.
+ await page.evaluate(()=>{
+  for(const method of ['dyno','saveDynoTune']){
+   const original=MMCAccount[method];
+   MMCAccount[method]=async(...args)=>{
+    if(window.holdWrite===method&&args[1]){
+     window.holdWrite=null;
+     await new Promise(resolve=>{window.finishWrite=resolve});
+    }
+    return original(...args);
+   };
+  }
+ });
+ const canUpdate=()=>page.evaluate(()=>safeToUpdate());
+ const simulateRefresh=async()=>{
+  assert(await canUpdate());
+  assert(await page.evaluate(()=>saveForUpdate()));
+  await page.evaluate(()=>{
+   for(const key of ['dyno-controls','dyno','clipboard'])document.getElementById(key).close();
+   show('garage');closeWalkthrough();
+  });
+  await page.waitForTimeout(60);
+  await page.evaluate(()=>restoreUpdateScene());
+ };
  const dynoCash=()=>page.evaluate(()=>window.dynoDB.get('profiles/fixture').cash);
  await $('#shop-map-raceworks').click();await page.waitForFunction(()=>shopReady);
  await $('#shop-dyno').click();await $('#dyno-run').waitFor();
  assert.equal(await dynoCash(),1000);
  await $('#dyno-leave').click();assert.equal(await dynoCash(),1000);
  await $('#shop-dyno').click();
- await $('#dyno-run').click();await $('#dyno-tune').waitFor({timeout:3000});
+ assert(await canUpdate());
+ await page.evaluate(()=>window.holdWrite='dyno');
+ await $('#dyno-run').click();
+ assert.equal(await canUpdate(),false);
+ await page.evaluate(()=>window.finishWrite());
+ await $('#dyno-tune').waitFor({timeout:3000});
+ assert(await canUpdate());
  const originalHP=await $('#dyno-hp').textContent();
  assert.equal(await $('#dyno-tq').textContent(),'246.6 Nm @ 4600 rpm');
  const sheetTorque=async()=>{
@@ -452,7 +482,23 @@ async function test(browser){
   await page.getByRole('button',{name:'Increase Ignition timing'}).click();
   await page.getByRole('button',{name:'Decrease Spark plug gap'}).click();
   await page.getByRole('button',{name:'Increase Plug heat range'}).click();
-  await $('#dyno-save').click();await $('#dyno-controls').waitFor({state:'hidden'});
+  if(width===844){
+   await simulateRefresh();
+   await $('#dyno-timing').waitFor();
+   assert.equal(await $('#dyno-timing').inputValue(),'1');
+   assert.equal(await $('#dyno-gap').inputValue(),'95');
+   assert.equal(await $('#dyno-heatRange').inputValue(),'6');
+   assert.equal(await $('#dyno-hp').textContent(),originalHP);
+   assert.equal(await dynoCash(),750);
+   await page.evaluate(()=>window.holdWrite='saveDynoTune');
+  }
+  await $('#dyno-save').click();
+  if(width===844){
+   assert.equal(await canUpdate(),false);
+   await page.evaluate(()=>window.finishWrite());
+  }
+  await $('#dyno-controls').waitFor({state:'hidden'});
+  assert(await canUpdate());
   assert(await $('#dyno').isVisible());assert.match(await $('#dyno-status').textContent(),/Tune saved/);
   const prior=await dynoCash();
   await $('#dyno-run').click();
@@ -476,10 +522,37 @@ async function test(browser){
   assert(await $('#dyno').evaluate(el=>el.scrollHeight<=el.clientHeight+1&&el.scrollWidth<=el.clientWidth+1));
  }
  await $('#dyno-unit').click();assert.match(await $('#dyno-tq').textContent(),/lb-ft/);
+ await simulateRefresh();
+ assert.equal(await $('#dyno-tabs [aria-pressed=true]').textContent(),'Run 2');
+ assert.match(await $('#dyno-tq').textContent(),/lb-ft/);
+ assert(await canUpdate());
  assert(await $('#dyno-run').isHidden());assert(await $('#dyno-tune').isHidden());
  await pressB();assert(await $('#clipboard').isVisible());
  await $('#clipboard-close').click();assert.equal(await dynoCash(),0);
  console.log('Dyno sheets, paid runs, tuning overlay, fresh pulls, history, free viewing and no overflow passed.');
+ assert.deepEqual(await page.evaluate(()=>{
+  const previous=scene,ui=offlineTrackUI;
+  try{
+   scene='offline-track';offlineTrackUI={isRaceActive:()=>true};
+   return [canPoll(),safeToUpdate()];
+  }finally{scene=previous;offlineTrackUI=ui}
+ }),[false,false]);
+ console.log('Dyno update gates, restore tune draft, selected clipboard run, no extra charges and active race protection passed.');
+ // Provide a local next version and verify a real navigation out of the open dyno.
+ await page.evaluate(()=>{show('map');closeWalkthrough()});
+ await $('#shop-map-raceworks').click();await page.waitForFunction(()=>shopReady);
+ await $('#shop-dyno').click();await $('#dyno-run').waitFor();
+ const next='1.13.6';
+ await page.route('**/release.json*',r=>r.fulfill({json:{version:next}}));
+ await page.route('**/index.html*',r=>r.fulfill({
+  body:'<title>Midnight Motor Club V'+next+'</title><script id="game-entry" type="application/json">"graphics-overhaul/game-v'+next+'.js"</script>',
+  contentType:'text/html'}));
+ await page.route('**/graphics-overhaul/game-v'+next+'.js',r=>r.fulfill({body:"const VERSION='"+next+"'",contentType:'text/javascript'}));
+ await page.evaluate(()=>{lastUpdateCheck=-Infinity;void checkForUpdate()});
+ await page.waitForURL('**/index.html?v='+next+'&_reload=*',{timeout:12000});
+ const resume=await page.evaluate(()=>JSON.parse(sessionStorage.getItem('mmc-update-return-scene:fixture:dyno')));
+ assert.equal(resume.plate,'TST-001');assert.equal(resume.history,false);
+ console.log('Automatic update fetched the new manifest, verified the next game and reloaded from the dyno.');
  assert.deepEqual(errors,[]);
  console.log('Ripco stays inside the circle and Raceworks orders pass on portrait, landscape and Steam Deck.');
 

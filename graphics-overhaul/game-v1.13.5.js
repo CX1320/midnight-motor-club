@@ -1202,13 +1202,15 @@ exchange.addEventListener('close',()=>{
  // A queued close event can arrive after a rapid reopen.
  if(!exchange.open){exchangeToken++;confirmExchange.onclick=null}
 });
-async function showDyno(history,plate){
+async function showDyno(history,plate,resume=null){
  const dialog=$('dyno'),account=window.MMCAccount,car=selected;
  if(busy||dialog.open||!plate||!car||!state)return;
  if(history?!$('clipboard').open:scene!=='shop'||!isRaceworks()||!shopReady)return;
  const session=Symbol();
  dialog.session=session;
  dialog.dataset.history=String(history);
+ dialog.dataset.pending='false';
+ dialog.updateSnapshot=()=>({plate,history});
  $('dyno-car').textContent=car.name+' · '+plate;
  $('dyno-status').textContent='';
  for(const id of ['paper','tabs','run','tune'])$('dyno-'+id).hidden=true;
@@ -1219,7 +1221,7 @@ async function showDyno(history,plate){
  try{
   const {mountDyno}=await import('../pwa/dyno-ui-v1.13.5.mjs');
   if(!dialog.open||dialog.session!==session)return;
-  await mountDyno({dialog,plate,history,cash:state.cash,account,
+  await mountDyno({dialog,plate,history,cash:state.cash,account,resume,updating:()=>updateReady,
    onProfile:profile=>{state=profile;write();hud();renderShopDetails();}});
  }catch(error){
   if(dialog.open&&dialog.session===session)$('dyno-intro').textContent='Dyno unavailable. Close and reopen to retry.';
@@ -1227,7 +1229,7 @@ async function showDyno(history,plate){
 }
 $('shop-dyno').onclick=()=>showDyno(false,worksPlate);
 $('clipboard-dyno').onclick=()=>showDyno(true,$('clipboard-dyno').dataset.plate);
-$('garage-clipboard').onclick=async()=>{
+async function openClipboard(){
  if(scene!=='garage'||!licenceLicensed||busy||$('clipboard').open)return;
  const dialog=$('clipboard'),car=selected,token=Symbol();
  dialog.session=token;
@@ -1249,7 +1251,8 @@ $('garage-clipboard').onclick=async()=>{
  }catch(error){
   if(dialog.open&&dialog.session===token)$('clipboard-list').textContent='Couldn’t load installed parts. Close and reopen to retry.';
  }
-};
+}
+$('garage-clipboard').onclick=openClipboard;
 $('garage-toolbox').onclick=()=>{if(scene==='garage'&&licenceLicensed)void openExchange('garage')};
 $('mechanic-fix').onclick=()=>{if(scene==='mechanic'&&!mechanicUI?.isBusy())void openExchange('paid')};
 async function openExchange(mode,part){
@@ -1768,6 +1771,7 @@ async function enterMechanicShop(){
  if(mechanicUI&&scene==='map')show('mechanic');
 }
 function show(name){
+ let shopLoad;
  if($('dyno').open&&name!==scene){
   if(busy||$('dyno').dataset.pending==='true')return;
   if($('dyno-controls').open){if($('dyno-cancel').disabled)return;$('dyno-controls').close()}
@@ -1809,7 +1813,7 @@ function show(name){
   const first=$('owned-cars').querySelector('button[aria-pressed="true"]');(first||collectionBack).focus({preventScroll:true});
  }else if(name==='parts'){status('');openParts();}
  else if(name==='service'){status('');renderService();}
- else if(name==='shop'){status('');void loadShop();$('shop-back').focus({preventScroll:true});}
+ else if(name==='shop'){status('');shopLoad=loadShop();$('shop-back').focus({preventScroll:true});}
  else if(name==='mechanic'){status('');mechanicUI.open();}
  else if(name==='scrutineering'){status('');void loadScrutineering();$('scrutineering-back').focus({preventScroll:true});}
  else if(wasTrackMap&&name==='map')$('racetrack-map').focus({preventScroll:true});
@@ -1818,6 +1822,7 @@ function show(name){
  else if(wasService&&name==='garage')$('car-service').focus({preventScroll:true});
  else if(wasParts&&name==='garage'){const tote=Array.from($('tote-slots').children).find(b=>b.dataset.category===partCategory);(tote||keys).focus({preventScroll:true});}
  hud();applyLicenceGate();syncGarageLife();startWalkthrough();
+ return shopLoad;
 }
 async function pick(c,transmission){
  if(busy||scene!=='transmission'||c!==transmissionCar||!validTransmission(transmission)||transmission!==transmissionChoice||!cars.includes(c)||state?.transmission||(state&&state.id!==c.id))return;
@@ -2047,7 +2052,12 @@ function onUpdateSceneChanged(){
  if(updateStarted){lastUpdateCheck=-Infinity;queueMicrotask(checkForUpdate);}
 }
 function canPoll(){return !document.hidden&&navigator.onLine!==false&&!activeRace();}
-function safeToUpdate(){return canPoll()&&!$('dyno').open&&!$('clipboard').open&&!$('yard').open&&!$('exchange').open&&!$('mum-phone').open&&!busy&&!licenceLoading&&!licenceIssueBusy&&!window.MMCTrack?.isBusy?.()&&!offlineTrackUI?.isUpdateBusy?.()&&!mechanicUI?.isBusy()&&!engineUI?.isBusy();}
+// The clipboard, graph and tuning sliders are safe to reload. Only
+// outstanding payments and tune writes need to finish first.
+function dynoSaving(){
+ return $('dyno').dataset.pending==='true'||$('dyno-controls').dataset.pending==='true';
+}
+function safeToUpdate(){return canPoll()&&!dynoSaving()&&!$('yard').open&&!$('exchange').open&&!$('mum-phone').open&&!busy&&!licenceLoading&&!licenceIssueBusy&&!window.MMCTrack?.isBusy?.()&&!offlineTrackUI?.isUpdateBusy?.()&&!mechanicUI?.isBusy()&&!engineUI?.isBusy();}
 function makeUpdateUrl(version){const url=new URL('index.html',location.href);url.searchParams.set('v',version);url.searchParams.set('_reload',String(Date.now()));return url;}
 function saveForUpdate(){
  if(state){try{localStorage.setItem(SAVE,JSON.stringify(state));}catch{return false;}}
@@ -2056,6 +2066,10 @@ function saveForUpdate(){
   if(race)sessionStorage.setItem(UPDATE_RACE_KEY,JSON.stringify(race));else if(!readUpdateRace()?.paid)sessionStorage.removeItem(UPDATE_RACE_KEY);
   const destination=scene==='offline-track'?(race?.venue==='strip'&&!race?.licenceTest?'track-map':race?.licenceTest?'vic-roads':'map'):serviceOrigin==='track-map'&&['service','shop'].includes(scene)?'track-map':scene;
   sessionStorage.setItem(UPDATE_SCENE_KEY,destination);
+  const dyno=$('dyno');
+  const view=dyno.open?dyno.updateSnapshot?.():$('clipboard').open?{clipboard:true}:null;
+  if(view)sessionStorage.setItem(UPDATE_SCENE_KEY+':dyno',JSON.stringify(view));
+  else sessionStorage.removeItem(UPDATE_SCENE_KEY+':dyno');
   if(scene==='parts')sessionStorage.setItem(UPDATE_TOTE_KEY,partCategory);
   if(destination==='shop')sessionStorage.setItem(UPDATE_SCENE_KEY+':shop',performanceShop);
  }catch{return false;}
@@ -2098,7 +2112,10 @@ function startAutoUpdate(){
 async function restoreUpdateScene(){
  try{
   const previous=sessionStorage.getItem(UPDATE_SCENE_KEY),race=readUpdateRace(),tote=sessionStorage.getItem(UPDATE_TOTE_KEY);
-  for(const key of [UPDATE_SCENE_KEY,UPDATE_TOTE_KEY])sessionStorage.removeItem(key);
+  const dynoKey=UPDATE_SCENE_KEY+':dyno';
+  let view;
+  try{view=JSON.parse(sessionStorage.getItem(dynoKey)||'null');}catch{}
+  for(const key of [UPDATE_SCENE_KEY,UPDATE_TOTE_KEY,dynoKey])sessionStorage.removeItem(key);
   if(!race?.paid)sessionStorage.removeItem(UPDATE_RACE_KEY);
   if(!state||!validTransmission(state.transmission))return;
   if(!licenceLicensed){
@@ -2114,7 +2131,14 @@ async function restoreUpdateScene(){
    sessionStorage.removeItem(UPDATE_SCENE_KEY+':shop');
    performanceShop=Object.hasOwn(performanceShops,savedShop)?savedShop:'';
   }
-  if(['map','collection','parts','service','shop','track-map','scrutineering'].includes(previous))show(previous);
+  if(['map','collection','parts','service','shop','track-map','scrutineering'].includes(previous))await show(previous);
+  if(view&&previous==='shop'&&isRaceworks()&&view.plate===worksPlate){
+   await showDyno(false,worksPlate,view);
+  }else if(view&&previous==='garage'&&(view.history||view.clipboard)){
+   await openClipboard();
+   const button=$('clipboard-dyno');
+   if(view.history&&!button.disabled&&view.plate===button.dataset.plate)await showDyno(true,view.plate,view);
+  }
   if(race&&['cash-days','maccas'].includes(race.venue)){show('map');await enterOfflineTrack(race.venue,race);}
  }catch(e){console.warn('Update scene could not be restored:',e);}
 }

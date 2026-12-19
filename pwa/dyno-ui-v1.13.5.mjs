@@ -78,10 +78,11 @@ function drawChart(chart,readout,points,torque,unit,animate){
  inspect(index);
 }
 
-async function tuneCar(account,plate,status){
+async function tuneCar(account,plate,status,updating,restored=null){
  const controls=document.getElementById('dyno-controls'),get=k=>controls.querySelector('#dyno-'+k);
  const sliders=get('sliders'),save=get('save'),cancel=get('cancel'),reset=get('reset'),note=get('tune-note');
  const token=Symbol();controls.session=token;
+ controls.draft=restored;
  const fields=[
   ['timing','Ignition timing',-20,20,1,0,v=>(v>0?'+':'')+v+'°'],
   ['gap','Spark plug gap',40,150,5,100,v=>(v/100).toFixed(2)+' mm'],
@@ -98,6 +99,8 @@ async function tuneCar(account,plate,status){
   if(!controls.open||controls.session!==token)return;
   const draft={...settings,timing},updates=[];
   for(const [key,title,min,max,step,stock,format] of fields){
+   const value=restored?.[key];
+   if(Number.isInteger(value)&&value>=min&&value<=max&&(value-min)%step===0)draft[key]=value;
    const row=document.createElement('div');
    const label=document.createElement('label'),input=document.createElement('input'),val=document.createElement('output');
    const minus=document.createElement('button'),plus=document.createElement('button');
@@ -117,12 +120,14 @@ async function tuneCar(account,plate,status){
    input.oninput=()=>{draft[key]=Number(input.value);update()};
    update();row.append(label,minus,input,plus,val);sliders.append(row);
   }
+  controls.draft=draft;
   note.textContent='Heat range runs from 1 (cold) to 9 (hot).';
   save.disabled=reset.disabled=false;
   sliders.querySelector('input').focus({preventScroll:true});
   reset.onclick=()=>updates.forEach(fn=>fn());
   save.onclick=async()=>{
-   if(saving)return;
+   if(saving||updating())return;
+   controls.dataset.pending='true';
    saving=true;save.disabled=reset.disabled=cancel.disabled=true;sliders.inert=true;
    note.textContent='Saving tune…';
    try{
@@ -130,16 +135,19 @@ async function tuneCar(account,plate,status){
     status.textContent='Tune saved. Run again to measure.';
     controls.close();
    }catch{note.textContent='Tune not confirmed. Check connection and retry.'}
-   finally{saving=false;save.disabled=reset.disabled=cancel.disabled=false;sliders.inert=false}
+   finally{controls.dataset.pending='false';saving=false;save.disabled=reset.disabled=cancel.disabled=false;sliders.inert=false}
   };
  }catch{if(controls.session===token)note.textContent='Couldn’t read settings. Close and retry.'}
 }
 
-export async function mountDyno({dialog,plate,history,cash,account,onProfile}){
+export async function mountDyno({dialog,plate,history,cash,account,onProfile,resume=null,updating=()=>false}){
  const get=name=>dialog.querySelector('#dyno-'+name);
  const session=dialog.session,current=()=>dialog.open&&dialog.session===session;
  const status=get('status'),leave=get('leave'),run=get('run'),tune=get('tune'),intro=get('intro'),paper=get('paper'),tabs=get('tabs'),chart=get('chart'),unitButton=get('unit');
- let sheet=null,imperial=false,pending=false,id=null;
+ const controls=document.getElementById('dyno-controls');
+ let sheet=null,imperial=resume?.imperial===true,pending=false,id=resume?.retry??null;
+ dialog.updateSnapshot=()=>({plate,history,imperial,run:sheet?.id,retry:id,
+  tuning:controls.open,draft:controls.open?controls.draft:null});
  const paint=(animate=false)=>{
   if(!sheet||!current())return;
   const {points,number,modelId,engine,axle,gear,ratio,finalDrive,at,timing,slip}=sheet;
@@ -169,15 +177,16 @@ export async function mountDyno({dialog,plate,history,cash,account,onProfile}){
   if(!current())return;
   if(!runs.length){intro.textContent='No sheets yet. Run this car on the dyno at Cut & Shut Raceworks.';return;}
   tabs.replaceChildren();tabs.hidden=false;
+  let requested;
   for(const row of runs){
    const b=document.createElement('button');b.type='button';b.textContent='Run '+row.number;
    b.onclick=()=>{
     sheet=row;for(const tab of tabs.children)tab.setAttribute('aria-pressed',String(tab===b));
     paint();
    };
-   tabs.append(b);
+   tabs.append(b);if(row.id===resume?.run)requested=b;
   }
-  tabs.firstChild.click();observer.observe(chart);
+  (requested??tabs.firstChild).click();observer.observe(chart);
   status.textContent='Last three runs · '+plate;
   return;
  }
@@ -190,9 +199,28 @@ export async function mountDyno({dialog,plate,history,cash,account,onProfile}){
  };
  lock(false);
  status.textContent=cash<DYNO_FEE?'You need $250 for a run.':'Cash $'+cash.toLocaleString('en-AU');
- tune.onclick=()=>{if(!pending&&sheet)void tuneCar(account,plate,status)};
+ tune.onclick=()=>{if(!pending&&sheet)void tuneCar(account,plate,status,updating)};
+ // Only fetch an existing receipt on reload. Never initiate a paid run.
+ if(resume?.run||id){
+  run.disabled=true;
+  try{
+   const runs=await account.dyno(plate);
+   if(!current())return;
+   const committed=id&&runs.find(row=>row.id===id);
+   sheet=committed||runs.find(row=>row.id===resume.run);
+   if(committed)id=null;
+   if(sheet){
+    paint();observer.observe(chart);tune.hidden=false;
+    run.textContent='Run again · $'+DYNO_FEE;
+    if(resume.tuning)void tuneCar(account,plate,status,updating,resume.draft);
+   }
+   if(id)run.textContent='Retry · $'+DYNO_FEE;
+  }catch{if(current())status.textContent='Previous sheet unavailable. Check your clipboard.'}
+  if(!current())return;
+  lock(false);
+ }
  run.onclick=async()=>{
-  if(!current()||pending||cash<DYNO_FEE)return;
+  if(!current()||pending||updating()||cash<DYNO_FEE)return;
   lock(true);status.textContent='Measuring wheel power…';
   try{
    id??=crypto.randomUUID();
