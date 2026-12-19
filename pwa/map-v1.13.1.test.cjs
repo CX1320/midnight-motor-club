@@ -1,0 +1,229 @@
+// Optional browser regression check. Requires Playwright and Chromium.
+// All assets and account fixtures are local. No server or player session needed.
+const assert=require('node:assert/strict');
+const fs=require('node:fs'),path=require('node:path');
+const {chromium}=require('playwright');
+const root=path.resolve(__dirname,'..');
+async function test(browser){
+ const page=await browser.newPage();
+ const errors=[];
+ page.on('pageerror',e=>errors.push(e.message));
+ const html=fs.readFileSync(path.join(root,'index.html'),'utf8').replace(/<script\b[^>]*>[\s\S]*?<\/script>/gi,'');
+ await page.route('**/*',route=>{
+  const url=new URL(route.request().url());
+  if(url.origin!=='https://mmc.test')return route.abort();
+  if(url.pathname==='/')return route.fulfill({body:html,contentType:'text/html'});
+  const file=path.resolve(root,'.'+url.pathname);
+  if(!file.startsWith(root+path.sep)||!fs.existsSync(file))return route.abort();
+  return route.fulfill({path:file});
+ });
+ page.on('pageerror',e=>console.log(e.message));
+ await page.goto('https://mmc.test/');
+ await page.addScriptTag({url:'pwa/top-bar-v1.7.0.js'});
+ await page.evaluate(()=>{
+  window.MMC_ACCOUNT_UID='fixture';
+  window.MMCAccount={
+   getProfile:()=>({id:'01',cash:150000,rep:2,transmission:'automatic'}),
+   loadLicence:async()=>({licensed:true}),
+   ensureStarterVehicle:async()=>({modelId:'01',plate:'TST-001'}),
+   getOwnedSpareParts:()=>[],loadMechanic:async()=>({job:null}),
+   loadShop:async()=>({items:[],profile:window.MMCAccount.getProfile()})
+  };
+  document.getElementById('account-gate').hidden=true;
+  document.getElementById('game').hidden=false;
+ });
+ await page.addScriptTag({url:'pwa/input-v1.13.0.js'});
+ await page.addScriptTag({url:'pwa/sound-v1.11.2.js'});
+ await page.evaluate(async()=>{
+  const {shopCatalog}=await import('/pwa/ripco-v1.12.0.mjs');
+  const {createEngineStore,toteSpares}=await import('/pwa/engine-store-v1.13.1.mjs');
+  const uid='fixture',plate='TST-001',auth={currentUser:{uid}};
+  const db={profiles:window.MMCAccount.getProfile()};
+  const snap=k=>({exists:()=>!!db[k],data:()=>structuredClone(db[k])});
+  const sdk={doc:(_,k)=>k,serverTimestamp:()=>1,getDocFromServer:snap,runTransaction:(_,fn)=>fn({
+   get:snap,set:(k,v)=>db[k]=v,update:(k,v)=>Object.assign(db[k],v)
+  })};
+  const store=createEngineStore({sdk,auth,db,modelId:'01',random:()=>0});
+  window.stock=db;
+  const api=await import('/pwa/wear-v1.13.1.mjs');
+  window.MMCAccount.installTotePart=async item=>api.installEnginePart({sdk,auth,db,uid,plate,modelId:'01',item,snapshot:api.currentParts(db.vehicleWear??{epoch:0,health:{}},db.engineProjects,[])});
+  window.MMCAccount.getVehicleDiagnostics=()=>api.currentParts(db.vehicleWear??{epoch:0,health:{}},db.engineProjects,[]).rows;
+  const {createRaceworks}=await import('/pwa/raceworks-store-v1.13.1.mjs');
+  const shop=createRaceworks({sdk,db,auth});
+  window.MMCAccount.raceworks=quote=>shop.order(uid,{plate,modelId:'01'},quote);
+  Object.assign(window.MMCAccount,{
+   getProfile:()=>({...db.profiles}),
+   getOwnedSpareParts:()=>[...toteSpares(db.engineProjects??{}),...api.takeoffs(db.vehicleWear??{})],
+   loadShop:async()=>{const project=await store(uid,plate);return {profile:{...db.profiles},items:shopCatalog('01','town',project),project}},
+   engineProject:(...args)=>store(uid,plate,...args),
+   loadPerformanceShop:async id=>({profile:{...db.profiles},items:id==='pits'?[]:[{id:'std',name:'Road cam',type:'Camshafts',price:160}]})
+  });
+ });
+ await page.addScriptTag({url:'graphics-overhaul/game-v1.13.1.js'});
+ page.setDefaultTimeout(12000);
+ await page.waitForSelector('#game[data-scene=garage]');
+ page.setDefaultTimeout(10000);
+ const $=s=>page.locator(s);
+ const shot=async name=>{if(process.env.SHOTS)await page.screenshot({path:process.env.SHOTS+'/'+name+'.png'})};
+ const chooseItem=async name=>{
+  const item=$('#shop-items button').filter({hasText:name});
+  for(let i=0;i<12&&!(await item.isVisible());i++)await $('#shop .shop-column:last-child .shop-pages button:last-child').click();
+  await item.click();
+ };
+ const group=name=>$('#shop-groups button').filter({hasText:name}).click();
+ for(const [width,height] of [[390,844],[844,390],[1280,800]]){
+  await page.setViewportSize({width,height});
+  await page.evaluate(()=>{closeWalkthrough();show('map')});
+  const logo=$('#budget-shop-map img'),circle=$('#budget-shop-map .map-shop-bubble');
+  await logo.waitFor();
+  await logo.evaluate(im=>im.decode());
+  const r=await circle.boundingBox(),im=await logo.boundingBox();
+  for(const x of [im.x,im.x+im.width])for(const y of [im.y,im.y+im.height])
+   assert(Math.hypot(x-r.x-r.width/2,y-r.y-r.height/2)<r.width/2);
+  assert.equal(await circle.evaluate(el=>getComputedStyle(el).borderRadius),'50%');
+  await shot('town'+width);
+  await $('#budget-shop-map').click();
+  await page.waitForFunction(()=>shopReady);
+  await page.evaluate(()=>closeWalkthrough());
+  assert.equal(await $('#shop-title').textContent(),'Ripco');
+  assert.deepEqual(await $('#shop-groups button').allTextContents(),width===390?['V6 parts']:['V6 parts','V8 parts']);
+  if(width===390){
+   await $('#shop-types button').filter({hasText:'Short block'}).click();
+   await shot('ripco'+width);
+   await $('#shop-buy').click();
+   await page.waitForFunction(()=>!busy);
+   assert.equal(await page.evaluate(()=>window.stock.engineProjects.spares['v6/block']),1);
+   await page.evaluate(()=>window.stock.engineProjects.parts.push('ls/cams'));
+  }else{
+   await group('V8 parts');
+   assert.equal(await $('#shop-items button').count(),1);
+   assert.match(await $('#shop-items button').textContent(),/V8 · Camshaft set/);
+   await shot('ripco'+width);
+  }
+  await $('#shop-back').click();
+  await $('#shop-map-raceworks').click();
+  await page.waitForFunction(()=>shopReady);
+  assert.equal(await $('#shop-title').textContent(),'Cut & Shut Raceworks');
+  const [section,name,price,key,level]=width===390?['Chassis','Pro Mod',50000,'frame',4]:
+   width===844?['Safety','Twin chutes',4500,'chutes',2]:['Engine','billet block',16000,'stock-block',1];
+  await group(section);
+  if(section==='Safety')await $('#shop-types button').filter({hasText:'Parachutes'}).click();
+  await chooseItem(name);
+  assert.equal(await $('#shop-buy').textContent(),'Build $'+price.toLocaleString('en-AU'));
+  await shot('works'+width);
+  const bounds=await $('#shop').boundingBox();assert(bounds.x>=0&&bounds.x+bounds.width<=width+.1);
+  const balance=()=>page.evaluate(()=>window.stock.profiles.cash),before=await balance();
+  await $('#shop-buy').click();
+  await shot('order'+width);
+  assert.equal(await balance(),before);
+  assert.match(await $('#shop-buy').textContent(),/^Confirm/);
+  await $('#shop-buy').click();
+  await page.waitForFunction(()=>!busy);
+  assert.equal(await balance(),before-price);
+  assert.equal(await page.evaluate(k=>window.stock.raceworks.work[k],key),level);
+  assert(await $('#shop-buy').isDisabled());
+  await group('Gearbox & diff');
+  const chooseType=async name=>$('#shop-types button').filter({hasText:name}).click();
+  const purchaseSwap=async()=>{
+   await chooseType('Conversion');
+   await $('#shop-buy').click();await $('#shop-buy').click();await page.waitForFunction(()=>!busy);
+   assert.equal(await page.evaluate(()=>window.stock.raceworks.work.autoRatios??window.stock.raceworks.work.manualRatios),undefined);
+  };
+  if(width===844)await purchaseSwap();
+  if(width===1280)await purchaseSwap();
+  await chooseType('Gear ratios');
+  const count=width===390?2:width===844?5:3;
+  await chooseItem(count+'-speed');
+  await $('#shop-buy').click();
+  const modal=$('#works-ratios');await modal.waitFor();
+  assert.equal(await modal.locator('input').count(),count);
+  const pay=modal.locator('.ratio-pay');
+  await $('#works-gear-0').fill('0.60');assert(await pay.isDisabled());
+  await $('#works-gear-0').fill(count===2?'1.85':'3.33');
+  assert(await pay.isEnabled());await shot('ratio'+width);
+  assert(await modal.evaluate(n=>n.scrollHeight<=n.clientHeight+1&&n.scrollWidth<=n.clientWidth+1));
+  await pay.click();await page.waitForFunction(()=>!busy);
+  assert.equal(await page.evaluate(()=>window.stock.raceworks.work.autoRatios?.[0]??window.stock.raceworks.work.manualRatios?.[0]),count===2?185:333);
+  await $('#shop-buy').click();await modal.waitFor();assert(await pay.isDisabled());
+  await page.keyboard.press('Escape');await page.waitForFunction(()=>!busy);
+  if(width===390){
+   await chooseType('Diff ratio');await $('#shop-buy').click();await modal.waitFor();
+   await $('#works-gear-0').fill('4.11');await pay.click();await page.waitForFunction(()=>!busy);
+  }
+  assert.equal(await page.evaluate(()=>window.stock.raceworks.work.diffRatio[0]),411);
+  await $('#shop-back').click();
+ }
+ assert.equal(await page.evaluate(()=>window.stock.profiles.cash),150000-120-50000-4500-16000-2500-3500-10000-1500-8500-6500);
+ await page.evaluate(()=>{window.stock.vehicleWear={epoch:0,health:{'stock/block':55000000},removed:{}};delete window.stock.raceworks.work['stock-block'];});
+ for(const [width,height] of [[390,844],[844,390],[1280,800]]){
+  await page.setViewportSize({width,height});
+  await page.evaluate(()=>{closeWalkthrough();requestedPartCategory='Engine';show('parts')});
+  await $('#part-fit').waitFor();assert.equal(await $('#part-fit').textContent(),'Install');
+  assert.match(await $('#part-info').textContent(),/wear/i);assert.match(await $('#part-items .part-copy').first().textContent(),/cylinder/i);
+  await shot('tote'+width);
+  assert(await $('#parts-details').evaluate(n=>n.scrollWidth<=n.clientWidth+1&&n.getBoundingClientRect().bottom<=innerHeight+1));
+  await $('#part-fit').click();await page.waitForFunction(()=>!busy);
+  assert.equal(await page.evaluate(()=>window.stock.vehicleWear.health['stock/block']),width===844?55000000:100000000);
+  assert.match(await $('#part-info').textContent(),width===844?/0% wear/:/45% wear/);
+  await page.evaluate(()=>show('service'));await shot('wear'+width);
+ }
+ await page.evaluate(async()=>{
+  const {replacementPlan}=await import('/pwa/replacements-v1.13.1.mjs');
+  const {currentParts}=await import('/pwa/wear-v1.13.1.mjs');
+  const account=window.MMCAccount;
+  window.testParts=Array.from({length:11},(_,i)=>({id:'test-'+i,source:'takeoff',wearKey:'stock/bearings',
+   name:'K24 2.4 · Bearing set '+String(i+1).padStart(2,'0'),componentType:'bearings',quantity:1,category:'Engine',type:'Bearings',condition:100-i*10}));
+  account.getOwnedSpareParts=()=>window.testParts;
+  account.replacementQuote=async paid=>{
+   const context={...currentParts({health:{tyres:86e6,'stock/bearings':33e6,gearbox:0},epoch:1},window.stock.engineProjects,[]),
+    modelId:'01',transmission:'automatic',plate:'TST-001',fitted:[],work:{}};
+   const rows=replacementPlan(context,window.testParts,{},paid);
+   return {paid,rows,labour:20,total:rows.reduce((n,r)=>n+(r.total||0),0),profile:account.getProfile(),context};
+  };
+  account.scrapSummary=async()=>({count:3,kg:21.6});
+  account.loadServiceComponents=async()=>({});
+  account.replaceParts=async(q,k)=>{window.lastJob=[q.paid,k];return {profile:account.getProfile(),completed:1,spent:q.total}};
+  account.disposePart=async item=>{window.testParts=window.testParts.filter(p=>p.id!==item.id);return account.getProfile()};
+ });
+ for(const [width,height] of [[390,844],[844,390],[1280,800]]){
+  await page.setViewportSize({width,height});
+  await page.evaluate(()=>{closeWalkthrough();requestedPartCategory='Engine';show('parts')});
+  const next=$('#parts .parts-column:last-child .shop-pages button:last-child');
+  let seen=0;
+  for(let i=0;i<12;i++){
+   await page.waitForTimeout(80);
+   if(!i)await shot('bearing'+width);
+   const items=await $('#part-items button:visible').evaluateAll(arr=>arr.map(row=>{
+    const box=row.getBoundingClientRect(),end=row.parentElement.getBoundingClientRect().bottom;
+    const text=row.querySelector('.part-copy');
+    return box.bottom<=end+1&&text.getBoundingClientRect().top>=row.firstChild.getBoundingClientRect().bottom-1&&
+      parseFloat(getComputedStyle(text).fontSize)>=14&&getComputedStyle(row,'::before').backgroundImage.startsWith('url(')&&!!row.querySelector('.part-kg');
+   }));
+   assert(items.length&&items.every(Boolean),'wrapped part coverage '+width);seen+=items.length;
+   if(await next.isDisabled())break;await next.click();
+  }
+  assert.equal(seen,11);
+  await $('#part-items button').last().click();assert.equal(await $('#part-sell').textContent(),'Scrap');assert(await $('#part-fit').isDisabled());
+  if(width===1280){await $('#part-sell').click();await $('#exchange-go').click();await $('#exchange-close').click();assert.equal(await page.evaluate(()=>window.testParts.length),10)}
+  await page.evaluate(()=>{show('garage');closeWalkthrough()});
+  await shot('toolbox'+width);await $('#garage-toolbox').click();await $('#exchange-go').waitFor();await shot('all'+width);
+  await $('#exchange-close').click();await page.evaluate(()=>show('service'));await $('#service-faults .missing-x').first().waitFor();
+  await shot('diag'+width);
+  assert.equal(await $('.spare-key').textContent(),'Not in totes');
+  assert.doesNotMatch(await $('#service-faults').textContent(),/Repair|\$/);
+  await $('#service-faults .wear-fix').first().click();await $('#exchange-go').click();
+  assert.deepEqual(await page.evaluate(()=>window.lastJob),[false,'stock/bearings']);await $('#exchange-close').click();
+  await page.evaluate(async()=>{show('map');closeWalkthrough();await enterMechanicShop()});
+  await $('#mechanic-fix').click();await $('#exchange-go').waitFor();await shot('fix'+width);
+  assert.match(await $('#exchange-cost').textContent(),/20% labour/);
+  await $('#exchange-go').click();assert.equal(await page.evaluate(()=>window.lastJob[0]),true);await $('#exchange-close').click();
+  await $('#mechanic-back').click();
+ }
+ assert.deepEqual(errors,[]);
+ console.log('Ripco stays inside the circle and Raceworks orders pass on portrait, landscape and Steam Deck.');
+
+}
+(async()=>{
+ const browser=await chromium.launch({executablePath:process.env.CHROMIUM_PATH||undefined});
+ try{await test(browser)}finally{await browser.close()}
+})().catch(e=>{console.error(e);process.exitCode=1});
