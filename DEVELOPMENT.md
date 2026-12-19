@@ -338,3 +338,9 @@ The local two-car race immediately shows the time slip on the second measured qu
 - Run node graphics-overhaul/physics/offline-race-renderer-v1.10.5.test.mjs and node graphics-overhaul/physics/offline-track-ui-v1.10.5.test.mjs. These cover complete simulated passes in both lanes, board and slip agreement, visibility, the terminal frame, rematches and existing venue controls.
 - The VX, KE70 and Excel share a silver Interceptor pressed-steel stock rim across the garage, front previews and both race venues. Replacement faces use individual axle measurements for close and far views in each lane. The old rim pixels are removed from the active wheel buffers. Body, ground contact, tyre physics and wheel speed data stay unchanged.
 - The pressed dish has fixed lighting. The 16 vents and five wheel nuts rotate with each wheel and blend to cached motion blur as that wheel speeds up. Garage travel uses the displayed tyre radius for rolling distance.
+
+### V1.10.6 — Three-dimensional Interceptor rims
+
+- Model the pressed-steel section, rolled bead, recessed hub and five hex nuts in wheel space. The software renderer projects and depth-tests the mesh, including view-dependent cutouts through the vent band. Both race lanes, garage views and previews share the same model. Existing body art, tyre contact points, wheel physics and timing stay unchanged.
+- Reuse the fixed section and a sampled motion exposure per view. Update visible vents, nut geometry and lighting from the individual wheel phase at low speeds. Only reflect the rim when changing sides.
+- Run node graphics-overhaul/physics/interceptor-v1.10.6.test.mjs, node graphics-overhaul/physics/offline-race-renderer-v1.10.6.test.mjs and node graphics-overhaul/physics/offline-track-ui-v1.10.6.test.mjs. Local Chromium checks covered the three starter cars in both lanes at both distances, stationary, rolling, reversing and at speed. Physical phone and Deck performance remain untested.
