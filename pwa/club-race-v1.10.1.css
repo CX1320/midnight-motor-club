@@ -1,0 +1,176 @@
+/* Original MMC Club Sport hardware. Presentation only; the track controller,
+   simulation worker, lane camera and physical input state remain unchanged.
+   Scope specificity is intentional: the offline track loads its CSS at runtime. */
+.mmc-offline-track[data-phase]{
+ --race-amber:#f5bb78;--race-metal:#cbd0d4;--race-text:#f5f3eb;--race-muted:#b9c5cc;
+ --race-hardware:url('../graphics-overhaul/assets/ui/race-hardware-v1.10.1/clutch.webp');
+ font-family:var(--club-sans,system-ui,Arial,sans-serif);color:var(--race-text);
+ background:#10171c;font-weight:700;text-shadow:0 1px 2px #0009;
+}
+.mmc-offline-track[data-phase] .offline-header{
+ background:linear-gradient(107deg,#242e34,#10171c 60%,#20272d);
+ border-bottom:1px solid #c89c635d;padding:.42em .85em;gap:.6em;
+ box-shadow:0 3px 12px #0006;z-index:1;min-width:0;
+}
+.mmc-offline-track[data-phase] .offline-header strong{
+ font-family:var(--club-display,'Arial Narrow',Arial,sans-serif);font-style:italic;
+ font-weight:700;font-size:1.35em;letter-spacing:.045em;line-height:1.06;
+}
+.mmc-offline-track[data-phase] .offline-header small{font-weight:400;font-size:.88em;color:var(--race-muted);min-width:0;line-height:1.15}
+.mmc-offline-track[data-phase] .offline-header button{flex:none;white-space:nowrap}
+.mmc-offline-track[data-phase] :is(.offline-header,.offline-dialog,.offline-queue-entry) button{
+ color:#f7eee3;border:1px solid #c2a68c70;background:linear-gradient(165deg,#39342f,#25201b);
+ border-radius:3px;box-shadow:inset 0 1px #ffffff16,0 2px 5px #0005;min-height:30px;
+}
+.mmc-offline-track[data-phase] :is(.offline-header,.offline-dialog,.offline-queue-entry) button:focus-visible{
+ outline:2px solid var(--race-amber);outline-offset:2px;color:#fff;
+}
+.mmc-offline-track[data-phase] :is(.offline-header,.offline-dialog,.offline-queue-entry) button:active{background:#5b422d}
+.mmc-offline-track[data-phase] .offline-bottom{
+ gap:1px;padding:0;background:#39434b;border-top:1px solid #bda18080;
+}
+.mmc-offline-track[data-phase] .offline-panel{border:0;background:#141d23}
+.mmc-offline-track[data-phase] .offline-panel h3{
+ background:linear-gradient(110deg,#28343c,#1a242c);border-bottom:1px solid #a6b6c338;
+ font-family:var(--club-display,'Arial Narrow',sans-serif);font-style:italic;font-size:1.15em;letter-spacing:.055em;
+ padding:.42em .62em;
+}
+.mmc-offline-track[data-phase] .offline-chat{
+ background:#19232a;color:#d6dfe4;text-shadow:none;line-height:1.42;
+}
+.mmc-offline-track[data-phase] .offline-chat strong{color:#f6c78e}
+.mmc-offline-track[data-phase] .offline-notice{color:var(--race-muted);font-weight:400}
+.mmc-offline-track[data-phase] .offline-queue-entry{
+ background:linear-gradient(160deg,#26343c,#182229);border:1px solid #9baeb94a;border-left:2px solid #e6ad70;border-radius:2px;
+}
+.mmc-offline-track[data-phase] .offline-queue-state{color:var(--race-amber)}
+.mmc-offline-track[data-phase] .offline-driver-face{border-color:#8898a2;background:radial-gradient(circle at 35% 24%,#49555d,#232c33 58%,#0e1519)}
+.mmc-offline-track[data-phase] .offline-driver[aria-pressed=true] .offline-driver-face{border-color:var(--race-amber)}
+/* Retain the existing driver nameplate and membership colours. */
+.mmc-offline-track[data-phase] .offline-driver-name{border-radius:3px;box-shadow:0 2px 5px #000c}
+.mmc-offline-track[data-phase] .offline-overlay:not(.offline-driver-overlay){background:#071015bf}
+.mmc-offline-track[data-phase] .offline-dialog{
+ background:linear-gradient(140deg,#29343bed,#111b21f7);
+ border:1px solid #a5b7c054;border-top:2px solid #dba86d;
+ border-radius:4px;box-shadow:0 15px 40px #000a;
+ color:var(--race-text);padding:1.04em;line-height:1.4;
+}
+.mmc-offline-track[data-phase] .offline-dialog h2{
+ font-family:var(--club-display,'Arial Narrow',sans-serif);font-style:italic;
+ font-size:1.9em;line-height:1.05;letter-spacing:.025em;
+ color:#fff1de;margin:0 0 .5em;text-transform:uppercase;
+}
+.mmc-offline-track[data-phase] .offline-dialog h2.offline-win{color:#a3efb4}
+.mmc-offline-track[data-phase] .offline-dialog h2.offline-loss{color:#ff9c9a}
+.mmc-offline-track[data-phase] .offline-dialog .offline-actions{gap:.5em}
+.mmc-offline-track[data-phase] .offline-dialog .offline-actions button:first-child{
+ background:linear-gradient(160deg,#936237,#5c3b23);border-color:#e6b47b;color:#fff6e9;
+}
+.mmc-offline-track[data-phase=results] .offline-overlay:not(.offline-driver-overlay) .offline-dialog{width:min(94%,560px)}
+.mmc-offline-track[data-phase=results] .offline-slip{
+ border-collapse:separate;border-spacing:0 3px;margin:.45em 0 .7em;font-variant-numeric:tabular-nums;
+ background:#0d161b66;
+}
+.mmc-offline-track[data-phase=results] .offline-slip th{
+ font-family:var(--club-display,'Arial Narrow',sans-serif);font-style:italic;
+ color:#c1cdd3;font-size:1.1em;font-weight:700;white-space:nowrap;
+ padding:.34em .48em;border-bottom:1px solid #b2c3cd48;
+}
+.mmc-offline-track[data-phase=results] .offline-slip td{
+ background:#223038;border-bottom:0;padding:.54em .48em;
+}
+.mmc-offline-track[data-phase=results] .offline-slip :is(th,td):not(:first-child){text-align:right}
+.mmc-offline-track[data-phase=results] .offline-slip td:first-child{overflow-wrap:anywhere;max-width:18ch}
+.mmc-offline-track[data-phase=results] .offline-slip .offline-win td{background:#203e35;color:#a9f3ba}
+.mmc-offline-track[data-phase=results] .offline-slip .offline-loss td{background:#442a2b;color:#ffacaa}
+.mmc-offline-track[data-phase] .offline-win{color:#a9f3ba}
+.mmc-offline-track[data-phase] .offline-loss{color:#ffacaa}
+.mmc-offline-track[data-phase=racing] .mmc-drive-deck{gap:clamp(4px,.7vw,10px)}
+.mmc-offline-track[data-phase=racing] .mmc-selector{
+ background:linear-gradient(160deg,#323638e8,#12181aee);
+ border:1px solid #a8b1b162;border-radius:5px;box-shadow:0 3px 12px #000a,inset 0 1px #e9f1f220;
+}
+.mmc-offline-track[data-phase=racing] .offline-controls .mmc-shift{
+ background:linear-gradient(120deg,#5d6468,#2a3135 44%,#181d20 46%,#353b3e);
+ border:1px solid #b2bdc2;box-shadow:inset 0 1px #fff6,0 3px 4px #000b;
+ border-radius:3px 3px 8px 8px;
+}
+.mmc-offline-track[data-phase=racing] .offline-controls .mmc-shift[data-held=true]{
+ transform:translateY(2px);background:linear-gradient(135deg,#69553f,#33261e);
+ border-color:var(--race-amber);
+}
+.mmc-offline-track[data-phase=racing] .offline-controls .mmc-range[data-selected=true]{
+ background:#583a25;color:#ffdfb0;border-color:#ffcb8b;box-shadow:inset 0 0 0 1px #9c6f3f,0 0 9px #edba734d;
+}
+.mmc-offline-track[data-phase=racing] .offline-controls .mmc-pedal-clutch{--race-hardware:url('../graphics-overhaul/assets/ui/race-hardware-v1.10.1/clutch.webp')}
+.mmc-offline-track[data-phase=racing] .offline-controls .mmc-pedal-brake{--race-hardware:url('../graphics-overhaul/assets/ui/race-hardware-v1.10.1/brake.webp')}
+.mmc-offline-track[data-phase=racing] .offline-controls .mmc-pedal-accelerator{--race-hardware:url('../graphics-overhaul/assets/ui/race-hardware-v1.10.1/accelerator.webp')}
+.mmc-offline-track[data-phase=racing] .offline-controls .mmc-pedal{
+ position:relative;gap:3px;isolation:isolate;min-width:40px;
+ width:clamp(46px,7.8vw,106px);height:clamp(77px,12vw,158px);padding:0 0 4px;
+}
+.mmc-offline-track[data-phase=racing] .offline-controls .mmc-pedal-accelerator{width:clamp(40px,5.5vw,76px)}
+.mmc-offline-track[data-phase=racing] .offline-controls .mmc-pedal-assembly{
+ width:100%;flex:1;min-height:0;
+ background:var(--race-hardware) center bottom/contain no-repeat;
+ transform-origin:50% 3%;
+ transform:translateY(calc(var(--travel)*4px)) rotateX(calc(var(--travel)*20deg)) scaleY(calc(1 - var(--travel)*.075));
+ filter:drop-shadow(1px 5px 3px #000d);
+}
+.mmc-offline-track[data-phase=racing] .offline-controls .mmc-pedal-assembly :is(.mmc-pedal-arm,.mmc-pedal-face){display:none}
+.mmc-offline-track[data-phase=racing] .offline-controls .mmc-pedal-caption{
+ font:700 clamp(9px,1.02vw,13px)/1.12 var(--club-sans,Arial,sans-serif);
+ text-transform:uppercase;letter-spacing:.055em;color:#faf7ef;text-shadow:0 2px 3px #000,0 0 5px #000;
+}
+.mmc-offline-track[data-phase=racing] .offline-controls .mmc-pedal::after{
+ content:'';display:block;position:absolute;left:14%;right:14%;bottom:0;height:2px;
+ background:linear-gradient(90deg,var(--race-amber) 0%,var(--race-amber) calc(var(--travel)*100%),#f0ede145 calc(var(--travel)*100%),#f0ede145 100%);
+ border-radius:1px;pointer-events:none;
+}
+.mmc-offline-track[data-phase=racing] .offline-controls .mmc-pedal[data-held=true] .mmc-pedal-caption{color:#ffcf95}
+.mmc-offline-track[data-phase=racing] .offline-controls .mmc-handbrake{
+ width:clamp(42px,6.1vw,84px);height:clamp(69px,10.6vw,140px);
+ min-width:40px;line-height:1.15;background:none;padding-bottom:4px;
+ font:700 clamp(8px,.95vw,12px)/1.15 var(--club-sans,Arial,sans-serif);
+}
+.mmc-offline-track[data-phase=racing] .offline-controls .mmc-handbrake::before{
+ left:0;right:0;top:0;bottom:1.6em;height:auto;border:0;border-radius:0;
+ background:url('../graphics-overhaul/assets/ui/race-hardware-v1.10.1/handbrake.webp') center bottom/contain no-repeat;
+ transform:none;transform-origin:46% 91%;box-shadow:none;filter:drop-shadow(1px 4px 3px #000c);
+}
+.mmc-offline-track[data-phase=racing] .offline-controls .mmc-handbrake::after{content:none}
+.mmc-offline-track[data-phase=racing] .offline-controls .mmc-handbrake[data-held=true]::before{transform:rotate(-8deg)}
+.mmc-offline-track[data-phase=racing] .offline-controls .mmc-handbrake[data-held=true]{color:#ffcf95}
+.mmc-offline-track[data-phase=racing] .offline-controls .mmc-qte-key{
+ border-color:#97ecf4;background:#0b242af2;color:#d5fdff;
+ box-shadow:0 0 10px #5ce1f389,inset 0 0 7px #48cbe94d;
+}
+/* Correct the previous viewport-width scaling on short devices; maintain
+   usable native button hit zones, with the existing QTE placement above. */
+@media(max-width:600px){
+ .mmc-offline-track[data-phase] .offline-header{padding:.36em .5em}
+ .mmc-offline-track[data-phase] .offline-header strong{font-size:1.1em}
+ .mmc-offline-track[data-phase] .offline-header small{font-size:.8em}
+ .mmc-offline-track[data-phase] .offline-header button{padding:.4em .55em}
+ .mmc-offline-track[data-phase=racing] .mmc-pedal-box{gap:4px}
+ .mmc-offline-track[data-phase=racing] .offline-controls .mmc-pedal{width:clamp(42px,13.5vw,72px);height:clamp(75px,23vw,108px)}
+ .mmc-offline-track[data-phase=racing] .offline-controls .mmc-pedal-accelerator{width:clamp(40px,10.5vw,58px)}
+ .mmc-offline-track[data-phase=racing] .offline-controls .mmc-handbrake{width:clamp(40px,12vw,62px);height:clamp(64px,18vw,90px)}
+ .mmc-offline-track[data-phase=racing] .offline-controls .mmc-selector button{min-height:32px;padding:0 .38em}
+ .mmc-offline-track[data-phase=racing] .offline-controls .mmc-selector .mmc-ignition{min-width:32px}
+}
+@media(max-height:400px) and (orientation:landscape){
+ .mmc-offline-track[data-phase=racing] .offline-controls .mmc-pedal{width:clamp(44px,12vh,78px);height:clamp(70px,25vh,105px)}
+ .mmc-offline-track[data-phase=racing] .offline-controls .mmc-pedal-accelerator{width:clamp(40px,10vh,65px)}
+ .mmc-offline-track[data-phase=racing] .offline-controls .mmc-handbrake{width:clamp(40px,11vh,70px);height:clamp(60px,22vh,88px)}
+ .mmc-offline-track[data-phase=racing] .mmc-drive-deck{gap:3px}
+ .mmc-offline-track[data-phase=racing] .offline-controls .mmc-selector button{min-height:30px}
+}
+@media(prefers-reduced-motion:reduce){
+ .mmc-offline-track[data-phase=racing] .mmc-pedal-assembly,.mmc-offline-track[data-phase=racing] .mmc-handbrake::before{transition:none}
+}
+/* Preserve the proven circular gauge and its fixed lower-left position.
+   A soft edge shadow helps the machined bezel read against pale scenery. */
+.mmc-offline-track[data-phase=racing] .offline-view>.mmc-instruments{
+ filter:drop-shadow(0 2px 5px #0009);pointer-events:none;
+}
