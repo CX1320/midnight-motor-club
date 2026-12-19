@@ -2,7 +2,13 @@
 
 [Play Midnight Motor Club](https://cx1320.github.io/midnight-motor-club/)
 
-## V1.14.2 device testing
+## V1.15.0 device testing
+
+After VicRoads, open **Motor Exchange** on the town map. Choose from ten cars, pick a gearbox where available, then review the balance before confirming. Go home and use the garage keys to switch cars in **My Cars**. The starter occupies one of the two garage spaces. Buying a car or finishing a restoration fills the other.
+
+For cars 08–10, visit the **Mechanics**. Tap the model name on the hoist to cycle between the LJ Torana GTR XU-1, HK Monaro GTS 327 and XY Falcon GT-HO Phase III. Hold for 30 seconds per find. Each project saves separately. The seventh find is the complete stock engine and requires a free garage space.
+
+Open **Scrapyard → Import Front Cuts** with a rear-drive or all-wheel-drive car selected. The Supra, R34 GT-R, RX-7 FD and Evo V each supply a complete engine for the stand. Fitting one keeps your car’s gearbox and driven wheels.
 
 For a block swap, go to **Cut & Shut → Short block → Blocks**. Fit the block from the Engine tote. Return to C&S for the matching internals. Service & Repairs shows any missing parts. Removing the block in Fitted Parts brings the previous motor back.
 
@@ -12,4 +18,4 @@ Choose **Play on this device** to start a fresh garage in this browser. Google s
 
 For offline testing, open the game once while connected and wait for **Ready offline** in Options. Use **Title screen** in Options to return to the start menu.
 
-The current release uses the original V1 art and a local parts catalogue. See [Development](DEVELOPMENT.md) for tests, versioning and the separate retirement of cloud saves.
+The current release uses the original starter art, first-pass drawn models for the new cars and a local parts catalogue. See [Development](DEVELOPMENT.md) for tests, versioning and the separate retirement of cloud saves.

@@ -1,0 +1,47 @@
+#dealership{--gold:#ffc857;position:fixed;width:min(96vw,1100px);height:min(85dvh,674px);max-height:none;max-width:none;top:6dvh;margin:auto;padding:0;overflow:hidden;border:1px solid #8194a7;border-radius:12px;color:#f5f8fa;background:#0b141e;box-shadow:0 16px 60px #000b;font-family:Arial,sans-serif;container-type:size}
+#dealership::backdrop{background:#040916a8}
+#dealership[open]{display:flex;flex-direction:column}
+#dealership [hidden]{display:none!important}
+#dealership button{cursor:pointer;border:1px solid #54657a;color:#edf3fa;background:linear-gradient(#304053,#1b2836);font:700 clamp(11px,2.6cqh,18px) Arial,sans-serif;padding:0 1cqw;border-radius:5px;min-width:0;touch-action:manipulation}
+#dealership button:disabled{cursor:default;opacity:.62}
+#dealership button:is(:focus-visible,.mmc-controller-hover){outline:2px solid white;outline-offset:-3px}
+#dealership header,#dealership footer,#lot-gear{display:flex;align-items:stretch;gap:1cqw}
+#dealership header{justify-content:space-between;align-items:center;padding:1.2cqh 1.7cqw;background:linear-gradient(105deg,#273949,#142130 70%);border-bottom:1px solid #526379}
+#dealership header b{display:inline-block;transform:skew(-9deg);font:1000 clamp(15px,4.4cqh,28px) Arial;text-transform:uppercase;letter-spacing:-.04em}
+#dealership header b:before{content:'';display:inline-block;width:1em;height:.74em;margin-right:.4em;background:repeating-linear-gradient(90deg,#f55046 0 22%,transparent 22% 33%)}
+#lot-count{margin-left:2cqw;color:#b1c6d6;font-size:clamp(11px,2.4cqh,16px)}
+#dealership #lot-exit{height:max(7cqh,28px);font-size:clamp(22px,5cqh,32px);line-height:1}
+#lot-floor{display:grid;grid-template-columns:38% 1fr;flex:1;min-height:0}
+#lot-list{display:grid;padding:1cqh .7cqw;grid-template-rows:repeat(10,minmax(32px,1fr));gap:.5cqh;overflow:auto;scrollbar-width:thin;background:#0a1019}
+#lot-list button{display:flex;gap:.65cqw;align-items:center;text-align:left;justify-content:space-between;font-size:clamp(11px,min(1.52cqw,2.7cqh),16px);border-color:#314154;background:#172332}
+#lot-list b{color:var(--gold);font-variant-numeric:tabular-nums}
+#dealership button[aria-pressed=true]{border-color:var(--gold);background:linear-gradient(110deg,#51412d,#272832);box-shadow:inset 3px 0 var(--gold)}
+#lot-floor section{display:flex;flex-direction:column;min-width:0;min-height:0;text-align:center;background:radial-gradient(ellipse at 50% 0,#38526a,transparent 65%),#101b28;padding:1.5cqh 2cqw 2cqh}
+#lot-code{color:var(--gold);font:bold clamp(10px,2.3cqh,15px) Arial;letter-spacing:.16em;text-transform:uppercase}
+#lot-name{margin:.45cqh 0 0;font:900 italic clamp(15px,min(3.1cqw,4.7cqh),31px) Arial;letter-spacing:-.03em}
+#lot-stage{position:relative;flex:1;min-height:0;background:radial-gradient(ellipse 49% 11% at 50% 87%,#adcce744 0%,#92aabb22 85%,#96b8da55 90%,transparent 94%)}
+#lot-car{position:absolute;inset:0;width:100%;height:100%;object-fit:contain}
+#lot-spec,#lot-message{font:bold clamp(11px,2.8cqh,18px) Arial;line-height:1.25}
+#lot-gear{justify-content:center;margin:1.5cqh 0;height:max(7.4cqh,28px)}
+#lot-gear button{min-width:32%}
+#lot-message{color:#c2d3e1;font-weight:400;font-size:clamp(11px,2.55cqh,16px)}
+#dealership footer{align-items:stretch;border-top:1px solid #384959;margin-top:1.4cqh;padding-top:1.6cqh}
+#lot-price{font:900 italic clamp(19px,5.6cqh,37px) Arial;align-self:center;margin-right:auto;color:var(--gold)}
+#dealership #lot-buy{min-height:max(8.4cqh,31px);padding:0 2cqw;background:linear-gradient(#ffda77,#e8a831);border-color:#ffdd87;color:#251a09}
+#mechanic #hoist-model,#mechanic #hoist-car{pointer-events:auto;color:#ffe7a1;font:bold clamp(10px,min(3cqh,1.65cqw),17px) Arial;cursor:pointer}
+#mechanic #hoist-model{position:absolute;top:16%;left:77%;transform:translateX(-50%);height:8%;min-height:23px;white-space:nowrap;border-radius:5px;background:#101922ef;border:1px solid #efbe58;padding:0 1em;z-index:2}
+#mechanic #hoist-car{display:flex;justify-content:center;align-items:end;text-shadow:0 1px 3px black,0 1px 6px black;color:white}
+@media(max-aspect-ratio:1/1){
+ #lot-floor{display:flex;flex-direction:column}
+ #lot-list{grid-template:repeat(5,minmax(35px,1fr))/1fr 1fr;flex:0 0 34%;gap:3px;padding:5px}
+ #lot-list button{font-size:clamp(10px,3cqw,14px)}
+ #lot-floor section{flex:1;padding:1cqh 3cqw}
+ #lot-name{font-size:5cqw}
+ #lot-code,#lot-message,#lot-spec,#dealership button{font-size:clamp(11px,3.4cqw,17px)}
+ #dealership header b{font-size:4.6cqw}
+ #lot-count{font-size:3cqw}
+ #lot-gear{height:5.5cqh;margin:1cqh 0}
+ #dealership #lot-buy{min-height:6cqh}
+ #lot-price{font-size:7cqw}
+ #mechanic #hoist-model{left:68%;top:10%}
+}

@@ -1,0 +1,54 @@
+import {MACCAS_NPCS as original} from './maccas.mjs';
+import {candidates,form} from './cash-builds-v1.15.0.mjs';
+import {measured} from './cash-qualifying-v1.13.1.mjs';
+export {isStreetVenue} from './maccas.mjs';
+
+// Macca's and Cash Days use the same dry quarter-mile. These times are
+// qualifying results only. All five opponents run the regular race worker.
+export function prizeFor(et,stock=false){
+ if(!Number.isFinite(et)||et<=0)throw Error('A clean qualifying pass is required.');
+ if(stock)return 100;
+ if(et<=10)return 1000;
+ return Math.max(100,Math.min(999,100+Math.round((19-et)*100)));
+}
+const names='Mitch Jess Damo Bec Josh Dylan Kylie Jai Mel Corey Jaiya Ben Jade Blake Dani Baz Ash Brock Mick Jay Loz Pat Luke Steve Tay Jack Maddie Cam Izzy Sam Rach Daz Zac Leah Matt Rhys'.split(' ');
+// Keep both retired V1.13.3 stock IDs resolvable for saved races.
+const stock=original.map(n=>({...n,id:'mc133-stock-'+n.modelId,prize:100,
+ ...(n.modelId==='03'?{name:'Nate',stock:true}:{retired:true}),
+ build:{modelId:n.modelId,transmission:'automatic',engineId:'stock',work:{},upgrades:[],conditions:{},launch:.48}}));
+const nate=stock.find(n=>n.stock);
+export function timedDrivers(records=measured){
+ const grid=candidates().flatMap((build,i)=>{
+  const et=records[JSON.stringify(build)];
+  if(!Number.isFinite(et)||et<=0)return [];
+  const car=original.find(n=>n.modelId===build.modelId);
+  return [{...car,id:'mc133-'+i,plate:'MCA-'+(200+i),name:names[i]??'Driver '+(i+1),build,et,prize:prizeFor(et)}];
+ }).sort((a,b)=>a.et-b.et);
+ // Reserve the name across the entire qualifying grid, before drawing bays.
+ const ace=grid.reduce((a,b)=>Math.abs(b.et-10)<Math.abs(a.et-10)?b:a,grid[0]);
+ if(ace)ace.name='bowieknife99';
+ return grid;
+}
+const tuned=timedDrivers();
+export const drivers=[nate,...tuned];
+// Retain driver IDs on paid V1.13.2 challenges resumed after an update.
+export const MACCAS_NPCS=[...drivers,...stock.filter(n=>n.retired),...original.map(n=>({...n,legacy:true,prize:10}))];
+export function carMeet(random=Math.random,pool=tuned,previous=[]){
+ const pick=a=>a[Math.floor(random()*a.length)];
+ if(pool.length<4)throw Error('Not enough measured builds for the car park.');
+ const field=[nate],last=new Set(previous.map(n=>n.id));
+ const eligible=pool.filter(n=>n.prize>100);
+ const ranked=eligible.length>=4?eligible:pool;
+ // One draw per quarter. Even the quickest racer has to draw a bay.
+ for(let i=0;i<4;i++){
+  const group=ranked.slice(Math.floor(i*ranked.length/4),Math.floor((i+1)*ranked.length/4));
+  const fresh=group.filter(n=>!last.has(n.id));
+  field.push(pick(fresh.length?fresh:group));
+ }
+ for(let i=field.length-1;i>0;i--){
+  const j=Math.floor(random()*(i+1));
+  [field[i],field[j]]=[field[j],field[i]];
+ }
+ return field;
+}
+export const raceSetup=(n,random=Math.random)=>form(n.build,random);
