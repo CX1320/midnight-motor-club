@@ -381,6 +381,11 @@ async function test(browser){
   assert(names.includes('Nate'));
   const prices=await $('.maccas-prize').allTextContents();
   assert.equal(prices.length,5);assert.equal(prices[names.indexOf('Nate')],'$100');
+  const facing=await $('.maccas-car').evaluateAll(nodes=>nodes.map(n=>{
+   const direction=el=>new DOMMatrix(getComputedStyle(el).transform==='none'?undefined:getComputedStyle(el).transform).a;
+   return [direction(n),direction(n.querySelector('canvas')),direction(n.querySelector('.maccas-driver-tag'))];
+  }));
+  assert.deepEqual(facing,Array(5).fill([1,-1,1]));
   const cars=await $('.maccas-car').evaluateAll(nodes=>nodes.map(n=>{
    const r=n.getBoundingClientRect(),t=n.querySelector('.maccas-driver-tag').getBoundingClientRect();
    return [r.left,r.right,t.top,t.bottom,t.left,t.right];
