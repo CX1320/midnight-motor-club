@@ -1,6 +1,6 @@
 {
   "approval": "SHIP",
-  "previous_ruleset": "projects/midnight-motor-club/rulesets/d278d7f7-025f-47ed-9fbd-f71177e38f98",
-  "previous_sha256": "c67541de9f3b3a744dfb801a0ae3449c2e8c66cc7f643b7f893a21ca87426c1c",
-  "candidate_sha256": "1fff454e7ba7cb73d6d886fc1e3f7dfdc85e33641fc30f19766ca5540e8925d2"
+  "previous_ruleset": "projects/midnight-motor-club/rulesets/325688ce-8a3b-4dfc-96be-7f02bfe0ee51",
+  "previous_sha256": "1fff454e7ba7cb73d6d886fc1e3f7dfdc85e33641fc30f19766ca5540e8925d2",
+  "candidate_sha256": "c1aae7f1484740175ea7bc146143a7de18e82798dc5f534af08ba1789c25f884"
 }
