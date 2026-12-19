@@ -2,7 +2,11 @@
 
 [Play Midnight Motor Club](https://cx1320.github.io/midnight-motor-club/)
 
-## V1.15.0 device testing
+## V1.15.1 device testing
+
+Motor Exchange now groups cars by make. See the [vehicle review](development/vehicle-review-v1.15.1.webp) for the three starters and thirteen other cars in the showroom, garage, both lanes and Macca’s.
+
+The NPC roster draws from the car and parts catalogues. New setups need a clean qualifying run before they can appear. Macca’s keeps Nate in the lineup and rotates four other opponents after each race. Cash Days still applies its tier limits. At the strip, select a driver to preview their car and setup.
 
 After VicRoads, open **Motor Exchange** on the town map. Choose from ten cars, pick a gearbox where available, then review the balance before confirming. Go home and use the garage keys to switch cars in **My Cars**. The starter occupies one of the two garage spaces. Buying a car or finishing a restoration fills the other.
 

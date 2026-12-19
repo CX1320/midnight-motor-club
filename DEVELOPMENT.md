@@ -567,3 +567,13 @@ This release includes the staged V1.12.1 safety and chassis pricing. All work us
 - The new cars use procedural bodywork and separate wheels for the showroom, garage and both race lanes. The artwork is a first pass. Check the silhouettes, wheel placement and road contact on hardware.
 - `pwa/fleet-v1.15.0.mjs` reads the active registration in an existing save and creates the fleet record on its first write. The device transaction checks the licence, purchase price, gearbox, balance, current hoist step, plate availability and capacity as applicable. Engine installations are parked by plate. The stand and spare parts remain shared. Existing saves need no wipe.
 - Run all V1.15.0 tests in `graphics-overhaul/physics` and `pwa` with Node, plus the V1.14.0 device store and Google identity tests. The browser tests require Playwright and Chromium. Set `CHROMIUM_PATH` to use a local browser. The hoist tests advance the hold timer on an isolated page. Check the offline file list with `node pwa/build-test-files-v1.15.0.cjs --check`.
+
+## V1.15.1 vehicles and NPCs
+
+The vehicle review in `development/vehicle-review-v1.15.1.webp` is the baseline for new cars. Run `node development/vehicle-review-v1.15.1.cjs` with Playwright and Chromium after changing a body or wheel mount. The race renderer currently scales each lane's own pose for distant opponents.
+
+Use `allCars` in the showroom module for common artwork and NPC coverage. Only purchasable cars belong in the dealer list. Keep starter and hoist acquisition separate. Register parking sheet coordinates in `vehicle-mounts`. Motor Exchange uses the upper end of the matched RedBook private guide for the VL, VF, AU and FG. Both transmission options share a model price. Leave unmatched prices and the four front cuts unchanged.
+
+Run `node pwa/build-test-files-v1.15.1.cjs` to qualify newly added setups and rebuild the offline list. The generator enumerates the current model, motor, fitment, transmission and Raceworks options using a sample of legal builds. Each clean pass is keyed by its complete build. Failed passes are cached separately and excluded. For changes to physics or part effects that retain the same IDs, run `node graphics-overhaul/physics/qualify-cash-days-v1.15.1.mjs --full` first. Preserve the historical challenge positions and IDs.
+
+Run `node pwa/build-test-files-v1.15.1.cjs --check` and `node graphics-overhaul/physics/npc-roster-v1.15.1.test.mjs` for coverage. Run the full versioned suites and the device and Google identity checks described above.
