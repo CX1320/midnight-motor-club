@@ -1,9 +1,9 @@
 import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
 import {runInNewContext} from 'node:vm';
-import {offlineTiming, OFFLINE_TRACK, CASH_DAYS_TRACK, MACCAS_TRACK} from '../graphics-overhaul/physics/offline-starter-build-v1.13.7.mjs';
+import {offlineTiming, OFFLINE_TRACK, CASH_DAYS_TRACK, MACCAS_TRACK} from '../graphics-overhaul/physics/offline-starter-build-v1.13.8.mjs';
 import {initialDragTiming,advanceDragTiming,dragTreeView} from '../graphics-overhaul/physics/drag-timing.mjs';
-import {createOfflineRace} from '../graphics-overhaul/physics/offline-race-v1.13.7.mjs';
+import {createOfflineRace} from '../graphics-overhaul/physics/offline-race-v1.13.8.mjs';
 import {trainingPlayer} from '../graphics-overhaul/physics/licence-lesson-v1.11.4.mjs';
 const read=p=>readFileSync(new URL('../'+p,import.meta.url),'utf8');
 const game=read('graphics-overhaul/game-v1.13.8.js'),html=read('index.html');
@@ -11,7 +11,7 @@ assert.equal(JSON.parse(read('release.json')).version,'1.13.8');
 for(const name of ['game','account'])assert(html.includes(name+'-v1.13.8.js'));
 assert(html.includes('input-v1.13.2.js')&&html.includes('sound-v1.11.2.js'));
 assert(game.includes("VERSION='1.13.8'"));
-assert.equal(game.split("import('./physics/offline-track-ui-v1.13.7.mjs')").length,3);
+assert.equal(game.split("import('./physics/offline-track-ui-v1.13.8.mjs')").length,3);
 assert.match(html,/#tote-slots\{[^}]*pointer-events:none;z-index:1/);
 assert.match(html,/\.shelf-tote\{[^}]*pointer-events:auto/);
 

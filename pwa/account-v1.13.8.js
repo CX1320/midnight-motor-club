@@ -1,5 +1,5 @@
 import {brands,range,fits} from '../graphics-overhaul/physics/workshop-catalog-v1.13.7.mjs';
-import {createPerformanceStore} from './performance-store-v1.13.7.mjs';
+import {createPerformanceStore} from './performance-store-v1.13.8.mjs';
 import {loadRaceServiceSnapshot} from './race-service-v1.13.7.mjs';
 import {TRACK_RULES_VERSION,TRACK_RULES,LICENCE_RULES_VERSION} from './track-rules-v1.13.0.mjs';
 import { firebaseConfig } from './firebase-config.js';
@@ -375,16 +375,18 @@ window.MMCAccount={
  },
  async installTotePart(item){
   const {store,uid,plate,api}=await wearStore();
+  let pairedBrake;
   if(item.source==='serviceStock'&&['plug','filter'].includes(item.kind))return performComponentService(item.kind,'fit',item.stockId);
   await store.load();
   if(item.source==='original')await window.MMCAccount.fitPerformanceItem(item.upgradeId,true);
-  else if(item.source==='upgradeStock')await window.MMCAccount.fitPerformanceItem(item.id);
+  else if(item.source==='upgradeStock')pairedBrake=(await window.MMCAccount.fitPerformanceItem(item.id,false,true)).pairedBrake;
   else{
    const snapshot=await window.MMCAccount.inspectWear();
    await api.installEnginePart({sdk,auth,db,uid,plate,modelId:starterVehicle.modelId,item,snapshot});
    if(item.kind==='headgasket')await loadServiceComponents();
   }
   await window.MMCAccount.inspectWear();
+  return {pairedBrake};
  },
  async loadWear(project){
   const {store}=await wearStore();return store.load(project);
@@ -552,14 +554,14 @@ window.MMCAccount={
   return result;
  },
  async loadFittedUpgrades(){return (await loadPerformance()).fitted;},
- async fitPerformanceItem(id,remove=false){
+ async fitPerformanceItem(id,remove=false,details=false){
   const uid=auth.currentUser?.uid,v=await ensureVehicle();
   await window.MMCAccount.loadWear();
   const result=await performanceStore.fit(uid,v.plate,id,remove);
   if(auth.currentUser?.uid!==uid||starterVehicle?.plate!==v.plate)throw Error('Player account changed');
   upgradeInventory=result.inventory;window.dispatchEvent(new Event('mmc-upgrade-stock'));
   const session=await wearStore();refreshTakeoffs(await session.store.load());
-  return result.fitted;
+  return details?result:result.fitted;
  },
   async loadOfflineRaceService(){return loadRaceServiceSnapshot({account:window.MMCAccount,sdk,db,auth});},
   getProfile(){

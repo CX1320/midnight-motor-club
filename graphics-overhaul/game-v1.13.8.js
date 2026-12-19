@@ -474,10 +474,10 @@ async function fitFromTote(){
  if(busy||scene!=='parts'||!part||$('part-fit').hidden||$('part-fit').disabled)return;
  busy=true;$('part-fit').disabled=true;$('part-fit-status').textContent='Fitting…';
  try{
-  if(window.MMCAccount.installTotePart)await window.MMCAccount.installTotePart(part);
-  else await window.MMCAccount.fitPerformanceItem(part.id);
+  const fitted=window.MMCAccount.installTotePart?await window.MMCAccount.installTotePart(part):await window.MMCAccount.fitPerformanceItem(part.id);
   partSelection=null;refreshAfterTrade();
-  if(scene==='parts')$('part-fit-status').textContent=part.name+' installed.';
+  if(scene==='parts')$('part-fit-status').textContent=fitted?.pairedBrake?
+   part.name+' and '+fitted.pairedBrake+' installed. Old kit returned to tote.':part.name+' installed.';
  }
  catch(e){$('part-fit-status').textContent=e.message;}
  finally{busy=false;if(scene==='parts')renderPartDetails();}
@@ -1680,7 +1680,7 @@ async function enterLicenceTest(){
  if(scene!=='vic-roads'||!state||!selected||busy||licenceIssueBusy||licenceLoading||!licenceVerified||$('licence-dialog').open===false)return;
  busy=true;$('licence-dialog').close();closeWalkthrough();
  try{
-  const [{trainingPlayer},{openOfflineTrack}]=await Promise.all([import('./physics/licence-lesson-v1.11.4.mjs'),import('./physics/offline-track-ui-v1.13.7.mjs')]);
+  const [{trainingPlayer},{openOfflineTrack}]=await Promise.all([import('./physics/licence-lesson-v1.11.4.mjs'),import('./physics/offline-track-ui-v1.13.8.mjs')]);
   if(scene!=='vic-roads')throw Error('Licence centre changed');
   const player=trainingPlayer(selected.id,state.transmission,licenceDriver?.name??'Learner');
   scene='offline-track';syncGarageLife();game.dataset.scene='offline-track';$('track-map-layer').hidden=true;bg.hidden=true;car.hidden=true;
@@ -1945,7 +1945,7 @@ async function enterOfflineTrack(venue='strip',updateResume=null){
   if(scene!==origin||!street&&window.MMCTrack.getCheckIn()?.plate!==admission.plate)throw Error('Track visit changed.');
   player.service=service;
   if(admission.mode==='driver'){const latest=window.MMCAccount.getProfile();if(validSave(latest)&&latest.id===state.id){state=latest;write();hud();}}
-  const {openOfflineTrack}=await import('./physics/offline-track-ui-v1.13.7.mjs');
+  const {openOfflineTrack}=await import('./physics/offline-track-ui-v1.13.8.mjs');
   // The race worker gets plain data. Only the owner session can commit wear.
   scene='offline-track';syncGarageLife();closeWalkthrough();game.dataset.scene='offline-track';$('track-map-layer').hidden=true;bg.hidden=true;$('vic-roads-map').hidden=true;$('licence-garage-guide').hidden=true; if(street){for(const id of ['home','budget-shop-map','yard-map','racetrack-map','cash-days-map','maccas-map','mechanic-map',...Object.keys(performanceShops).map(id=>'shop-map-'+id)])$(id).hidden=true;}
   game.style.setProperty('--aspect','1.65');onUpdateSceneChanged();
