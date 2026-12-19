@@ -363,3 +363,9 @@ The local two-car race immediately shows the time slip on the second measured qu
 Each confirmed item shows its engine, part name and kit progress. The first receipt also confirms the garage stand and the final receipt for each kit marks it ready. The player dismisses the receipt with Got it, keyboard or controller. Failed saves have a separate message. Keep pre-discovery UI silent. No data or rules migration.
 
 Run the versioned salvage and viewport browser fixtures and the garage-staging test under pwa. The salvage test uses one real interval followed by simulated time in an isolated account fixture for the rest of the catalogue.
+
+## V1.11.2 — Workshop interaction feedback
+
+- Keep idle artwork unmarked. Active interactions provide visible progress, motion with reduced-motion support, and short metal sounds through the menu volume control. The workshop job list preserves focus for an active input. A captured pointer remains active until release, cancellation or loss of the window.
+- Keep successful confirmations behind the account transaction. Connection failures have a separate status. No changes to inventory, rewards, race physics or Firestore rules.
+- Run the V1.11.2 salvage and viewport Playwright fixtures, V1.11.2 garage-staging checks and V1.11.0 engine-projects tests. The salvage suite exercises an in-flight job list, input cancellation, connection failure, and all item confirmations.
