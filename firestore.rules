@@ -50,6 +50,22 @@ service cloud.firestore {
       allow update: if isGoogleOwner() && validPitDebit(uid);
       allow update: if isGoogleOwner() && validCashDaysBalance(uid);
       allow update: if isGoogleOwner() && validMaccasBalance(uid);
+      allow update: if isGoogleOwner() && validMechanicBalance(uid);
+      function validMechanicBalance(uid) {
+        let d = request.resource.data;
+        let work = /databases/$(database)/documents/mechanicWork/$(uid);
+        let before = get(work).data;
+        let after = getAfter(work).data;
+        return validCashDaysId(d.mechanicJob)
+          && d.diff(resource.data).affectedKeys().hasOnly(['cash','mechanicJob','mechanicAt'])
+          && d.mechanicAt == request.time && d.cash >= 0 && d.cash <= 1000000000000
+          && before.id == d.mechanicJob && after.id == before.id
+          && before.status == 'active' && after.status == 'paid'
+          && after.updatedAt == request.time && after.kind == before.kind
+          && mechanicPay(before.kind) > 0
+          && request.time >= before.startedAt + duration.value(12,'s')
+          && d.cash == resource.data.cash + mechanicPay(before.kind);
+      }
       function validMaccasBalance(uid) {
         let d = request.resource.data;
         let id = d.maccasRace;
@@ -104,6 +120,43 @@ service cloud.firestore {
     // changes are enforced here; the local race result is not server-authoritative.
     function validCashDaysId(id) {
       return id is string && id.matches('^[A-Za-z0-9_-]{16,80}$');
+    }
+    // One current workshop order per owner. No arbitrary balance credits,
+    // duplicate payout or concurrent work orders. Puzzle actions are client-local.
+    function mechanicPay(kind) {
+      return {'torque':20,'oil':25,'tyres':15,'electrical':20}.get(kind,0);
+    }
+    match /mechanicWork/{uid} {
+      function owner() { return verifiedGoogle() && request.auth.uid == uid; }
+      function newOrder() {
+        let d = request.resource.data;
+        return d.keys().hasAll(['id','kind','status','startedAt','updatedAt'])
+          && d.keys().hasOnly(['id','kind','status','startedAt','updatedAt'])
+          && validCashDaysId(d.id) && mechanicPay(d.kind) > 0
+          && d.status == 'active'
+          && d.startedAt == request.time && d.updatedAt == request.time
+          && exists(/databases/$(database)/documents/profiles/$(uid));
+      }
+      function pairedPay() {
+        let p = /databases/$(database)/documents/profiles/$(uid);
+        let before = get(p).data;
+        let after = getAfter(p).data;
+        return after.mechanicJob == resource.data.id && after.mechanicAt == request.time
+          && after.cash == before.cash + mechanicPay(resource.data.kind)
+          && request.time >= resource.data.startedAt + duration.value(12,'s');
+      }
+      allow get: if owner();
+      allow create: if owner() && newOrder();
+      allow update: if owner() && (
+        (resource.data.status in ['paid','cancelled'] && newOrder()
+          && request.resource.data.id != resource.data.id)
+        || (resource.data.status == 'active'
+          && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['status','updatedAt'])
+          && request.resource.data.updatedAt == request.time
+          && (request.resource.data.status == 'cancelled'
+            || (request.resource.data.status == 'paid' && pairedPay())))
+      );
+      allow list, delete: if false;
     }
     match /maccasRaces/{uid}/races/{raceId} {
       function owner() {
@@ -721,3 +774,4 @@ service cloud.firestore {
     match /{document=**} { allow read, write: if false; }
   }
 }
+
