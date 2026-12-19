@@ -581,3 +581,5 @@ Run `node pwa/build-test-files-v1.15.1.cjs --check` and `node graphics-overhaul/
 ## V1.15.2 Cut & Shut Raceworks
 
 Use the shop-specific mappings in `raceworksStock` and `raceworksPart` to place work orders and compatible retail parts on the same shelf. Preserve checkout IDs and leave shared catalogue and tote records unchanged. Route every nitrous kit piece and refill through the Nitrous category, including partial shop refreshes after purchases. When adding parts, check both transmissions and C&S block swaps. Use the V1.15.2 map and cache tests and rebuild with `node pwa/build-test-files-v1.15.2.cjs`. Unchanged modules, vehicle art and the qualifier retain their V1.15.1 paths.
+
+For this patch, run the map, garage staging and offline cache tests at V1.15.2, the unchanged gameplay and catalogue tests at V1.15.1, and the device store and Google identity checks at V1.14.0. The garage staging check verifies the release, game and account versions together while using the unchanged V1.15.1 track modules.
