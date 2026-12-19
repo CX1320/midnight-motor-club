@@ -771,6 +771,48 @@ service cloud.firestore {
       allow update: if ownsOilVehicle(plate) && slotWrite(resource.data.instanceId);
       allow delete: if false;
     }
+    // One persistent collection per account and its permanent starter plate.
+    // A search can only append one new catalogued piece after 30 server seconds.
+    match /engineProjects/{uid} {
+      function owner() {
+        return verifiedGoogle() && request.auth.uid == uid;
+      }
+      function beginSearch(d) {
+        return validCashDaysId(d.search) && d.startedAt == request.time && d.claimed == false
+          && d.parts.size() < 44;
+      }
+      function lsKit() { return ['ls/block', 'ls/crankshaft', 'ls/pistons', 'ls/rods', 'ls/bearings', 'ls/cylinder-head', 'ls/cams', 'ls/valve-springs', 'ls/valvetrain', 'ls/radiator', 'ls/engine-cooling']; }
+      function coyoteKit() { return ['coyote/block', 'coyote/crankshaft', 'coyote/pistons', 'coyote/rods', 'coyote/bearings', 'coyote/cylinder-head', 'coyote/cams', 'coyote/valve-springs', 'coyote/valvetrain', 'coyote/radiator', 'coyote/engine-cooling']; }
+      function barraKit() { return ['barra/block', 'barra/crankshaft', 'barra/pistons', 'barra/rods', 'barra/bearings', 'barra/cylinder-head', 'barra/cams', 'barra/valve-springs', 'barra/valvetrain', 'barra/radiator', 'barra/engine-cooling']; }
+      function k24Kit() { return ['k24/block', 'k24/crankshaft', 'k24/pistons', 'k24/rods', 'k24/bearings', 'k24/cylinder-head', 'k24/cams', 'k24/valve-springs', 'k24/valvetrain', 'k24/radiator', 'k24/engine-cooling']; }
+
+      function canFit(id, parts) {
+        return id == 'stock' || (id == 'ls' && parts.hasAll(lsKit()))
+          || (id == 'coyote' && parts.hasAll(coyoteKit()))
+          || (id == 'barra' && parts.hasAll(barraKit()))
+          || (id == 'k24' && parts.hasAll(k24Kit()));
+      }
+      function claim(old, d) {
+        let part = d.parts[old.parts.size()];
+        return old.claimed == false && d.claimed == true
+          && request.time >= old.startedAt + duration.value(30,'s')
+          && d.parts == old.parts.concat([part]) && !old.parts.hasAny([part])
+          && (part in lsKit() || part in coyoteKit() || part in barraKit() || part in k24Kit());
+      }
+      function validChange(old, d) {
+        let keys = d.diff(old).affectedKeys();
+        return (keys.hasOnly(['search','startedAt','claimed']) && old.search != d.search && beginSearch(d))
+          || (keys.hasOnly(['installed']) && canFit(d.installed, old.parts))
+          || (keys.hasOnly(['parts','claimed']) && d.parts is list && d.parts.size() == old.parts.size()+1 && claim(old,d));
+      }
+      allow get: if owner();
+      allow create: if owner() && request.resource.data.keys().hasOnly(['plate','installed','parts','claimed','startedAt','search'])
+        && request.resource.data.plate == get(/databases/$(database)/documents/starterVehicles/$(uid)).data.plate
+        && request.resource.data.installed == 'stock' && request.resource.data.parts == []
+        && beginSearch(request.resource.data);
+      allow update: if owner() && validChange(resource.data,request.resource.data);
+      allow list, delete: if false;
+    }
     match /{document=**} { allow read, write: if false; }
   }
 }
