@@ -139,14 +139,13 @@
     const dialog=modal();
     if(dialog===controls){controls.close();return true;}
     if(dialog&&dialog===keybindDialog){if(capture)cancelBinding();else closeKeybinds();return true;}
-    if(dialog?.id==='major-update-dialog')return activate($('major-update-later'));
     if(dialog?.id==='oil-choice-dialog')return activate($('oil-choice-close'));
     if(dialog?.id==='fitted-parts-dialog')return activate($('fitted-parts-close'));
     if(dialog?.id==='plug-service-dialog')return activate($('plug-service-close'));
     if(dialog?.id==='timing-dialog')return activate($('timing-close'));
     if(dialog?.id==='track-rules-dialog')return activate($('track-rules-close'));
+    if(dialog?.id==='licence-reminder')return true;
     if(dialog?.id==='licence-dialog')return activate($('licence-close'));
-    if(dialog?.id==='driver-name-dialog')return activate($('driver-name-close'));
     if(dialog?.id==='racetrack-dialog')return activate($('racetrack-close'));
     if(dialog?.id==='install-dialog')return activate($('install-close'));
     if(dialog?.id==='graphics-dialog')return activate($('graphics-close'));
