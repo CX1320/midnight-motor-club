@@ -58,9 +58,19 @@ service cloud.firestore {
       allow update: if isGoogleOwner() && request.resource.data.get('raceworksAt',null) == request.time && validRaceworksDebit();
       allow update: if isGoogleOwner() && request.resource.data.get('shopPurchaseAt',null) == request.time && validShopPurchase();
       allow update: if isGoogleOwner() && request.resource.data.get('upgradePurchaseAt',null) == request.time && validPerformanceDebit(uid);
-      allow update: if isGoogleOwner() && request.resource.data.get('cashDaysAt',null) == request.time && validCashDaysBalance(uid);
-      allow update: if isGoogleOwner() && request.resource.data.get('maccasAt',null) == request.time && validMaccasBalance(uid);
+      allow update: if isGoogleOwner() && request.resource.data.get('cashDaysAt',null) == request.time && validCashDaysBalance(uid,[]);
+      allow update: if isGoogleOwner() && request.resource.data.get('maccasAt',null) == request.time && validMaccasBalance(uid,[]);
       allow update: if isGoogleOwner() && request.resource.data.get('mechanicAt',null) == request.time && validMechanicBalance(uid);
+      allow update: if isGoogleOwner() && request.resource.data.get('repAt',null) == request.time && validRepPatch(uid);
+      function validRepPatch(uid) {
+        let d = request.resource.data;
+        let fields = ['rep','repAt','repRun','repRivals'];
+        let run = /databases/$(database)/documents/offlineRep/$(uid)/runs/$(d.repRun);
+        return d.repRun is string && !exists(run) && getAfter(run).data.at == request.time
+          && (d.diff(resource.data).affectedKeys().hasOnly(fields)
+            || (d.get('maccasAt',null) == request.time && validMaccasBalance(uid,fields))
+            || (d.get('cashDaysAt',null) == request.time && validCashDaysBalance(uid,fields)));
+      }
       function validMechanicBalance(uid) {
         let d = request.resource.data;
         let work = /databases/$(database)/documents/mechanicWork/$(uid);
@@ -76,26 +86,26 @@ service cloud.firestore {
           && request.time >= before.startedAt + duration.value(12,'s')
           && d.cash == resource.data.cash + mechanicPay(before.kind);
       }
-      function validMaccasBalance(uid) {
+      function validMaccasBalance(uid,extra) {
         let d = request.resource.data;
         let id = d.maccasRace;
         let race = /databases/$(database)/documents/maccasRaces/$(uid)/races/$(id);
         let next = getAfter(race).data;
         return validCashDaysId(id)
-          && d.diff(resource.data).affectedKeys().hasOnly(['cash','maccasRace','maccasAction','maccasAt'])
+          && d.diff(resource.data).affectedKeys().hasOnly(['cash','maccasRace','maccasAction','maccasAt'].concat(extra))
           && d.maccasAt == request.time && d.cash >= 0 && d.cash <= 1000000000000
           && next.updatedAt == request.time
           && d.maccasAction == 'win' && exists(race)
           && get(race).data.status == 'active' && next.status == 'win'
           && next.pot == get(race).data.pot && d.cash == resource.data.cash + next.pot;
       }
-      function validCashDaysBalance(uid) {
+      function validCashDaysBalance(uid,extra) {
         let d = request.resource.data;
         let id = d.cashDaysEvent;
         let event = /databases/$(database)/documents/cashDays/$(uid)/events/$(id);
         let next = getAfter(event).data;
         return validCashDaysId(id)
-          && d.diff(resource.data).affectedKeys().hasOnly(['cash','cashDaysEvent','cashDaysAction','cashDaysAt'])
+          && d.diff(resource.data).affectedKeys().hasOnly(['cash','cashDaysEvent','cashDaysAction','cashDaysAt'].concat(extra))
           && d.cashDaysAt == request.time && d.cash >= 0 && d.cash <= 1000000000000
           && next.updatedAt == request.time
           && ((d.cashDaysAction == 'entry' && !exists(event)
@@ -165,6 +175,118 @@ service cloud.firestore {
       );
       allow list, delete: if false;
     }
+    // Offline results are local. Require an immutable owner receipt, paired
+    // street result and the same pre-race arithmetic as street-cred.mjs.
+    function repSeed(id) {
+      return {
+        '01': 265,
+        '02': 295,
+        '03': 135,
+        'cd-1': 300,
+        'cd-2': 100,
+        'cd-3': 200,
+        'cd-4': 300,
+        'cd-5': 100,
+        'cd-6': 200,
+        'cd-7': 300,
+        'mc133-stock-03': 50,
+        'mc133-4': 385,
+        'mc133-5': 382,
+        'mc133-22': 368,
+        'mc133-21': 364,
+        'mc133-6': 363,
+        'mc133-20': 354,
+        'mc133-0': 337,
+        'mc133-7': 337,
+        'mc133-1': 332,
+        'mc133-18': 318,
+        'mc133-2': 312,
+        'mc133-17': 308,
+        'mc133-8': 296,
+        'mc133-9': 295,
+        'mc133-16': 289,
+        'mc133-10': 284,
+        'mc133-26': 275,
+        'mc133-25': 265,
+        'mc133-24': 246,
+        'mc133-14': 199,
+        'mc133-34': 186,
+        'mc133-13': 174,
+        'mc133-3': 172,
+        'mc133-15': 167,
+        'mc133-23': 159,
+        'mc133-33': 157,
+        'mc133-12': 155,
+        'mc133-32': 135,
+        'mc133-30': 117,
+        'mc133-29': 94,
+        'mc133-11': 61,
+        'mc133-28': 58,
+        'mc133-19': 50,
+        'mc133-31': 50,
+        'mc133-35': 50
+      }[id];
+    }
+    function repStake(x,y) {
+      let n = x == 0 ? 0 : int(x*0.01*(2.0/(1.0+float(y)/x))+0.5);
+      return x == 0 ? 0 : (n < 1 ? 1 : n);
+    }
+    function repPenalty(x,half) {
+      let n = int(x*(half/200.0)+0.5);
+      return x == 0 || half == 0 ? 0 : (n < 1 ? 1 : n);
+    }
+    function repResult(x,y,won,lost,half) {
+      let gain = repStake(y,x);
+      let gross = won ? x+(gain < 1 ? 1 : gain) : (lost ? x-repStake(x,y) : x);
+      let cost = repPenalty(x,half);
+      return {'total':gross < cost ? 0 : gross-cost,'penalty':gross < cost ? gross : cost};
+    }
+    match /offlineRep/{uid}/runs/{key} {
+      function owner() {
+        return verifiedGoogle() && request.auth.uid == uid;
+      }
+      function pairedRace(q) {
+        let race = getAfter(/databases/$(database)/documents/maccasRaces/$(uid)/races/$(q.event)).data;
+        return race.updatedAt == request.time && race.opponentId == q.opponent
+          && race.status == (q.outcome == 'win' ? 'win' : 'loss');
+      }
+      function pairedHeat(q) {
+        let event = /databases/$(database)/documents/cashDays/$(uid)/events/$(q.event);
+        let heat = getAfter(event).data;
+        return heat.updatedAt == request.time && get(event).data.wins == q.round
+          && (q.outcome == 'win' ? heat.wins == q.round+1 : heat.status == 'eliminated');
+      }
+      function venueMatches(q) {
+        return (q.venue == 'strip' && q.round == 0 && key == 'strip-'+q.event && q.opponent in ['01','02','03'])
+          || (q.venue == 'maccas' && q.round == 0 && key == 'maccas-'+q.event && pairedRace(q))
+          || (q.venue == 'cash-days' && q.round >= 0 && q.round <= 2 && key == 'cash-days-'+q.event+'-'+string(q.round)
+            && q.opponent.matches('^cd-[1-7]$') && pairedHeat(q));
+      }
+      function ratingsMatch(q) {
+        let old = get(performanceProfile(uid)).data;
+        let next = getAfter(performanceProfile(uid)).data;
+        let rivals = old.get('repRivals',{});
+        let player = repResult(q.before,q.rivalBefore,q.outcome == 'win',q.outcome in ['loss','both'],q.half);
+        let npc = repResult(q.rivalBefore,q.before,q.outcome == 'loss',q.outcome in ['win','both'],q.rivalHalf);
+        return next.repRun == key && next.repAt == request.time
+          && next.repRivals.diff(rivals).affectedKeys().hasOnly([q.opponent])
+          && q.before == int(old.rep) && q.rivalBefore == rivals.get(q.opponent,repSeed(q.opponent))
+          && next.rep == q.after && next.repRivals[q.opponent] == q.rivalAfter
+          && q.after == player.total && q.penalty == player.penalty && q.rivalAfter == npc.total
+          && q.after <= 1000000000000 && q.rivalAfter <= 1000000000000;
+      }
+      function validReceipt(q) {
+        return q.keys().hasOnly(['at','venue','event','round','opponent','outcome','before','after','rivalBefore','rivalAfter','half','rivalHalf','penalty'])
+          && q.at == request.time && validCashDaysId(q.event) && q.round is int && q.opponent is string
+          && q.outcome in ['win','loss','both','tie'] && q.before is int && q.after is int
+          && q.rivalBefore is int && q.rivalAfter is int && q.half is int && q.rivalHalf is int
+          && q.half >= 0 && q.half <= 200 && q.rivalHalf >= 0 && q.rivalHalf <= 200
+          && venueMatches(q) && ratingsMatch(q);
+      }
+      allow get: if owner();
+      allow create: if owner() && validReceipt(request.resource.data);
+      allow list, update, delete: if false;
+    }
     match /maccasRaces/{uid}/races/{raceId} {
       function owner() {
         return verifiedGoogle() && request.auth.uid == uid && validCashDaysId(raceId);
@@ -176,10 +298,15 @@ service cloud.firestore {
         return after.maccasRace == raceId && after.maccasAction == action
           && after.maccasAt == request.time && after.cash == before.cash + delta;
       }
+      function adjustedPrize(id) {
+        let base = maccasPrize(id);
+        let start = repSeed(id);
+        let current = get(performanceProfile(uid)).data.get('repRivals',{}).get(id,start);
+        let prize = base+2*(current-start);
+        return id == 'mc133-stock-03' || base == 1000 ? base : (prize < 101 ? 101 : (prize > 999 ? 999 : prize));
+      }
       function maccasPrize(id) {
         return {
-          'mc133-stock-01': 100,
-          'mc133-stock-02': 100,
           'mc133-stock-03': 100,
           'mc133-4': 770,
           'mc133-5': 764,
@@ -223,7 +350,7 @@ service cloud.firestore {
         && request.resource.data.keys().hasAll(['entry','pot','opponentId','status','createdAt','updatedAt'])
         && request.resource.data.keys().hasOnly(['entry','pot','opponentId','status','createdAt','updatedAt'])
         && request.resource.data.entry == 0 && request.resource.data.pot is int
-        && request.resource.data.pot == maccasPrize(request.resource.data.opponentId)
+        && request.resource.data.pot == adjustedPrize(request.resource.data.opponentId)
         && request.resource.data.status == 'active'
         && request.resource.data.createdAt == request.time && request.resource.data.updatedAt == request.time;
       allow update: if owner() && resource.data.status == 'active'
