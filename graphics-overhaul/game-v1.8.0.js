@@ -1367,6 +1367,12 @@ $('track-pits').addEventListener('click',()=>{
 let selectedTrackDestination=null,offlineTrackUI=null;
 async function enterOfflineTrack(venue='strip',updateResume=null){
  if(!licenceLicensed)return;
+ // Keep a paid update handoff until its original venue is successfully reopened.
+ const pending=readUpdateRace();
+ if(!updateResume&&pending?.paid){
+  if(pending.venue!==venue){show('map');$('racetrack-title').textContent='Paid race entry waiting';$('racetrack-status').textContent='Return to '+(pending.venue==='cash-days'?'Cash Days':'Macca’s')+' to continue your existing entry first.';$('racetrack-dialog').showModal();return;}
+  updateResume=pending;
+ }
  const cashDays=venue==='cash-days',maccas=venue==='maccas',street=cashDays||maccas,origin=street?'map':'track-map';
  let admission=street?null:window.MMCTrack.getCheckIn();if((!street&&!admission)||!selected||busy||scene!==origin)return;
  busy=true;
@@ -1402,6 +1408,7 @@ async function enterOfflineTrack(venue='strip',updateResume=null){
    onSafetyDQ:slip=>window.MMCTrack.applySafetyDQ({plate:admission.plate,dq:slip.dq,kickOut:slip.kickOut}),
    onExit:dest=>{offlineTrackUI=null;show(dest==='garage'?'garage':street?'map':'track-map');}
   });
+  if(updateResume&&readUpdateRace()?.eventId===updateResume.eventId)try{sessionStorage.removeItem(UPDATE_RACE_KEY);}catch{}
  }catch(e){console.warn('Offline track unavailable',e);if(scene==='offline-track')show(origin);$('racetrack-title').textContent='Race unavailable';$('racetrack-status').textContent=e.message;$('racetrack-dialog').showModal();}
  finally{busy=false;}
 }
@@ -1463,6 +1470,7 @@ async function init(){try{state=read();await Promise.all([loadImage(L+'mum-and-d
    eligible. Transactions finishing in the background are allowed to complete. */
 const UPDATE_POLL_MS=5000, UPDATE_SCENE_KEY='mmc-update-return-scene:'+window.MMC_ACCOUNT_UID,UPDATE_TOTE_KEY='mmc-update-return-tote:'+window.MMC_ACCOUNT_UID,UPDATE_RACE_KEY='mmc-update-race:'+window.MMC_ACCOUNT_UID;
 let lastUpdateCheck=-Infinity,checkingUpdate=false,updateReady=false,checkingController=null,updateStarted=false;
+function readUpdateRace(){try{return JSON.parse(sessionStorage.getItem(UPDATE_RACE_KEY)||'null');}catch{return null;}}
 function isNewerVersion(candidate,current){const pattern=/^\d+\.\d+\.\d+$/;if(!pattern.test(candidate)||!pattern.test(current))return false;const a=candidate.split('.').map(Number),b=current.split('.').map(Number);for(let i=0;i<3;i++){if(a[i]!==b[i])return a[i]>b[i];}return false;}
 function activeRace(){return scene==='race'||scene==='racing'||(scene==='offline-track'&&($('mmc-shell').dataset.scene==='race'||offlineTrackUI?.isRaceActive?.()));}
 function onUpdateSceneChanged(){
@@ -1476,7 +1484,7 @@ function saveForUpdate(){
  if(state){try{localStorage.setItem(SAVE,JSON.stringify(state));}catch{return false;}}
  try{
   const race=scene==='offline-track'?offlineTrackUI?.getUpdateResume?.():null;
-  if(race)sessionStorage.setItem(UPDATE_RACE_KEY,JSON.stringify(race));else sessionStorage.removeItem(UPDATE_RACE_KEY);
+  if(race)sessionStorage.setItem(UPDATE_RACE_KEY,JSON.stringify(race));else if(!readUpdateRace()?.paid)sessionStorage.removeItem(UPDATE_RACE_KEY);
   const destination=scene==='offline-track'?(race?.venue==='strip'&&!race?.licenceTest?'track-map':race?.licenceTest?'vic-roads':'map'):serviceOrigin==='track-map'&&['service','shop'].includes(scene)?'track-map':scene;
   sessionStorage.setItem(UPDATE_SCENE_KEY,destination);
   if(scene==='parts')sessionStorage.setItem(UPDATE_TOTE_KEY,partCategory);
@@ -1519,8 +1527,9 @@ function startAutoUpdate(){
 }
 async function restoreUpdateScene(){
  try{
-  const previous=sessionStorage.getItem(UPDATE_SCENE_KEY),race=JSON.parse(sessionStorage.getItem(UPDATE_RACE_KEY)||'null'),tote=sessionStorage.getItem(UPDATE_TOTE_KEY);
-  for(const key of [UPDATE_SCENE_KEY,UPDATE_RACE_KEY,UPDATE_TOTE_KEY])sessionStorage.removeItem(key);
+  const previous=sessionStorage.getItem(UPDATE_SCENE_KEY),race=readUpdateRace(),tote=sessionStorage.getItem(UPDATE_TOTE_KEY);
+  for(const key of [UPDATE_SCENE_KEY,UPDATE_TOTE_KEY])sessionStorage.removeItem(key);
+  if(!race?.paid)sessionStorage.removeItem(UPDATE_RACE_KEY);
   if(!state||!validTransmission(state.transmission))return;
   if(!licenceLicensed){
    if(remindExistingPlayer())return;
