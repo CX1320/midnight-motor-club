@@ -45,12 +45,16 @@ service cloud.firestore {
         && request.resource.data.keys().hasAll(['transmission'])
         && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['transmission'])
         && validTransmission(request.resource.data.transmission);
-      allow update: if isGoogleOwner() && validShopPurchase();
-      allow update: if isGoogleOwner() && validPerformanceDebit(uid);
-      allow update: if isGoogleOwner() && validPitDebit(uid);
-      allow update: if isGoogleOwner() && validCashDaysBalance(uid);
-      allow update: if isGoogleOwner() && validMaccasBalance(uid);
-      allow update: if isGoogleOwner() && validMechanicBalance(uid);
+      allow update: if isGoogleOwner() && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['cash'])
+        && spareTrade(get(/databases/$(database)/documents/engineProjects/$(uid)).data,
+                      getAfter(/databases/$(database)/documents/engineProjects/$(uid)).data,
+                      resource.data,request.resource.data);
+      allow update: if isGoogleOwner() && request.resource.data.get('shopPurchaseAt',null) == request.time && validShopPurchase();
+      allow update: if isGoogleOwner() && request.resource.data.get('upgradePurchaseAt',null) == request.time && validPerformanceDebit(uid);
+      allow update: if isGoogleOwner() && request.resource.data.get('pitReplacementAt',null) == request.time && validPitDebit(uid);
+      allow update: if isGoogleOwner() && request.resource.data.get('cashDaysAt',null) == request.time && validCashDaysBalance(uid);
+      allow update: if isGoogleOwner() && request.resource.data.get('maccasAt',null) == request.time && validMaccasBalance(uid);
+      allow update: if isGoogleOwner() && request.resource.data.get('mechanicAt',null) == request.time && validMechanicBalance(uid);
       function validMechanicBalance(uid) {
         let d = request.resource.data;
         let work = /databases/$(database)/documents/mechanicWork/$(uid);
@@ -772,14 +776,37 @@ service cloud.firestore {
       allow delete: if false;
     }
     // One persistent collection per account and its permanent starter plate.
-    // A search can only append one new catalogued piece after 30 server seconds.
+    // Each search awards one discovery or spare after 30 server seconds.
+    // Quantities stay in a bounded map keyed by previously discovered parts.
+    function spareDelta(old, d, part, delta) {
+      let stock = old.get('spares', {});
+      return part in old.parts && d.spareRevision == old.get('spareRevision', 0) + 1
+        && d.spares.diff(stock).affectedKeys().hasOnly([part])
+        && d.spares[part] is int && d.spares[part] >= 0
+        && d.spares[part] == stock.get(part,0) + delta;
+    }
+    function sparePrice(part) {
+      return {'block':120,'crankshaft':80,'pistons':60,'rods':50,'bearings':20,
+        'cylinder-head':100,'cams':75,'valve-springs':25,'valvetrain':45,
+        'radiator':40,'engine-cooling':35}[part.split('/')[1]];
+    }
+    // Credit/debit and exactly one spare must change in the same owner transaction.
+    function spareTrade(old, d, before, after) {
+      let qty = d.spares[d.tradedPart] - old.get('spares',{}).get(d.tradedPart,0);
+      return d.diff(old).affectedKeys().hasOnly(['tradedPart','spares','spareRevision'])
+        && after.diff(before).affectedKeys().hasOnly(['cash'])
+        && after.cash >= 0 && after.cash <= 1000000000000
+        && ((qty == -1 && after.cash == before.cash + 10)
+          || (qty == 1 && after.cash == before.cash - sparePrice(d.tradedPart)))
+        && spareDelta(old,d,d.tradedPart,qty);
+    }
     match /engineProjects/{uid} {
       function owner() {
         return verifiedGoogle() && request.auth.uid == uid;
       }
       function beginSearch(d) {
         return validCashDaysId(d.search) && d.startedAt == request.time && d.claimed == false
-          && d.parts.size() < 44;
+          && d.get('duplicate','') == '';
       }
       function lsKit() { return ['ls/block', 'ls/crankshaft', 'ls/pistons', 'ls/rods', 'ls/bearings', 'ls/cylinder-head', 'ls/cams', 'ls/valve-springs', 'ls/valvetrain', 'ls/radiator', 'ls/engine-cooling']; }
       function coyoteKit() { return ['coyote/block', 'coyote/crankshaft', 'coyote/pistons', 'coyote/rods', 'coyote/bearings', 'coyote/cylinder-head', 'coyote/cams', 'coyote/valve-springs', 'coyote/valvetrain', 'coyote/radiator', 'coyote/engine-cooling']; }
@@ -787,10 +814,12 @@ service cloud.firestore {
       function k24Kit() { return ['k24/block', 'k24/crankshaft', 'k24/pistons', 'k24/rods', 'k24/bearings', 'k24/cylinder-head', 'k24/cams', 'k24/valve-springs', 'k24/valvetrain', 'k24/radiator', 'k24/engine-cooling']; }
 
       function canFit(id, parts) {
-        return id == 'stock' || (id == 'ls' && parts.hasAll(lsKit()))
-          || (id == 'coyote' && parts.hasAll(coyoteKit()))
-          || (id == 'barra' && parts.hasAll(barraKit()))
-          || (id == 'k24' && parts.hasAll(k24Kit()));
+        // The Excel (03) is FWD. The Commodore and KE70 are RWD.
+        return id == 'stock' || (id == 'k24' && parts.hasAll(k24Kit()))
+          || (starterModel(uid) in ['01','02'] && (
+               (id == 'ls' && parts.hasAll(lsKit()))
+            || (id == 'coyote' && parts.hasAll(coyoteKit()))
+            || (id == 'barra' && parts.hasAll(barraKit()))));
       }
       function claim(old, d) {
         let part = d.parts[old.parts.size()];
@@ -801,8 +830,13 @@ service cloud.firestore {
       }
       function validChange(old, d) {
         let keys = d.diff(old).affectedKeys();
-        return (keys.hasOnly(['search','startedAt','claimed']) && old.search != d.search && beginSearch(d))
+        return (keys.hasOnly(['search','startedAt','claimed','duplicate']) && old.search != d.search && beginSearch(d))
           || (keys.hasOnly(['installed']) && canFit(d.installed, old.parts))
+          || (keys.hasOnly(['claimed','duplicate','spares','spareRevision'])
+              && !old.claimed && d.claimed && request.time >= old.startedAt + duration.value(30,'s')
+              && spareDelta(old,d,d.duplicate,1))
+          || (keys.hasOnly(['tradedPart','spares','spareRevision']) && spareTrade(old,d,get(/databases/$(database)/documents/profiles/$(uid)).data,
+                             getAfter(/databases/$(database)/documents/profiles/$(uid)).data))
           || (keys.hasOnly(['parts','claimed']) && d.parts is list && d.parts.size() == old.parts.size()+1 && claim(old,d));
       }
       allow get: if owner();

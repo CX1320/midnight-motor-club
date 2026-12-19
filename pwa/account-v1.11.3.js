@@ -152,7 +152,7 @@ function registerOwnedStarter(){
 }
 function startGame(current,profile) {
   if (loaded) return;
-  loaded = true; accountProfile=profile;
+  loaded = true; accountProfile=profile;engineSpares=[];spareRevision=-1;
   window.MMC_ACCOUNT_UID = current.uid;
   status.textContent = ''; gate.hidden = true; game.hidden = false; retry.hidden = true; window.MMCMenu.setScene(profile?'garage':'choose');
   login.disabled = true; logout.hidden = false; accountStatus.textContent = 'Signed in';
@@ -257,12 +257,18 @@ async function loadPerformance(options={}){
  window.dispatchEvent(new Event('mmc-upgrade-stock'));
  return result;
 }
+let engineSpares=[],spareRevision=-1;
 window.MMCAccount={
  async engineProject(method='load',id,previous){
   const uid=auth.currentUser?.uid;
-  const [vehicle,{createEngineStore}]=await Promise.all([ensureVehicle(),import('./engine-store-v1.11.0.mjs')]);
-  const result=await createEngineStore({sdk,db,auth})(uid,vehicle.plate,method,id,previous);
+  const [vehicle,{createEngineStore,toteSpares}]=await Promise.all([ensureVehicle(),import('./engine-store-v1.11.3.mjs')]);
+  const result=await createEngineStore({sdk,db,auth,modelId:vehicle.modelId})(uid,vehicle.plate,method,id,previous);
   if(auth.currentUser?.uid!==uid||starterVehicle?.plate!==vehicle.plate)throw Error('Player account changed');
+  if(result&&(result.spareRevision??0)>=spareRevision){
+   engineSpares=toteSpares(result);spareRevision=result.spareRevision??0;
+   if(method==='buy'||method==='sell')accountProfile={...accountProfile,cash:result.cash};
+   window.dispatchEvent(new Event('mmc-upgrade-stock'));
+  }
   return result;
  },
  async loadMechanic(){return mechanicAction('load');},
@@ -399,7 +405,7 @@ window.MMCAccount={
   },
   getOwnedSpareParts(){
     if(!loaded||auth?.currentUser?.uid!==window.MMC_ACCOUNT_UID)return [];
-    return [...(oilLoaded?oilStock:[]),...(componentsLoaded?componentStock:[]),...upgradeInventory.filter(p=>p.fittedPlate==='')].map(p=>({...p}));
+    return [...engineSpares,...(oilLoaded?oilStock:[]),...(componentsLoaded?componentStock:[]),...upgradeInventory.filter(p=>p.fittedPlate==='')].map(p=>({...p}));
   },
   async createProfile(candidate){
     if(!loaded||auth?.currentUser?.uid!==window.MMC_ACCOUNT_UID||accountProfile===undefined)throw Error('Profile has not been verified');

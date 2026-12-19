@@ -141,3 +141,14 @@
 @media(max-height:360px){
  #scrap-result{padding:8px 12px;width:210px;font-size:17px}
 }
+
+.find-actions{display:flex;gap:10px}
+.find-actions button{flex:1}
+#find-sell,#part-sell{border:1px solid #84ddb0;background:#153e32;color:#befcd7;font:inherit;font-weight:750;border-radius:6px;cursor:pointer}
+#find-sell{margin-top:18px;min-height:42px}
+#find-sell[hidden],#part-sell[hidden],#find-bars[hidden]{display:none!important}
+.find-actions button:disabled{opacity:.6}
+#part-sell{padding:.85cqw 1.5cqw;min-height:30px;white-space:nowrap;font-size:clamp(11px,2cqw,20px)}
+#parts-details:has(#part-sell:not([hidden])){display:grid;grid-template-columns:1fr auto;gap:1cqw;align-items:center}
+#parts-details:has(#part-sell:not([hidden])) #part-info{display:none}
+@media(max-height:480px){#find-sell{margin-top:9px}}

@@ -236,6 +236,22 @@ async function test(browser){
  await page.getByText('Refit original',{exact:true}).click();
  await $('.engine-gold').click();
  assert.equal(await page.evaluate(()=>window.fixture.installed),'stock');
+ // Repeat the complete catalogue on the FWD starter.
+ await $('#eng-close').click();
+ await page.evaluate(()=>{selected=cars.find(c=>c.id==='03');show('garage');closeWalkthrough()});
+ await page.setViewportSize({width:390,height:844});
+ await $('#engine-stand').click();
+ for(let i=0;i<3;i++){
+  await $('.engine-tabs button').nth(i).click();
+  assert.equal(await $('.engine-gold').count(),0);
+  assert.match(await $('.engine-actions').innerText(),/Requires RWD or AWD/);
+ }
+ await snap('fwd');
+ await $('.engine-tabs button').nth(3).click();
+ assert.equal(await $('.engine-gold').count(),1);
+ await $('.engine-gold').click();
+ await page.getByText('Confirm swap',{exact:true}).click();
+ await page.waitForFunction(()=>window.fixture.installed==='k24');
  assert.deepEqual(errors,[]);
  console.log('Browser hold, timer, controller feedback, cancellation, failed save, 44 receipts, four swaps and stock restore passed.');
 }

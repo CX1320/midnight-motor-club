@@ -190,7 +190,7 @@ function syncGarageLife(){
  if(visible&&garageClockTimer===null)garageClockTimer=setInterval(paintGarageClock,1000);
  else if(!visible&&garageClockTimer!==null){clearInterval(garageClockTimer);garageClockTimer=null;}
 }
-let engineUI=null;
+let engineUI=null,engineCatalog;
 function renderGarageHub(){
  const visible=scene==='garage'&&!!state&&!!selected&&licenceLicensed;
  $('garage-hub').hidden=!visible;
@@ -283,7 +283,7 @@ function renderCollection(){
 // No catalogue entries are granted to the player by opening the shelves.
 const PART_TYPES=Object.freeze({
  'Consumables':['Fluid','Oil filters','Air filters','Fuel filters','Spark plugs','Head gaskets','Other service items'],
- 'Engine':['Complete engines','Blocks','Cylinder heads','Pistons','Connecting rods','Crankshafts','Camshafts','Valvetrain','Gaskets'],
+ 'Engine':['Complete engines','Blocks','Crankshafts','Pistons','Connecting rods','Bearings','Cylinder heads','Camshafts','Valve springs','Valvetrain','Radiators','Cooling systems','Gaskets'],
  'Intake & boost':['Air filters','Intake manifolds','Throttle bodies','Turbochargers','Superchargers','Intercoolers','Boost control','Nitrous kits','Nitrous bottles','Nitrous jets','Nitrous solenoids'],
  'Fuel & ignition':['Fuel pumps','Injectors','Fuel rails','Regulators','Carburettors','Fuel tanks','ECUs','Ignition coils','Spark plugs','Wiring','Gauges','Sensors'],
  'Exhaust & cooling':['Headers','Manifolds','Downpipes','Catalytic converters','Mufflers','Piping','Radiators','Fans','Oil coolers','Water pumps','Hoses'],
@@ -393,13 +393,32 @@ function renderPartDetails(){
   if(typeof part.notes==='string'&&part.notes)info.push(part.notes);
  }
  $('part-info').textContent=part?info.join(' · ')||part.category+' / '+part.type:'';
+ $('part-sell').hidden=part?.source!=='engineSpare';
+ if(part?.source==='engineSpare')$('part-sell').textContent='Sell one · $'+engineCatalog.SALE_PRICE;
  $('part-fit').hidden=part?.source!=='upgradeStock';$('part-fit').disabled=busy||!part||part.condition===0;
 }
+function storedCount(items){
+ return items.reduce((n,p)=>n+(p.source==='engineSpare'?p.quantity:1),0);
+}
+function refreshAfterTrade(result){
+ if(result){state={...state,cash:result.cash};write();hud()}
+ if(scene!=='parts')return;
+ partsStock=filterOwnedParts(ownedSpareParts(),partCategory,'');
+ if(!partsStock.length){show('garage');return}
+ if(!partsStock.some(p=>p.id===partSelection))partSelection=null;
+ if(!partsStock.some(p=>p.type===partType))partType=getPartTypes(partsStock,partCategory)[0];
+ $('parts-total').textContent=storedCount(partsStock)+' stored';
+ renderPartsTypes();renderPartItems();
+}
+$('part-sell').addEventListener('click',()=>{
+ const part=partsStock.find(p=>p.id===partSelection);
+ if(!busy&&scene==='parts'&&part?.source==='engineSpare')engineUI.sellSpare(part);
+});
 async function fitFromTote(){
  const part=partsStock.find(p=>p.id===partSelection);
  if(busy||scene!=='parts'||part?.source!=='upgradeStock')return;
  busy=true;$('part-fit').disabled=true;$('part-fit-status').textContent='Fitting…';
- try{await window.MMCAccount.fitPerformanceItem(part.id);partsStock=filterOwnedParts(ownedSpareParts(),partCategory,'');partSelection=null;renderPartsTypes();renderPartItems();$('parts-total').textContent=partsStock.length+' stored';$('part-fit-status').textContent='Part fitted. Previous upgrade returned to its tote.';}
+ try{await window.MMCAccount.fitPerformanceItem(part.id);partsStock=filterOwnedParts(ownedSpareParts(),partCategory,'');partSelection=null;renderPartsTypes();renderPartItems();$('parts-total').textContent=storedCount(partsStock)+' stored';$('part-fit-status').textContent='Part fitted. Previous upgrade returned to its tote.';}
  catch(e){$('part-fit-status').textContent=e.message;}
  finally{busy=false;renderPartDetails();}
 }
@@ -420,7 +439,7 @@ async function renderFittedParts(){
 function renderPartsTypes(){
  const list=$('part-types');list.replaceChildren();
  const types=getPartTypes(partsStock,partCategory);
- for(const type of types)list.append(partRow(type,filterOwnedParts(partsStock,partCategory,type).length,partType===type,()=>{
+ for(const type of types)list.append(partRow(type,storedCount(filterOwnedParts(partsStock,partCategory,type)),partType===type,()=>{
   partType=type;partPage=0;partSelection=null;renderPartsTypes();renderPartItems();
   const active=list.children[types.indexOf(type)];active?.focus({preventScroll:true});active?.scrollIntoView?.({block:'nearest'});
  }));
@@ -448,7 +467,7 @@ function openParts(){
  partsStock=partCategory?filterOwnedParts(inventory,partCategory,''):[];
  partType=getPartTypes(partsStock,partCategory)[0]||'';partPage=0;partSelection=null;
  $('parts-title').textContent=partCategory||'Spare parts';
- $('parts-total').textContent=partsStock.length+' stored';
+ $('parts-total').textContent=storedCount(partsStock)+' stored';
  $('parts-browser').hidden=partsStock.length===0;$('parts-empty-state').hidden=partsStock.length>0;
  renderPartsTypes();renderPartItems();
  const active=$('part-types').querySelector('button[aria-pressed="true"]');
@@ -463,14 +482,14 @@ let shopItems=[],shopType='',shopSelected='',shopReady=false,shopMessage='';
 let serviceOrigin='garage',shopOrigin='map',performanceShop='';
 const performanceShops={rookline:'Rookline Performance',vanta:'Vanta Torque Supply',overpass:'Overpass Speedworks'};
 const shopVenue=()=>shopOrigin==='service'?'pits':'town';
-const SHOP_TYPES=['Service packs','Intake manifolds','Headers','Camshafts','Clutches','Torque converters','Differentials','Drag tyres','Pads','Failed fitted parts'];
+const SHOP_TYPES=['Service packs','Intake manifolds','Headers','Clutches','Torque converters','Differentials','Drag tyres','Pads','Failed fitted parts'];
 const formatMoney=v=>'$'+v.toLocaleString('en-AU');
-function shopRows(){return shopItems.filter(p=>p.type===shopType);}
+function shopRows(){return shopItems.filter(p=>engineCatalog.shopTab(p)===shopType);}
 function renderShopDetails(){
  const item=shopItems.find(p=>p.id===shopSelected);
- $('shop-selected-name').textContent=item?.name||'Select a part';
+ $('shop-selected-name').textContent=item?.name||(shopType&&shopReady?'No stock':'Select a part');
  const owned=item&&!item.contents?ownedSpareParts().find(p=>p.id===item.id||p.stockId===item.id)?.quantity:null;
- $('shop-selected-info').textContent=item?.description||(item?(item.type==='Fluid'?'Full-service supply':selected?.name)+(Number.isInteger(owned)?' · '+owned+' in tote':''):'');
+ $('shop-selected-info').textContent=item?.source==='engineSpare'?'Spare · '+(owned||0)+' in Engine tote':item?.description||(item?(item.type==='Fluid'?'Full-service supply':selected?.name)+(Number.isInteger(owned)?' · '+owned+' in tote':''):'');
  $('shop-buy').textContent=item?(shopVenue()==='pits'?'Replace ':'Buy ')+formatMoney(item.price):'Buy';
  $('shop-buy').disabled=busy||!shopReady||!item||!state||state.cash<item.price;
  $('shop-back').disabled=busy;
@@ -478,11 +497,23 @@ function renderShopDetails(){
 }
 function renderShopList(){
  const types=$('shop-types'),items=$('shop-items');
+ const scroll=shopType?types.scrollTop:0;
  types.replaceChildren();items.replaceChildren();
- const visible=SHOP_TYPES.filter(type=>shopItems.some(p=>p.type===type));
- if(!visible.includes(shopType))shopType=visible[0]||'';
+ const counts=new Map();
+ for(const item of shopItems){
+  const type=engineCatalog.shopTab(item);
+  counts.set(type,(counts.get(type)||0)+1);
+ }
+ const visible=SHOP_TYPES.filter(type=>counts.has(type));
+ if(shopReady&&shopVenue()==='town')visible.push(...engineCatalog.tabs);
+ if(!visible.includes(shopType))shopType=visible.find(t=>counts.has(t))||visible[0]||'';
+
  if(!shopRows().some(p=>p.id===shopSelected))shopSelected=shopRows()[0]?.id||'';
- for(const type of visible)types.append(partRow(type,null,type===shopType,()=>{if(busy||!shopReady)return;shopType=type;shopSelected='';shopMessage='';renderShopList();const active=types.children[visible.indexOf(type)];active?.focus({preventScroll:true});active?.scrollIntoView?.({block:'nearest'});}));
+ for(const type of visible)types.append(partRow(type,engineCatalog.tabs.includes(type)?(counts.get(type)||0):null,type===shopType,()=>{if(busy||!shopReady)return;shopType=type;shopSelected='';shopMessage='';renderShopList();const active=types.children[visible.indexOf(type)];active?.focus({preventScroll:true});active?.scrollIntoView?.({block:'nearest'});}));
+ types.scrollTop=scroll;
+ if(shopReady&&shopVenue()==='town'&&!shopRows().length){
+  const empty=document.createElement('p');empty.className='parts-empty';empty.textContent='No compatible stock available.';items.append(empty);
+ }
  for(const item of shopRows())items.append(partRow(item.name,formatMoney(item.price),item.id===shopSelected,()=>{if(busy||!shopReady)return;shopSelected=item.id;shopMessage='';renderShopList();const active=items.children[shopRows().findIndex(p=>p.id===item.id)];active?.focus({preventScroll:true});active?.scrollIntoView?.({block:'nearest'});}));
  renderShopDetails();
 }
@@ -491,11 +522,17 @@ async function loadShop(){
  shopItems=[];shopType='';shopSelected='';shopReady=false;shopMessage='Loading shop…';busy=true;
  $('shop-title').textContent=shopVenue()==='pits'?'Pit replacements':performanceShops[performanceShop]||'Discount Auto Parts';
  $('shop-back').setAttribute('aria-label',shopVenue()==='pits'?'Return to pits':'Return to town map');
- $('shop-car').textContent=shopVenue()==='pits'?'Failed fitted parts only · 10% surcharge':performanceShop?selected.name+' · '+state.transmission:'Universal fitment — all cars';renderShopList();
+ $('shop-car').textContent=shopVenue()==='pits'?'Failed fitted parts only · 10% surcharge':performanceShop?selected.name+' · '+state.transmission:'Service packs and engine parts';renderShopList();
  try{
-  const result=shopVenue()==='pits'||performanceShop?await window.MMCAccount.loadPerformanceShop(shopVenue()==='pits'?'pits':performanceShop):await window.MMCAccount.loadShop('town');
+  const [result,project]=await Promise.all([
+   shopVenue()==='pits'||performanceShop?window.MMCAccount.loadPerformanceShop(shopVenue()==='pits'?'pits':performanceShop):window.MMCAccount.loadShop('town'),
+   shopVenue()==='pits'?null:window.MMCAccount.engineProject?.().catch(()=>null)
+  ]);
   if(!validSave(result.profile)||result.profile.id!==selected.id||!Array.isArray(result.items))throw Error('Invalid shop data');
-  state=result.profile;write();hud();shopItems=result.items;shopReady=true;shopMessage=shopItems.length?'':shopVenue()==='pits'?'No failed fitted parts to replace.':'No compatible stock available.';
+  state=result.profile;write();hud();shopItems=project?[...result.items,...engineCatalog.offers(project)]:result.items;
+  shopReady=true;
+  shopMessage=shopVenue()==='pits'?(shopItems.length?'':'No failed fitted parts to replace.'):
+    project?'':'Engine stock unavailable. Reopen the shop to retry.';
  }catch(error){shopMessage='Shop unavailable. Return and reopen to retry.';console.warn('Shop load deferred:',error?.message);}
  finally{busy=false;if(scene==='shop')renderShopList();}
 }
@@ -504,6 +541,13 @@ async function buyShopItem(){
  if(scene!=='shop'||busy||!shopReady||!item||!state||state.cash<item.price)return;
  busy=true;shopMessage='Purchasing…';renderShopDetails();
  try{
+  if(item.source==='engineSpare'&&shopVenue()==='town'){
+   const updated=await window.MMCAccount.engineProject('buy',item.part,item.revision);
+   refreshAfterTrade(updated);
+   shopItems=[...shopItems.filter(p=>p.source!=='engineSpare'),...engineCatalog.offers(updated)];
+   shopMessage=item.name+' added to your Engine tote.';
+   return;
+  }
   const result=shopVenue()==='pits'||performanceShop?await window.MMCAccount.purchasePerformanceItem(item,shopVenue()==='pits'?'pits':performanceShop):await window.MMCAccount.purchaseShopItem(item.id,'town');
   if(!validSave(result.profile)||result.profile.id!==selected.id)throw Error('Invalid purchase response');
   state=result.profile;write();hud();shopMessage=shopVenue()==='pits'?item.name+' replaced.':item.name+' added to your totes.';
@@ -1479,7 +1523,7 @@ async function enterOfflineTrack(venue='strip',updateResume=null){
   if(!validTransmission(player.transmission))throw Error('Select a transmission first.');
   const [service,upgrades,project]=await Promise.all([window.MMCAccount.loadOfflineRaceService(),window.MMCAccount.loadFittedUpgrades(),window.MMCAccount.engineProject()]);
   if(project.plate!==player.plate)throw Error('Engine belongs to another vehicle.');
-  player.engineId=project.installed;
+  player.engineId=engineCatalog.effectiveEngine(player.modelId,project.installed);
   player.upgrades=upgrades.map(({catalogId,condition})=>({catalogId,condition}));
   if(scene!==origin||!street&&window.MMCTrack.getCheckIn()?.plate!==admission.plate)throw Error('Track visit changed.');
   player.service=service;
@@ -1567,8 +1611,9 @@ $('plate-retry').addEventListener('click',()=>{void refreshPlate();});
 function press(on){if(scene!=='map'||busy)return;home.dataset.down=String(on);homeImage.src=H+(on?'home-pressed.png':'home-idle.png');}
 home.addEventListener('pointerdown',()=>press(true));home.addEventListener('pointercancel',()=>press(false));home.addEventListener('pointerleave',()=>{if(!buttonTimer)press(false)});home.addEventListener('pointerenter',e=>{if(e.pointerType==='mouse'&&!busy)homeImage.src=H+'home-hover.png';});home.addEventListener('pointerup',()=>{if(!buttonTimer)press(false)});home.addEventListener('click',()=>{if(scene!=='map'||busy||buttonTimer)return;press(true);buttonTimer=setTimeout(()=>{buttonTimer=0;press(false);show('garage');if(licenceLicensed)drive(GARAGE.offscreenX,GARAGE.parkX,()=>status(''));},140);});
 async function init(){try{state=read();
- const {mountEngineStand}=await import('../pwa/engine-stand-v1.11.2.mjs');
- engineUI=mountEngineStand({account:window.MMCAccount,garage:()=>scene==='garage'&&licenceLicensed&&!busy&&!buttonTimer,carName:()=>selected.name,mechanic:()=>scene==='mechanic'&&licenceLicensed&&!busy});
+ engineCatalog=await import('../pwa/engine-store-v1.11.3.mjs');
+ const {mountEngineStand}=await import('../pwa/engine-stand-v1.11.3.mjs');
+ engineUI=mountEngineStand({account:window.MMCAccount,modelId:()=>selected.id,onTrade:refreshAfterTrade,garage:()=>scene==='garage'&&licenceLicensed&&!busy&&!buttonTimer,carName:()=>selected.name,mechanic:()=>scene==='mechanic'&&licenceLicensed&&!busy});
  ({drawStockWheel}=await import('./physics/interceptor-v1.10.6.mjs'));await Promise.all([loadImage(L+'mum-and-dads-garage/panorama-v1.10.7.webp'),loadImage(L+'town-map/town-map.png'),...['idle','hover','pressed'].map(n=>loadImage(H+'home-'+n+'.png')),...cars.map(async c=>{let im=await loadImage(C+c.file);c.body=crop(im,0,0,635,280,c.checker);prepareFrontPose(c,im);})]);if(!state)for(const c of cars)$('choices').append(makeCarCard(c,'Choose',()=>beginTransmission(c)));if(state){selected=cars.find(c=>c.id===state.id);await refreshLicence();if(state.transmission)show('garage');else beginTransmission(selected)}else{show('choose');status('')}}catch(e){status(e.message+' — refresh to retry.');console.error(e)}}
 
 /* Auto-update: lightweight manifest polling in every screen. A running or

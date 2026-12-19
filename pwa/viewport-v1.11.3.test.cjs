@@ -77,6 +77,13 @@ async function test(browser){
     }
     if(name==='garage'&&game.querySelectorAll('.shelf-tote').length!==9)issues.push('missing totes');
     for(const b of document.querySelectorAll('#game button,#options-toggle')){
+     // The full engine catalogue scrolls inside the shop. Every row must
+     // be reachable, including the last tab at the shortest height.
+     if(name==='shop'&&b.matches('#shop-types button,#shop-items button')){
+      b.scrollIntoView({block:'nearest',behavior:'instant'});
+      const bounds=b.getBoundingClientRect();
+      if(!b.contains(document.elementFromPoint(bounds.left+bounds.width/2,bounds.top+bounds.height/2)))issues.push('unreachable '+b.innerText);
+     }
      const r=b.getBoundingClientRect();
      if(r.width<1||r.height<1||b.closest('[hidden]')||b.disabled||getComputedStyle(b).visibility==='hidden')continue;
      if(r.right<1||r.left>=innerWidth||r.top>innerHeight||r.bottom<0)issues.push(b.id||b.className);
