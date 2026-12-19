@@ -292,7 +292,7 @@ async function test(browser){
   window.MMCAccount.yardStock=async()=>({profile:window.MMCAccount.getProfile(),minimum:window.yLimit,
    scrap:[{id:'sx',grams:34500},{id:'sy',grams:10000}],
    worn:[1,12,20,45,73,86,97].map(n=>({item:{name:'Original · Tyres'},id:'p'+n,score:(100-n)*1e6})),
-   cuts:[{id:'ls',name:'LS 5.3',price:2800,duplicates:2},{id:'k24',name:'K24 2.4',price:1800,owned:true}]});
+   cuts:[]});
   window.MMCAccount.yardMinimum=async(_,n)=>{window.yLimit=n};
   window.MMCAccount.yardTrade=async(_,action,ids,min)=>{
    window.ySales.push([action,ids,min]);return window.MMCAccount.getProfile()
@@ -315,10 +315,10 @@ async function test(browser){
   assert.equal(await $('#yard-min').inputValue(),'45');
   await $('#yard-list button').first().click();await $('#yard-go').click();await $('#yard-go').click();
   await $('#yard-list button').first().waitFor();
-  await $('[data-yard=cuts]').click();await $('#yard-list button').first().click();
-  await $('#yard-go').click();await $('#yard-go').click();
-  await $('#yard-list button').first().waitFor();
-  assert.deepEqual(await page.evaluate(()=>window.ySales),[['scrap',[],1],['worn',['p45'],45],['cuts',['ls'],45]]);
+  await $('[data-yard=cuts]').click();
+  assert.match(await $('#yard-list').textContent(),/No imports available/);
+  assert.equal(await $('#yard-list button').count(),0);assert(await $('#yard-go').isHidden());
+  assert.deepEqual(await page.evaluate(()=>window.ySales),[['scrap',[],1],['worn',['p45'],45]]);
   await pressB();assert(!await $('#yard').isVisible());await expectScene('map');
  }
  console.log('Scrapyard tabs, remembered wear, confirmation, correct payment requests, portrait, landscape and Deck passed.');
@@ -392,6 +392,74 @@ async function test(browser){
  }
  await $('.offline-header button').click();await page.waitForSelector('#game[data-scene=map]');
  console.log('Five bays, no clipped prices, all five challenges and free entry at $0 passed.');
+ await page.evaluate(async()=>{
+  const {currentParts}=await import('/pwa/wear-v1.13.1.mjs');
+  const {dynoStore,dynoMeasurement}=await import('/pwa/dyno-store-v1.13.3.mjs');
+  const plate='TST-001',uid='fixture',db=window.dynoDB=new Map();
+  db.set('profiles/fixture',{id:'01',transmission:'automatic',cash:1000,rep:1});
+  const snap=k=>({exists:()=>db.has(k),data:()=>structuredClone(db.get(k))});
+  const sdk={doc:(_, ...p)=>p.join('/'),serverTimestamp:()=>new Date(),getDocFromServer:snap,
+   runTransaction:(_,fn)=>fn({get:snap,set:(k,v)=>db.set(k,v),update:(k,v)=>Object.assign(db.get(k),v)})};
+  const store=dynoStore({sdk,db,uid,plate,auth:{currentUser:{uid}}});
+  let timing=0,gap=100,heatRange=5;
+  const profile=()=>({...db.get('profiles/fixture')});
+  const project={installed:'stock',plate,parts:[]};
+  const inspect=async()=>({...currentParts({health:{},epoch:0},project,[],{},'automatic'),
+    modelId:'01',plate,work:{},fitted:[],project,transmission:'automatic'});
+  Object.assign(window.MMCAccount,{inspectWear:inspect,getProfile:profile,
+   loadServiceComponents:async()=>({}),loadOilService:async()=>({}),loadTiming:async()=>timing,loadPlugSettings:async()=>({gap,heatRange}),
+   saveDynoTune:async(p,d)=>{await store.tune(d);({timing,gap,heatRange}=d)},
+   raceworks:async()=>({plate,profile:profile(),items:[]}),
+   dyno:async(p,id)=>{
+    if(p!==plate)throw Error('Wrong car');
+    if(!id)return store.read();
+    return store.save(id,dynoMeasurement(await inspect(),{plate,ignitionTimingOffsetDegrees:timing,sparkPlug:{installed:true,appearance:"normal",condition:1,gapMm:gap/100,heatRange}}));
+   }
+  });
+  show('map');closeWalkthrough();
+ });
+ const dynoCash=()=>page.evaluate(()=>window.dynoDB.get('profiles/fixture').cash);
+ await $('#shop-map-raceworks').click();await page.waitForFunction(()=>shopReady);
+ await $('#shop-dyno').click();await $('#dyno-run').waitFor();
+ assert.equal(await dynoCash(),1000);
+ await $('#dyno-leave').click();assert.equal(await dynoCash(),1000);
+ await $('#shop-dyno').click();
+ await $('#dyno-run').click();await $('#dyno-tune').waitFor({timeout:3000});
+ const originalHP=await $('#dyno-hp').textContent();
+ assert.match(originalHP,/178\.5 WHP/);assert.equal(await dynoCash(),750);
+ for(const [width,height] of [[844,390],[390,844],[1280,800]]){
+  await page.setViewportSize({width,height});await page.waitForTimeout(250);await shot('dyno'+width);
+  assert(await $('#dyno').evaluate(el=>el.scrollHeight<=el.clientHeight+1&&el.scrollWidth<=el.clientWidth+1));
+  assert.equal(await $('#dyno-chart path').count(),2);
+  await $('#dyno-tune').click();await $('#dyno-timing').waitFor();assert((await $('#dyno-timing').boundingBox()).width>110);await page.waitForTimeout(120);await shot('overlay'+width);
+  await page.getByRole('button',{name:'Increase Ignition timing'}).click();
+  await page.getByRole('button',{name:'Decrease Spark plug gap'}).click();
+  await page.getByRole('button',{name:'Increase Plug heat range'}).click();
+  await $('#dyno-save').click();await $('#dyno-controls').waitFor({state:'hidden'});
+  assert(await $('#dyno').isVisible());assert.match(await $('#dyno-status').textContent(),/Tune saved/);
+  const prior=await dynoCash();
+  await $('#dyno-run').click();
+  await page.waitForFunction(()=>document.getElementById('dyno').dataset.pending==='false');
+  assert.equal(await dynoCash(),prior-250);assert.notEqual(await $('#dyno-hp').textContent(),originalHP);
+ }
+ assert(await $('#dyno-run').isDisabled());assert.equal(await dynoCash(),0);
+ await $('#dyno-leave').click();await $('#shop-back').click();
+ await page.evaluate(()=>{show('garage');closeWalkthrough()});
+ await $('#garage-clipboard').click();await $('#clipboard-dyno').click();
+ await $('#dyno-tabs button').first().waitFor({timeout:3500});
+ assert.deepEqual(await $('#dyno-tabs button').allTextContents(),['Run 4','Run 3','Run 2']);
+ for(const [i,[width,height]] of [[844,390],[390,844],[1280,800]].entries()){
+  await page.setViewportSize({width,height});
+  await $('#dyno-tabs button').nth(i).click();await page.waitForTimeout(130);await shot('history'+width);
+  const meta=await $('#dyno-meta').textContent();
+  assert(meta.includes('Timing +'+(3-i)+'°')&&meta.includes('Heat '+(8-i))&&meta.includes('Gap '+((85+i*5)/100).toFixed(2)));
+  assert(await $('#dyno').evaluate(el=>el.scrollHeight<=el.clientHeight+1&&el.scrollWidth<=el.clientWidth+1));
+ }
+ await $('#dyno-unit').click();assert.match(await $('#dyno-tq').textContent(),/lb-ft/);
+ assert(await $('#dyno-run').isHidden());assert(await $('#dyno-tune').isHidden());
+ await pressB();assert(await $('#clipboard').isVisible());
+ await $('#clipboard-close').click();assert.equal(await dynoCash(),0);
+ console.log('Dyno sheets, paid runs, tuning overlay, fresh pulls, history, free viewing and no overflow passed.');
  assert.deepEqual(errors,[]);
  console.log('Ripco stays inside the circle and Raceworks orders pass on portrait, landscape and Steam Deck.');
 

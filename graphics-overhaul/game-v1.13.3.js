@@ -564,6 +564,8 @@ function renderShopDetails(){
   }
  }
  $('shop-back').disabled=busy;
+ $('shop-dyno').hidden=!isRaceworks();
+ $('shop-dyno').disabled=busy||!shopReady;
  $('shop-status').textContent=shopMessage||(item&&state.cash<item.price?'Not enough cash.':'');
 }
 // New retail spares are separate from engine stand discoveries.
@@ -1200,11 +1202,37 @@ exchange.addEventListener('close',()=>{
  // A queued close event can arrive after a rapid reopen.
  if(!exchange.open){exchangeToken++;confirmExchange.onclick=null}
 });
+async function showDyno(history,plate){
+ const dialog=$('dyno'),account=window.MMCAccount,car=selected;
+ if(busy||dialog.open||!plate||!car||!state)return;
+ if(history?!$('clipboard').open:scene!=='shop'||!isRaceworks()||!shopReady)return;
+ const session=Symbol();
+ dialog.session=session;
+ dialog.dataset.history=String(history);
+ $('dyno-car').textContent=car.name+' · '+plate;
+ $('dyno-status').textContent='';
+ for(const id of ['paper','tabs','run','tune'])$('dyno-'+id).hidden=true;
+ $('dyno-intro').hidden=false;$('dyno-intro').textContent='Loading…';
+ $('dyno-leave').disabled=false;
+ $('dyno-leave').onclick=()=>dialog.close();
+ dialog.showModal();
+ try{
+  const {mountDyno}=await import('../pwa/dyno-ui-v1.13.3.mjs');
+  if(!dialog.open||dialog.session!==session)return;
+  await mountDyno({dialog,plate,history,cash:state.cash,account,
+   onProfile:profile=>{state=profile;write();hud();renderShopDetails();}});
+ }catch(error){
+  if(dialog.open&&dialog.session===session)$('dyno-intro').textContent='Dyno unavailable. Close and reopen to retry.';
+ }
+}
+$('shop-dyno').onclick=()=>showDyno(false,worksPlate);
+$('clipboard-dyno').onclick=()=>showDyno(true,$('clipboard-dyno').dataset.plate);
 $('garage-clipboard').onclick=async()=>{
  if(scene!=='garage'||!licenceLicensed||busy||$('clipboard').open)return;
  const dialog=$('clipboard'),car=selected,token=Symbol();
  dialog.session=token;
  $('clipboard-car').textContent=car.name;
+ $('clipboard-dyno').disabled=true;
  $('clipboard-list').style.minHeight='';
  $('clipboard-list').textContent='Checking fitted parts…';
  dialog.querySelector('footer').hidden=true;
@@ -1216,6 +1244,8 @@ $('garage-clipboard').onclick=async()=>{
   if(!dialog.open||dialog.session!==token||scene!=='garage'||selected!==car)return;
   if(ctx.modelId!==car.id)throw Error('Car changed');
   ui.renderClipboard(dialog,car.name,ctx,{...service,...oil});
+  $('clipboard-dyno').dataset.plate=ctx.plate;
+  $('clipboard-dyno').disabled=false;
  }catch(error){
   if(dialog.open&&dialog.session===token)$('clipboard-list').textContent='Couldn’t load installed parts. Close and reopen to retry.';
  }
@@ -1738,6 +1768,11 @@ async function enterMechanicShop(){
  if(mechanicUI&&scene==='map')show('mechanic');
 }
 function show(name){
+ if($('dyno').open&&name!==scene){
+  if(busy||$('dyno').dataset.pending==='true')return;
+  if($('dyno-controls').open){if($('dyno-cancel').disabled)return;$('dyno-controls').close()}
+  $('dyno').close();
+ }
  if($('yard').open&&name!==scene){if(busy)return;$('yard').close()}
  $('yard-map').hidden=name!=='map';
  if(exchange.open&&name!==scene){
@@ -1843,7 +1878,7 @@ $('yard-map').onclick=async()=>{
  busy=true;
  try{
   if(!yardUI){
-   const {mountYard}=await import('../pwa/yard-v1.13.2.mjs');
+   const {mountYard}=await import('../pwa/yard-v1.13.3.mjs');
    yardUI=mountYard(window.MMCAccount,profile=>{state=profile;write();hud()},saving=>{busy=saving});
   }
   if(scene==='map')yardUI.open();
@@ -2010,7 +2045,7 @@ function onUpdateSceneChanged(){
  if(updateStarted){lastUpdateCheck=-Infinity;queueMicrotask(checkForUpdate);}
 }
 function canPoll(){return !document.hidden&&navigator.onLine!==false&&!activeRace();}
-function safeToUpdate(){return canPoll()&&!$('clipboard').open&&!$('yard').open&&!$('exchange').open&&!$('mum-phone').open&&!busy&&!licenceLoading&&!licenceIssueBusy&&!window.MMCTrack?.isBusy?.()&&!offlineTrackUI?.isUpdateBusy?.()&&!mechanicUI?.isBusy()&&!engineUI?.isBusy();}
+function safeToUpdate(){return canPoll()&&!$('dyno').open&&!$('clipboard').open&&!$('yard').open&&!$('exchange').open&&!$('mum-phone').open&&!busy&&!licenceLoading&&!licenceIssueBusy&&!window.MMCTrack?.isBusy?.()&&!offlineTrackUI?.isUpdateBusy?.()&&!mechanicUI?.isBusy()&&!engineUI?.isBusy();}
 function makeUpdateUrl(version){const url=new URL('index.html',location.href);url.searchParams.set('v',version);url.searchParams.set('_reload',String(Date.now()));return url;}
 function saveForUpdate(){
  if(state){try{localStorage.setItem(SAVE,JSON.stringify(state));}catch{return false;}}

@@ -328,19 +328,19 @@ window.MMCAccount={
   });
  },
  async yardStock(){
-  const [o,api,ctx]=await Promise.all([exchangeSession(),import('./yard-store-v1.13.2.mjs'),window.MMCAccount.inspectWear(),loadServiceComponents()]);
+  const [o,api,ctx]=await Promise.all([exchangeSession(),import('./yard-store-v1.13.3.mjs'),window.MMCAccount.inspectWear(),loadServiceComponents()]);
   const listing=await api.inventory(o,ctx,window.MMCAccount.getOwnedSpareParts());
   return {...listing,profile:{...accountProfile},owner:o.uid,plate:o.plate};
  },
  async yardMinimum(owner,n){
-  const api=await import('./yard-store-v1.13.2.mjs');
+  const api=await import('./yard-store-v1.13.3.mjs');
   if(owner!==window.MMC_ACCOUNT_UID)throw Error('Player account changed');
   await api.setMinimum({uid:owner,sdk,db,auth},n);
  },
  async yardTrade(listing,action,ids,minimum){
   return exclusiveExchange(async o=>{
    if(o.uid!==listing.owner||o.plate!==listing.plate)throw Error('Account changed. Reopen the yard.');
-   const api=await import('./yard-store-v1.13.2.mjs');
+   const api=await import('./yard-store-v1.13.3.mjs');
    let result;
    if(action==='scrap')result=await api.sellScrap(o,listing.scrap);
    else if(action==='worn'){
@@ -401,6 +401,28 @@ window.MMCAccount={
  saveWear(context,report){
   if(!wearSession||context.plate!==wearSession.plate)throw Error('Car changed');
   return wearSession.store.save(context,report);
+ },
+ async dyno(plate,id=null){
+  const uid=auth.currentUser?.uid;
+  const check=()=>{
+   if(!loaded||!uid||uid!==window.MMC_ACCOUNT_UID||auth.currentUser?.uid!==uid||starterVehicle?.plate!==plate)throw Error('Vehicle or account changed.');
+  };
+  check();
+  const {dynoStore,dynoMeasurement}=await import('./dyno-store-v1.13.3.mjs');
+  const store=dynoStore({sdk,db,auth,uid,plate});
+  if(!id){const runs=await store.read();check();return runs;}
+  const [info,service]=await Promise.all([window.MMCAccount.inspectWear(),window.MMCAccount.loadOfflineRaceService()]);
+  check();
+  if(info.plate!==plate)throw Error('Vehicle changed.');
+  const result=await store.save(id,dynoMeasurement(info,service));
+  check();accountProfile=result.profile;
+  return result;
+ },
+ async saveDynoTune(plate,settings){
+  const uid=auth.currentUser?.uid;
+  const {dynoStore}=await import('./dyno-store-v1.13.3.mjs');
+  if(!loaded||!uid||uid!==window.MMC_ACCOUNT_UID||starterVehicle?.plate!==plate)throw Error('Vehicle or account changed.');
+  return dynoStore({sdk,db,auth,uid,plate}).tune(settings);
  },
  async raceworks(quote=null){
   const {uid,vehicle,store}=await raceworksSession();
