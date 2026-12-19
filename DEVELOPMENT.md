@@ -515,3 +515,10 @@ This release includes the staged V1.12.1 safety and chassis pricing. All work us
 
 - Drive now checks driven tyre grip, road speed and the RPM in the next lower gear. The automatic can kick down on a held accelerator after wheelspin clears. Lifting to recover grip or braking prevents a new upshift. Use the V1.13.8 kickdown test for the three starters and custom two- and three-speed gearsets.
 - When removing a combined pad kit would leave a missing or failed original on the opposite axle, installing either separate brake also fits the least-worn compatible spare for the other axle. The same supplier wins ties. If there is no usable partner, keep the kit fitted and name the missing axle. The swap preserves wear and costs no cash. The V1.13.8 workshop fixture covers both installation orders and the return to a combined kit.
+
+### V1.13.9 – Macca’s race availability
+
+- At track entry reuse the inspected vehicle, safety and rival ratings. Read only upgrades fitted to this plate before each pass. Leave the tote inventory intact. Restrict published parts reads to the requested supplier.
+- A failed activity ping no longer blocks an authenticated profile read. A failed profile check still prevents sign-in.
+- On a server quota error before booking a Macca’s challenge, offer practice from a healthy inspection without settling rewards or wear. A booked challenge retains its event ID for retries. Distinguish full device storage and delay retries by 30 seconds.
+- Run the V1.13.9 track UI, garage staging, race reads and map tests. Test data stays local. This change does not adjust the Firebase plan or reset project quotas.
