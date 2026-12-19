@@ -41,6 +41,8 @@ service cloud.firestore {
       allow update: if isGoogleOwner() && request.resource.data.get('repairAt',null) == request.time
         && ownsOilVehicle(request.resource.data.repairPlate)
         && repairDebit(request.resource.data.repairPlate,getAfter(wearDoc(request.resource.data.repairPlate)).data,resource.data,request.resource.data);
+      allow update: if isGoogleOwner() && request.resource.data.get('yardAt',null) == request.time
+        && scrapPayment(uid,resource.data,request.resource.data);
       allow create: if isGoogleOwner() && validProfile();
       // Existing profiles may add this field once, without changing anything else.
       allow update: if isGoogleOwner()
@@ -52,13 +54,23 @@ service cloud.firestore {
         && spareTrade(priorEngine(uid),
                       getAfter(/databases/$(database)/documents/engineProjects/$(uid)).data,
                       resource.data,request.resource.data);
+      allow update: if isGoogleOwner() && request.resource.data.get('dynoAt',null) == request.time && validDynoDebit(uid);
       allow update: if isGoogleOwner() && request.resource.data.get('raceworksAt',null) == request.time && validRaceworksDebit();
       allow update: if isGoogleOwner() && request.resource.data.get('shopPurchaseAt',null) == request.time && validShopPurchase();
       allow update: if isGoogleOwner() && request.resource.data.get('upgradePurchaseAt',null) == request.time && validPerformanceDebit(uid);
-      allow update: if isGoogleOwner() && request.resource.data.get('pitReplacementAt',null) == request.time && validPitDebit(uid);
-      allow update: if isGoogleOwner() && request.resource.data.get('cashDaysAt',null) == request.time && validCashDaysBalance(uid);
-      allow update: if isGoogleOwner() && request.resource.data.get('maccasAt',null) == request.time && validMaccasBalance(uid);
+      allow update: if isGoogleOwner() && request.resource.data.get('cashDaysAt',null) == request.time && validCashDaysBalance(uid,[]);
+      allow update: if isGoogleOwner() && request.resource.data.get('maccasAt',null) == request.time && validMaccasBalance(uid,[]);
       allow update: if isGoogleOwner() && request.resource.data.get('mechanicAt',null) == request.time && validMechanicBalance(uid);
+      allow update: if isGoogleOwner() && request.resource.data.get('repAt',null) == request.time && validRepPatch(uid);
+      function validRepPatch(uid) {
+        let d = request.resource.data;
+        let fields = ['rep','repAt','repRun','repRivals'];
+        let run = /databases/$(database)/documents/offlineRep/$(uid)/runs/$(d.repRun);
+        return d.repRun is string && !exists(run) && getAfter(run).data.at == request.time
+          && (d.diff(resource.data).affectedKeys().hasOnly(fields)
+            || (d.get('maccasAt',null) == request.time && validMaccasBalance(uid,fields))
+            || (d.get('cashDaysAt',null) == request.time && validCashDaysBalance(uid,fields)));
+      }
       function validMechanicBalance(uid) {
         let d = request.resource.data;
         let work = /databases/$(database)/documents/mechanicWork/$(uid);
@@ -74,39 +86,36 @@ service cloud.firestore {
           && request.time >= before.startedAt + duration.value(12,'s')
           && d.cash == resource.data.cash + mechanicPay(before.kind);
       }
-      function validMaccasBalance(uid) {
+      function validMaccasBalance(uid,extra) {
         let d = request.resource.data;
         let id = d.maccasRace;
         let race = /databases/$(database)/documents/maccasRaces/$(uid)/races/$(id);
         let next = getAfter(race).data;
         return validCashDaysId(id)
-          && d.diff(resource.data).affectedKeys().hasOnly(['cash','maccasRace','maccasAction','maccasAt'])
+          && d.diff(resource.data).affectedKeys().hasOnly(['cash','maccasRace','maccasAction','maccasAt'].concat(extra))
           && d.maccasAt == request.time && d.cash >= 0 && d.cash <= 1000000000000
           && next.updatedAt == request.time
-          && ((d.maccasAction == 'entry' && !exists(race)
-              && next.status == 'active' && next.entry == 10 && next.pot == 20
-              && next.createdAt == request.time && d.cash == resource.data.cash - 10)
-            || (d.maccasAction == 'win' && exists(race)
-              && get(race).data.status == 'active' && next.status == 'win'
-              && d.cash == resource.data.cash + 20));
+          && d.maccasAction == 'win' && exists(race)
+          && get(race).data.status == 'active' && next.status == 'win'
+          && next.pot == get(race).data.pot && d.cash == resource.data.cash + next.pot;
       }
-      function validCashDaysBalance(uid) {
+      function validCashDaysBalance(uid,extra) {
         let d = request.resource.data;
         let id = d.cashDaysEvent;
         let event = /databases/$(database)/documents/cashDays/$(uid)/events/$(id);
         let next = getAfter(event).data;
         return validCashDaysId(id)
-          && d.diff(resource.data).affectedKeys().hasOnly(['cash','cashDaysEvent','cashDaysAction','cashDaysAt'])
+          && d.diff(resource.data).affectedKeys().hasOnly(['cash','cashDaysEvent','cashDaysAction','cashDaysAt'].concat(extra))
           && d.cashDaysAt == request.time && d.cash >= 0 && d.cash <= 1000000000000
           && next.updatedAt == request.time
           && ((d.cashDaysAction == 'entry' && !exists(event)
               && next.status == 'active' && next.wins == 0
-              && next.createdAt == request.time && next.entryFee == 100 && next.pot == 800
-              && d.cash == resource.data.cash - 100)
+              && next.createdAt == request.time && activeFee(next) && next.pot == next.entryFee*8
+              && d.cash == resource.data.cash - next.entryFee && d.cash + next.pot <= 1000000000000)
             || (d.cashDaysAction == 'champion' && exists(event)
               && get(event).data.status == 'active' && get(event).data.wins == 2
               && next.status == 'champion' && next.wins == 3
-              && d.cash == resource.data.cash + 800));
+              && next.pot == get(event).data.pot && d.cash == resource.data.cash + next.pot));
       }
       function validShopPurchase() {
         let d = request.resource.data;
@@ -166,6 +175,118 @@ service cloud.firestore {
       );
       allow list, delete: if false;
     }
+    // Offline results are local. Require an immutable owner receipt, paired
+    // street result and the same pre-race arithmetic as street-cred.mjs.
+    function repSeed(id) {
+      return {
+        '01': 265,
+        '02': 295,
+        '03': 135,
+        'cd-1': 300,
+        'cd-2': 100,
+        'cd-3': 200,
+        'cd-4': 300,
+        'cd-5': 100,
+        'cd-6': 200,
+        'cd-7': 300,
+        'mc133-stock-03': 50,
+        'mc133-4': 385,
+        'mc133-5': 382,
+        'mc133-22': 368,
+        'mc133-21': 364,
+        'mc133-6': 363,
+        'mc133-20': 354,
+        'mc133-0': 337,
+        'mc133-7': 337,
+        'mc133-1': 332,
+        'mc133-18': 318,
+        'mc133-2': 312,
+        'mc133-17': 308,
+        'mc133-8': 296,
+        'mc133-9': 295,
+        'mc133-16': 289,
+        'mc133-10': 284,
+        'mc133-26': 275,
+        'mc133-25': 265,
+        'mc133-24': 246,
+        'mc133-14': 199,
+        'mc133-34': 186,
+        'mc133-13': 174,
+        'mc133-3': 172,
+        'mc133-15': 167,
+        'mc133-23': 159,
+        'mc133-33': 157,
+        'mc133-12': 155,
+        'mc133-32': 135,
+        'mc133-30': 117,
+        'mc133-29': 94,
+        'mc133-11': 61,
+        'mc133-28': 58,
+        'mc133-19': 50,
+        'mc133-31': 50,
+        'mc133-35': 50
+      }[id];
+    }
+    function repStake(x,y) {
+      let n = x == 0 ? 0 : int(x * 0.01 * (2.0 / (1.0 + float(y) / x)) + 0.5);
+      return x == 0 ? 0 : (n < 1 ? 1 : n);
+    }
+    function repPenalty(x,half) {
+      let n = int(x * (half / 200.0) + 0.5);
+      return x == 0 || half == 0 ? 0 : (n < 1 ? 1 : n);
+    }
+    function repResult(x,y,won,lost,half) {
+      let gain = repStake(y,x);
+      let gross = won ? x+(gain < 1 ? 1 : gain) : (lost ? x-repStake(x,y) : x);
+      let cost = repPenalty(x,half);
+      return {'total':gross < cost ? 0 : gross-cost,'penalty':gross < cost ? gross : cost};
+    }
+    match /offlineRep/{uid}/runs/{key} {
+      function owner() {
+        return verifiedGoogle() && request.auth.uid == uid;
+      }
+      function pairedRace(q) {
+        let race = getAfter(/databases/$(database)/documents/maccasRaces/$(uid)/races/$(q.event)).data;
+        return race.updatedAt == request.time && race.opponentId == q.opponent
+          && race.status == (q.outcome == 'win' ? 'win' : 'loss');
+      }
+      function pairedHeat(q) {
+        let event = /databases/$(database)/documents/cashDays/$(uid)/events/$(q.event);
+        let heat = getAfter(event).data;
+        return heat.updatedAt == request.time && get(event).data.wins == q.round
+          && (q.outcome == 'win' ? heat.wins == q.round+1 : heat.status == 'eliminated');
+      }
+      function venueMatches(q) {
+        return (q.venue == 'strip' && q.round == 0 && key == 'strip-'+q.event && q.opponent in ['01','02','03'])
+          || (q.venue == 'maccas' && q.round == 0 && key == 'maccas-'+q.event && pairedRace(q))
+          || (q.venue == 'cash-days' && q.round >= 0 && q.round <= 2 && key == 'cash-days-'+q.event+'-'+string(q.round)
+            && q.opponent.matches('^cd-[1-7]$') && pairedHeat(q));
+      }
+      function ratingsMatch(q) {
+        let old = get(performanceProfile(uid)).data;
+        let next = getAfter(performanceProfile(uid)).data;
+        let rivals = old.get('repRivals',{});
+        let player = repResult(q.before,q.rivalBefore,q.outcome == 'win',q.outcome in ['loss','both'],q.half);
+        let npc = repResult(q.rivalBefore,q.before,q.outcome == 'loss',q.outcome in ['win','both'],q.rivalHalf);
+        return next.repRun == key && next.repAt == request.time
+          && next.repRivals.diff(rivals).affectedKeys().hasOnly([q.opponent])
+          && q.before == int(old.rep) && q.rivalBefore == rivals.get(q.opponent,repSeed(q.opponent))
+          && next.rep == q.after && next.repRivals[q.opponent] == q.rivalAfter
+          && q.after == player.total && q.penalty == player.penalty && q.rivalAfter == npc.total
+          && q.after <= 1000000000000 && q.rivalAfter <= 1000000000000;
+      }
+      function validReceipt(q) {
+        return q.keys().hasOnly(['at','venue','event','round','opponent','outcome','before','after','rivalBefore','rivalAfter','half','rivalHalf','penalty'])
+          && q.at == request.time && validCashDaysId(q.event) && q.round is int && q.opponent is string
+          && q.outcome in ['win','loss','both','tie'] && q.before is int && q.after is int
+          && q.rivalBefore is int && q.rivalAfter is int && q.half is int && q.rivalHalf is int
+          && q.half >= 0 && q.half <= 200 && q.rivalHalf >= 0 && q.rivalHalf <= 200
+          && venueMatches(q) && ratingsMatch(q);
+      }
+      allow get: if owner();
+      allow create: if owner() && validReceipt(request.resource.data);
+      allow list, update, delete: if false;
+    }
     match /maccasRaces/{uid}/races/{raceId} {
       function owner() {
         return verifiedGoogle() && request.auth.uid == uid && validCashDaysId(raceId);
@@ -177,21 +298,74 @@ service cloud.firestore {
         return after.maccasRace == raceId && after.maccasAction == action
           && after.maccasAt == request.time && after.cash == before.cash + delta;
       }
+      function adjustedPrize(id) {
+        let base = maccasPrize(id);
+        let start = repSeed(id);
+        let current = get(performanceProfile(uid)).data.get('repRivals',{}).get(id,start);
+        let prize = base+2*(current-start);
+        return id == 'mc133-stock-03' || base == 1000 ? base : (prize < 101 ? 101 : (prize > 999 ? 999 : prize));
+      }
+      function maccasPrize(id) {
+        return {
+          'mc133-stock-03': 100,
+          'mc133-4': 770,
+          'mc133-5': 764,
+          'mc133-22': 737,
+          'mc133-21': 728,
+          'mc133-6': 727,
+          'mc133-20': 708,
+          'mc133-0': 675,
+          'mc133-7': 675,
+          'mc133-1': 664,
+          'mc133-18': 637,
+          'mc133-2': 625,
+          'mc133-17': 617,
+          'mc133-8': 593,
+          'mc133-9': 591,
+          'mc133-16': 578,
+          'mc133-10': 569,
+          'mc133-26': 551,
+          'mc133-25': 530,
+          'mc133-24': 492,
+          'mc133-14': 398,
+          'mc133-34': 372,
+          'mc133-13': 348,
+          'mc133-3': 345,
+          'mc133-15': 334,
+          'mc133-23': 319,
+          'mc133-33': 315,
+          'mc133-12': 311,
+          'mc133-32': 270,
+          'mc133-30': 235,
+          'mc133-29': 188,
+          'mc133-11': 122,
+          'mc133-28': 117,
+          'mc133-19': 100,
+          'mc133-31': 100,
+          'mc133-35': 100
+        }[id];
+      }
       allow get: if owner();
       allow create: if owner()
         && request.resource.data.keys().hasAll(['entry','pot','opponentId','status','createdAt','updatedAt'])
         && request.resource.data.keys().hasOnly(['entry','pot','opponentId','status','createdAt','updatedAt'])
-        && request.resource.data.entry == 10 && request.resource.data.pot == 20
-        && request.resource.data.opponentId in ['mc-1','mc-2','mc-3']
+        && request.resource.data.entry == 0 && request.resource.data.pot is int
+        && request.resource.data.pot == adjustedPrize(request.resource.data.opponentId)
         && request.resource.data.status == 'active'
-        && request.resource.data.createdAt == request.time && request.resource.data.updatedAt == request.time
-        && pairedCash('entry',-10);
+        && request.resource.data.createdAt == request.time && request.resource.data.updatedAt == request.time;
       allow update: if owner() && resource.data.status == 'active'
         && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['status','updatedAt'])
         && request.resource.data.updatedAt == request.time
         && (request.resource.data.status == 'loss'
-          || (request.resource.data.status == 'win' && pairedCash('win',20)));
+          || (request.resource.data.status == 'win' && pairedCash('win',resource.data.pot)));
       allow list, delete: if false;
+    }
+    function activeFee(event) {
+      let tier = event.get('tier',0);
+      let fee = event.entryFee;
+      // Tier IDs are generated from the measured qualifying grid.
+      return tier is int && tier in [0] && fee is int && fee > 0
+        && (tier == 3 || fee == [100,250,500][tier]);
     }
     match /cashDays/{uid}/events/{eventId} {
       function owner() {
@@ -207,10 +381,10 @@ service cloud.firestore {
       function validEntry() {
         let d = request.resource.data;
         return d.keys().hasAll(['entryFee','pot','wins','status','createdAt','updatedAt'])
-          && d.keys().hasOnly(['entryFee','pot','wins','status','createdAt','updatedAt'])
-          && d.entryFee == 100 && d.pot == 800 && d.wins == 0 && d.status == 'active'
+          && d.keys().hasOnly(['tier','entryFee','pot','wins','status','createdAt','updatedAt'])
+          && activeFee(d) && d.pot == d.entryFee*8 && d.wins == 0 && d.status == 'active'
           && d.createdAt == request.time && d.updatedAt == request.time
-          && pairedCash('entry',-100);
+          && pairedCash('entry',0-d.entryFee);
       }
       function validHeat() {
         let old = resource.data;
@@ -221,7 +395,7 @@ service cloud.firestore {
           && ((d.status == 'eliminated' && d.wins == old.wins)
             || (d.status == 'active' && old.wins < 2 && d.wins == old.wins + 1)
             || (d.status == 'champion' && old.wins == 2 && d.wins == 3
-              && pairedCash('champion',800)));
+              && pairedCash('champion',old.pot)));
       }
       allow get: if owner();
       allow create: if owner() && validEntry();
@@ -342,12 +516,16 @@ service cloud.firestore {
     }
     // Shared fluids and three stock items matching the purchased layout.
     function shopKind(sku,layout) {
-      return sku == 'shop-oil' ? 'oil' : sku == 'shop-coolant' ? 'coolant'
+      return sku.matches('^shop-(rookline|overpass|vanta|raceworks)-(i4|i6|v6|v8)$') ? 'plug' : sku == 'shop-oil' ? 'oil' : sku == 'shop-coolant' ? 'coolant'
         : sku == 'shop-filter-' + layout ? 'filter' : sku == 'shop-plug-' + layout ? 'plug'
         : sku == 'shop-headgasket-' + layout ? 'headgasket' : '';
     }
     function shopPrice(sku) {
-      return sku in ['shop-pack-i4','shop-pack-i6','shop-pack-v6','shop-pack-v8'] ? 120 : 0;
+      return sku.matches('^shop-pack-(i4|i6|v6|v8)$') ? 120
+        : sku.matches('^shop-plug-(i4|i6|v6|v8)$') ? 30
+        : sku.matches('^shop-headgasket-(i4|i6|v6|v8)$') ? 35
+        : sku.matches('^shop-raceworks-(i4|i6|v6|v8)$') ? {'i4':140,'i6':210,'v6':210,'v8':280}[sku.split('-')[2]]
+        : sku.matches('^shop-(rookline|overpass|vanta)-(i4|i6|v6|v8)$') ? 85 : 0;
     }
     function shopStockWritten(uid,collection,sku) {
       return getAfter(/databases/$(database)/documents/$(collection)/$(uid)/items/$(sku)).data.purchasedAt == request.time;
@@ -355,19 +533,20 @@ service cloud.firestore {
     function shopOrderWritten(uid,sku) {
       let layout = sku.split('-')[2];
       return shopPrice(sku) > 0 && ownsType(starterModel(uid),priorEngine(uid).parts,layout)
-        && shopStockWritten(uid,'oilStock','shop-oil')
+        && (shopPrice(sku) != 120 ? shopStockWritten(uid,'serviceStock',sku)
+        : shopStockWritten(uid,'oilStock','shop-oil')
         && shopStockWritten(uid,'serviceStock','shop-coolant')
         && shopStockWritten(uid,'serviceStock','shop-filter-' + layout)
         && shopStockWritten(uid,'serviceStock','shop-plug-' + layout)
-        && shopStockWritten(uid,'serviceStock','shop-headgasket-' + layout);
+        && shopStockWritten(uid,'serviceStock','shop-headgasket-' + layout));
     }
     function shopProductName(kind) {
       let names = {'oil':'Budget engine oil','coolant':'Budget green coolant','filter':'Stock air filter','plug':'Stock spark plug set','headgasket':'Stock head gasket'};
       return names.get(kind,'');
     }
-    function shopProductFields(collection,d,kind,layout) {
+    function shopProductFields(collection,d,kind,layout,price) {
       return d.quantity is int && d.quantity >= 1 && d.quantity <= 1000000
-        && d.name == shopProductName(kind) && d.condition == 100
+        && d.name == (price in [85,140,210,280] ? 'Iridium spark plug set' : shopProductName(kind)) && d.condition == 100
         && d.purchasedAt == request.time
         && ((collection == 'oilStock' && kind == 'oil'
           && d.keys().hasAll(['name','quantity','condition','volumeLitres','purchasedAt'])
@@ -389,7 +568,9 @@ service cloud.firestore {
       let price = shopPrice(after.shopPurchase);
       return price > 0 && after.shopPurchaseAt == request.time
         && after.cash == before.cash - price && after.cash >= 0
-        && shopProductFields(collection,request.resource.data,kind,layout);
+        && (price == 120 ? sku in ['shop-oil','shop-coolant','shop-filter-'+layout,'shop-headgasket-'+layout,'shop-plug-'+layout]
+          : sku == after.shopPurchase)
+        && shopProductFields(collection,request.resource.data,kind,layout,price);
     }
     function shopStockCreate(uid,collection,sku) {
       return request.resource.data.quantity == 1 && shopPaid(uid,collection,sku);
@@ -493,8 +674,9 @@ service cloud.firestore {
         return kind == 'plug' && resource.data.installed
           && resource.data.appearance in ['carbon-fouled','oil-fouled','ash-fouled']
           && d.action == 'clean' && d.installed && d.condition == resource.data.condition
-          && d.appearance == 'normal' && d.stockId == '';
+          && d.appearance == 'normal' && (d.stockId == '' || d.stockId == resource.data.stockId);
       }
+      allow update: if ownsOilVehicle(plate) && validComponent() && newService(plate,kind,request.resource.data);
       allow get: if ownsOilVehicle(plate) && serviceKind(kind);
       allow create: if ownsOilVehicle(plate) && validComponent()
         && (drained() || removed(100) || (kind in ['filter','plug'] && fitted()));
@@ -517,7 +699,7 @@ service cloud.firestore {
         let before = exists(path) ? get(path).data : {'installed':true,'condition':100,'stockId':'','appearance':d.kind == 'plug' ? 'normal' : ''};
         let origin = before.stockId == '' ? '' : get(/databases/$(database)/documents/serviceStock/$(uid)/items/$(before.stockId)).data.modelId;
         let model = origin in ['i4','i6','v6','v8'] ? origin : starterModel(uid);
-        return d.kind in ['plug','filter'] && before.installed && after.action == 'fit' && after.updatedAt == request.time
+        return d.kind in ['plug','filter'] && before.installed && after.action in ['fit','new'] && after.updatedAt == request.time
           && after.returnId == id && d.quantity == 1 && d.condition == before.condition && d.appearance == before.appearance
           && d.modelId == model && servicePartValid(d,d.kind,model) && !d.keys().hasAny(['purchasedAt'])
           && d.name == (d.kind == 'plug' ? 'Removed spark plugs' : 'Removed air filter');
@@ -553,7 +735,8 @@ service cloud.firestore {
         && request.resource.data.quantity is int
         && request.resource.data.quantity == resource.data.quantity - 1
         && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['quantity'])
-        && (resource.data.kind == 'headgasket' ? installingGasket(starterPlate(),id) : pairedFit());
+        && (id.matches('^returned-.*') && sameExchange(starterPlate(),'dispose','serviceStock',id)
+          || (resource.data.kind == 'headgasket' ? installingGasket(starterPlate(),id) : pairedFit()));
       allow create: if verifiedGoogle() && request.auth.uid == uid && shopStockCreate(uid,'serviceStock',id);
       allow update: if verifiedGoogle() && request.auth.uid == uid && shopStockUpdate(uid,'serviceStock',id);
       allow delete: if false;
@@ -583,13 +766,22 @@ service cloud.firestore {
       allow list, delete: if false;
     }
     match /vehicleTune/{plate} {
+      // Stock timing service stays independent of plug maintenance. A
+      // simultaneous dyno tune or timing beyond ±5° requires a fitted ECU.
+      function tuningAvailable() {
+        let plugs = /databases/$(database)/documents/vehiclePlugGap/$(plate);
+        let timing = request.resource.data.ignitionTimingOffset;
+        let works = /databases/$(database)/documents/raceworks/$(plate);
+        return (timing >= -5 && timing <= 5 && (!existsAfter(plugs) || getAfter(plugs).data.updatedAt != request.time))
+          || (exists(works) && get(works).data.work.get('ecu',0) == 1);
+      }
       allow get: if ownsOilVehicle(plate);
       allow create, update: if ownsOilVehicle(plate)
         && request.resource.data.keys().hasAll(['ignitionTimingOffset','updatedAt'])
         && request.resource.data.keys().hasOnly(['ignitionTimingOffset','updatedAt'])
         && request.resource.data.ignitionTimingOffset is int
         && request.resource.data.ignitionTimingOffset >= -20
-        && request.resource.data.ignitionTimingOffset <= 20
+        && request.resource.data.ignitionTimingOffset <= 20 && tuningAvailable()
         && request.resource.data.updatedAt == request.time;
       allow list, delete: if false;
     }
@@ -634,10 +826,62 @@ service cloud.firestore {
     }
     // Paid permanent work belongs to a plate. A write and the matching
     // owner's cash debit must commit together, one changed build slot only.
+    function dynoPayment(before,after,plate) {
+      return after.dynoAt == request.time && after.dynoPlate == plate
+        && after.cash == before.cash - 250 && after.cash >= 0
+        && after.diff(before).affectedKeys().hasOnly(['cash','dynoAt','dynoPlate']);
+    }
+    function validDynoDebit(uid) {
+      let d = request.resource.data;
+      let plate = d.dynoPlate;
+      let history = /databases/$(database)/documents/dynoHistory/$(uid)/vehicles/$(plate);
+      return ownsOilVehicle(plate) && dynoPayment(resource.data,d,plate)
+        && getAfter(history).data.latest.at == request.time;
+    }
+    match /dynoHistory/{uid}/vehicles/{plate} {
+      function owner() {
+        return ownsOilVehicle(plate) && uid == request.auth.uid;
+      }
+      function recordRun(old) {
+        let d = request.resource.data;
+        let s = d.latest;
+        let wallet = performanceProfile(uid);
+        let before = get(wallet).data;
+        return d.keys().hasOnly(['latest','previous','third'])
+          && d.previous == old.get('latest',null) && d.third == old.get('previous',null)
+          && s.keys().hasOnly(['id','at','number','modelId','engine','transmission','axle','gear','ratio','finalDrive','slip','points','timing','gap','heatRange'])
+          && s.id is string && s.id.matches('^[a-zA-Z0-9_-]{16,80}$')
+          && s.id != old.get('latest',{}).get('id','') && (old.get('previous',null) == null || s.id != old.previous.id)
+          && (old.get('third',null) == null || s.id != old.third.id)
+          && s.at == request.time && s.number is int && s.number == old.get('latest',{}).get('number',0) + 1
+          && s.modelId == before.id && s.transmission == before.transmission
+          && s.engine in ['stock','barra','ls','coyote','k24'] && s.axle in ['front','rear']
+          && s.gear is int && s.gear >= 1 && s.gear <= 10 && s.slip is bool
+          && s.timing is int && s.timing >= -20 && s.timing <= 20
+          && s.gap is int && s.gap >= 40 && s.gap <= 150 && s.gap % 5 == 0
+          && s.heatRange is int && s.heatRange >= 1 && s.heatRange <= 9
+          && (s.ratio is int || s.ratio is float) && s.ratio > 0
+          && (s.finalDrive is int || s.finalDrive is float) && s.finalDrive > 0
+          && s.points is list && s.points.size() >= 5 && s.points.size() <= 220
+          && dynoPayment(before,getAfter(wallet).data,plate);
+      }
+      allow get: if owner();
+      allow create: if owner() && recordRun({});
+      allow update: if owner() && recordRun(resource.data);
+      allow list, delete: if false;
+    }
     function raceworksPrice(slot,n) {
       let cost = slot == 'frame' ? [0,5000,15000,20000,50000]
         : slot == 'cage' ? [0,2000,10000,25000] : [0,2500,4500];
       return n is int && n >= 0 && n < cost.size() ? cost[n] : -1;
+    }
+    function tubFrame(frame,model) {
+      return frame == 4 || (model != '03' && frame in [2,3]);
+    }
+    function wideFit(plate,id) {
+      let path = /databases/$(database)/documents/raceworks/$(plate);
+      return !id.matches('^mm9_raceworks_0[123]_tyres$') || (exists(path) &&
+        (get(path).data.work.get('tubs',0) == 1 || tubFrame(get(path).data.work.get('frame',0),id.split('_')[2])));
     }
     function permanentWork(old,d) {
       let slot = d.slot;
@@ -645,9 +889,11 @@ service cloud.firestore {
       let prev = old.get(slot,0);
       let cost = raceworksPrice(slot,n);
       let credit = slot == 'frame' && n == 4 ? raceworksPrice('cage',old.get('cage',0)) : 0;
+      let model = starterModel(request.auth.uid);
+      let tubCredit = slot == 'frame' && old.get('tubs',0) == 1 && !tubFrame(prev,model) && tubFrame(n,model) ? 2950 : 0;
       return cost > 0 && n > prev && (slot != 'cage' || old.get('frame',0) < 4)
         && (slot != 'frame' || (prev == 0 ? n != 3 : n >= 3))
-        && d.paid == cost - raceworksPrice(slot,prev) - credit;
+        && d.paid == cost - raceworksPrice(slot,prev) - credit - tubCredit;
     }
     function billetWork(d,before) {
       let installed = priorEngine(request.auth.uid).installed;
@@ -672,19 +918,31 @@ service cloud.firestore {
     }
     function conversionOrder(plate,d,trans) {
       let path = buildSlot(plate,'coupler');
+      let box = buildSlot(plate,'gearbox');
       return ((trans == 'automatic' && d.work.swap == 'manual' && d.paid == 6500)
         || (trans == 'manual' && d.work.swap == 'automatic' && d.paid == 8500))
         && !d.work.keys().hasAny(['manualRatios','autoRatios'])
+        && (!existsAfter(box) || getAfter(box).data.instanceId == '')
         && (!existsAfter(path) || getAfter(path).data.instanceId == '');
+    }
+    function reissueBlock(plate,slot) {
+      let wear = getAfter(wearDoc(plate)).data;
+      let id = wear.get('marker','');
+      let part = get(wearDoc(plate)).data.removed.get(id,{});
+      return wear.job == 'replace' && wear.at == request.time && performanceId(id)
+        && part.sold == true && part.billet == slot && part.key == slot.split('-')[0]+'/block'
+        && !(id in wear.removed) && vacantAfter(plate,'block');
     }
     function validFabrication(plate,old,d) {
       let slot = d.slot;
       let before = get(performanceProfile(request.auth.uid)).data;
       return d.keys().hasOnly(['work','slot','paid','at']) && d.work is map && d.at == request.time
         && d.work.diff(old).affectedKeys().hasOnly(slot == 'swap' ? ['swap','manualRatios','autoRatios'] : [slot])
-        && d.work[slot] != old.get(slot,null)
+        && (d.work[slot] != old.get(slot,null) || (slot.matches('^[a-z0-9]+-block$') && reissueBlock(plate,slot)))
         && d.paid is int && d.paid > 0
         && (slot in ['frame','cage','chutes'] ? permanentWork(old,d)
+          : slot == 'tubs' ? d.work.tubs == 1 && d.paid == 2950 && !tubFrame(old.get('frame',0),before.id)
+          : slot == 'ecu' ? d.work.ecu == 1 && d.paid == 3350
           : slot == 'swap' ? conversionOrder(plate,d,before.transmission)
           : slot in ['autoRatios','manualRatios','diffRatio'] ? ratioOrder(slot,d.work[slot],d.paid,before.transmission)
           : billetWork(d,before));
@@ -740,6 +998,38 @@ service cloud.firestore {
     function performancePart(id) {
       return /databases/$(database)/documents/partsCatalog/$(id);
     }
+    // Immutable V1.13.7 workshop items share the upgrade ledger. All
+    // prices, slots and fitments are resolved here from the SKU itself.
+    function workshopEntry(id) {
+      let fields = id.split('_');
+      let supplier = fields[1];
+      let model = fields[2];
+      let key = fields[3];
+      let standard = {'auto':2500,'manual':2500,'converter':750,'clutch':750,'diff':1200,'intake':160,'exhaust':200,'tyres':500,'front-brake':250,'rear-brake':200};
+      let tuned = {'block':1200,'race-block':6000,'crankshaft':650,'pistons':480,'rods':540,'bearings':95,'cylinder-head':1150,'cam':320,
+        'valve-springs':165,'valvetrain':385,'radiator':240,'engine-cooling':210,'headGasket':110,'auto':4200,'manual':4200,
+        'converter':1150,'clutch':980,'diff':1550,'intake':280,'exhaust':340,'tyres':760,'front-brake':415,'rear-brake':330};
+      let race = {'crankshaft':2450,'pistons':1590,'rods':1750,'bearings':350,'cylinder-head':3980,'cam':695,
+        'valve-springs':700,'valvetrain':965,'headGasket':550,'radiator':1580,'engine-cooling':650,'auto':8500,
+        'manual':6550,'converter':2600,'clutch':2940,'diff':2990,'intake':2350,'exhaust':1250,'tyres':2950,
+        'front-brake':3395,'rear-brake':1395};
+      let amount = fields[0] == 'mm9' ? race.get(key,0) : supplier == 'ripco' ? standard.get(key,0) : tuned.get(key,0);
+      let slot = key == 'race-block' ? 'block' : key in ['auto','manual'] ? 'gearbox' : key in ['converter','clutch'] ? 'coupler' : key;
+      let boxes = key in ['auto','converter'] ? ['automatic'] : key in ['manual','clutch'] ? ['manual'] : ['automatic','manual'];
+      return {'enabled':amount > 0 && (slot != 'block' || supplier == 'raceworks'),'price':amount,'initialCondition':100,'slot':slot,'fitmentModelIds':[model],'fitmentTransmissions':boxes};
+    }
+    function catalogueEntry(id) {
+      return id.matches('^(mm7_(ripco|rookline|vanta|overpass|raceworks)|mm9_raceworks)_0[123]_[A-Za-z-]+$')
+        ? workshopEntry(id) : get(performancePart(id)).data;
+    }
+    function vacantAfter(plate,slot) {
+      let path = buildSlot(plate,slot);
+      return !existsAfter(path) || getAfter(path).data.instanceId == '';
+    }
+    function brakeFit(plate,slot) {
+      return slot == 'brake-pads' ? vacantAfter(plate,'front-brake') && vacantAfter(plate,'rear-brake')
+        : !(slot in ['front-brake','rear-brake']) || vacantAfter(plate,'brake-pads');
+    }
     function performanceStock(uid,id) {
       return /databases/$(database)/documents/upgradeStock/$(uid)/items/$(id);
     }
@@ -753,39 +1043,25 @@ service cloud.firestore {
       let p = get(performanceProfile(uid)).data;
       return p.id in c.fitmentModelIds && p.transmission in c.fitmentTransmissions;
     }
-    function validOffer(uid,c) {
-      return c.enabled == true && c.price is int && c.price > 0 && c.price <= 100000000
+    function validOffer(uid,c,id) {
+      return (c.slot != 'block' || id.matches('^mm7_raceworks_0[123]_(block|race-block)$'))
+        && c.enabled == true && c.price is int && c.price > 0 && c.price <= 100000000
         && c.initialCondition == 100 && ownedCatalogFits(uid,c);
+    }
+    function onShelf(id,c) {
+      // Old C&S spares are still valid for replacement and fitment.
+      return (!id.matches('^mm7_raceworks_.*') || c.slot == 'block');
     }
     function validPerformanceDebit(uid) {
       let d = request.resource.data;
       let id = d.upgradePurchaseId;
       let stock = performanceStock(uid,id);
       let item = getAfter(stock).data;
-      let c = get(performancePart(item.catalogId)).data;
+      let c = catalogueEntry(item.catalogId);
       return d.diff(resource.data).affectedKeys().hasOnly(['cash','upgradePurchaseId','upgradePurchaseAt'])
         && performanceId(id) && !exists(stock) && d.upgradePurchaseAt == request.time
-        && validOffer(uid,c) && item.purchasedAt == request.time
+        && onShelf(item.catalogId,c) && validOffer(uid,c,item.catalogId) && item.purchasedAt == request.time
         && item.paidPrice == c.price && d.cash == resource.data.cash - c.price && d.cash >= 0;
-    }
-    function performancePitDebit(uid,id,plate) {
-      let path = performanceStock(uid,id);
-      let old = get(path).data;
-      let next = getAfter(path).data;
-      let c = get(performancePart(old.catalogId)).data;
-      return performanceId(id) && old.fittedPlate == plate && old.fittedSlot == c.slot
-        && old.condition == 0 && next.condition == 100 && c.enabled == true
-        && c.pitPrice is int && c.pitPrice >= c.price
-        && c.pitPrice * 10 >= c.price * 11 && c.pitPrice * 10 < c.price * 11 + 10
-        && get(buildSlot(plate,c.slot)).data.instanceId == id
-        && request.resource.data.cash == resource.data.cash - c.pitPrice;
-    }
-    function validPitDebit(uid) {
-      let d = request.resource.data;
-      let plate = get(/databases/$(database)/documents/starterVehicles/$(uid)).data.plate;
-      return d.diff(resource.data).affectedKeys().hasOnly(['cash','pitReplacementId','pitReplacementAt'])
-        && d.pitReplacementId is string && d.pitReplacementAt == request.time && d.cash >= 0
-        && performancePitDebit(uid,d.pitReplacementId,plate);
     }
     // Dedicated password-based CI identity, not a Google Cloud IAM data
     // administrator. Existing revisions are immutable even to this identity.
@@ -827,22 +1103,22 @@ service cloud.firestore {
       function owner() { return verifiedGoogle() && request.auth.uid == uid; }
       function purchase() {
         let d = request.resource.data;
-        let c = get(performancePart(d.catalogId)).data;
+        let c = catalogueEntry(d.catalogId);
         let before = get(performanceProfile(uid)).data;
         let after = getAfter(performanceProfile(uid)).data;
         return performanceId(id) && catalogIdValid(d.catalogId)
           && d.keys().hasOnly(['catalogId','condition','paidPrice','purchasedAt','fittedPlate','fittedSlot'])
-          && validOffer(uid,c) && d.condition == 100 && d.paidPrice == c.price
+          && onShelf(d.catalogId,c) && validOffer(uid,c,d.catalogId) && d.condition == 100 && d.paidPrice == c.price
           && d.purchasedAt == request.time && d.fittedPlate == '' && d.fittedSlot == ''
           && after.upgradePurchaseId == id && after.upgradePurchaseAt == request.time
           && after.cash == before.cash - c.price && after.cash >= 0;
       }
       function fit() {
         let d = request.resource.data;
-        let c = get(performancePart(d.catalogId)).data;
+        let c = catalogueEntry(d.catalogId);
         return d.fittedPlate != '' && resource.data.fittedPlate == '' && resource.data.fittedSlot == ''
           && resource.data.condition > 0 && ownedCatalogFits(uid,c)
-          && ownsOilVehicle(d.fittedPlate) && d.fittedSlot == c.slot && slotIdValid(c.slot)
+          && ownsOilVehicle(d.fittedPlate) && wideFit(d.fittedPlate,d.catalogId) && brakeFit(d.fittedPlate,c.slot) && d.fittedSlot == c.slot && slotIdValid(c.slot)
           && getAfter(buildSlot(d.fittedPlate,d.fittedSlot)).data.instanceId == id;
       }
       function remove() {
@@ -851,18 +1127,6 @@ service cloud.firestore {
         let path = buildSlot(old.fittedPlate,old.fittedSlot);
         return old.fittedPlate != '' && d.fittedPlate == '' && ownsOilVehicle(old.fittedPlate) && d.fittedSlot == ''
           && get(path).data.instanceId == id && getAfter(path).data.instanceId != id;
-      }
-      function pitReplace() {
-        let d = request.resource.data;
-        let old = resource.data;
-        let c = get(performancePart(old.catalogId)).data;
-        let before = get(performanceProfile(uid)).data;
-        let after = getAfter(performanceProfile(uid)).data;
-        return d.diff(old).affectedKeys().hasOnly(['condition','health']) && d.get('health',100000000) == 100000000 && old.condition == 0 && d.condition == 100
-          && ownsOilVehicle(old.fittedPlate) && old.fittedSlot == c.slot && c.enabled == true
-          && get(buildSlot(old.fittedPlate,old.fittedSlot)).data.instanceId == id
-          && after.pitReplacementAt == request.time && after.pitReplacementId == id
-          && after.cash == before.cash - c.pitPrice && after.cash >= 0;
       }
       allow get,list: if owner();
       allow create: if owner() && purchase();
@@ -874,8 +1138,8 @@ service cloud.firestore {
           && conditionValid(d.condition) && d.health <= d.condition*1000000 && d.health > (d.condition-1)*1000000;
       }
       allow update: if owner() && wornPart(resource.data,request.resource.data);
-      allow update: if owner() && pitReplace();
-      allow delete: if false;
+      allow create: if owner() && newUpgrade(uid,id,request.resource.data);
+      allow delete: if owner() && resource.data.fittedPlate == '' && sameExchange(plateOf(uid),'dispose','upgradeStock',id);
     }
     match /vehicleBuilds/{plate}/slots/{slotId} {
       function slotWrite(oldId) {
@@ -887,7 +1151,7 @@ service cloud.firestore {
             && getAfter(performanceStock(uid,oldId)).data.fittedSlot == ''))
           && (id == '' || (performanceId(id) && getAfter(performanceStock(uid,id)).data.fittedPlate == plate
             && getAfter(performanceStock(uid,id)).data.fittedSlot == slotId
-            && get(performancePart(getAfter(performanceStock(uid,id)).data.catalogId)).data.slot == slotId));
+            && catalogueEntry(getAfter(performanceStock(uid,id)).data.catalogId).slot == slotId));
       }
       allow get,list: if ownsOilVehicle(plate);
       allow create: if ownsOilVehicle(plate) && slotWrite('');
@@ -895,36 +1159,197 @@ service cloud.firestore {
       allow delete: if false;
     }
     // Only the owner can reduce health. A higher reading requires a
-    // matching paid repair, a new fabrication job, or a two-sided swap.
+    // matching new part, a new fabrication job, or a two-sided swap.
     function wearDoc(plate) {
       return /databases/$(database)/documents/vehicleWear/$(plate);
     }
     function repairDebit(plate,job,before,after) {
       return after.repairAt == request.time && job.at == request.time && after.repairPlate == plate
         && after.diff(before).affectedKeys().hasOnly(['cash','repairPlate','repairAt'])
-        && job.paid is int && job.paid > 0 && after.cash == before.cash-job.paid && after.cash >= 0;
+        && job.paid is int && after.cash >= 0 && after.cash <= 1000000000000
+        && (job.job == 'supply' ? job.paid > 0 && after.cash == before.cash-job.paid
+          : job.job == 'dispose' && job.paid in [0,10] && after.cash == before.cash+job.paid);
     }
-    function wearRepair(old,d,plate) {
+    function sameExchange(plate,kind,source,id) {
+      let job = getAfter(wearDoc(plate)).data;
+      return job.at == request.time && job.job == kind && job.source == source
+        && (kind == 'dispose' ? job.input == id : job.key == id);
+    }
+    function plateOf(uid) {
+      return get(/databases/$(database)/documents/starterVehicles/$(uid)).data.plate;
+    }
+    function activeMotor(uid) {
+      let id = priorEngine(uid).installed;
+      return starterModel(uid) == '03' && id != 'k24' ? 'stock' : id;
+    }
+    function newService(plate,kind,d) {
+      return kind in ['plug','filter'] && d.action == 'new' && d.installed && d.condition == 100
+        && d.appearance == (kind == 'plug' ? 'normal' : '') && d.stockId == ''
+        && sameExchange(plate,'supply','service',kind);
+    }
+    function newUpgrade(uid,id,d) {
+      let plate = plateOf(uid);
+      let job = getAfter(wearDoc(plate)).data;
+      let c = catalogueEntry(d.catalogId);
+      return job.job == 'supply' && job.at == request.time && job.source in ['upgrade','pit']
+        && job.output == id && performanceId(id) && wideFit(plate,d.catalogId) && job.key == c.slot && d.fittedSlot == c.slot && d.fittedPlate == plate
+        && d.keys().hasOnly(['catalogId','condition','paidPrice','purchasedAt','fittedPlate','fittedSlot'])
+        && d.purchasedAt == request.time && d.condition == 100 && d.paidPrice == c.price && c.slot != 'block' && validOffer(uid,c,d.catalogId)
+        && getAfter(buildSlot(plate,c.slot)).data.instanceId == id;
+    }
+    function supplyUpgrade(uid,plate,d) {
+      let prev = get(performanceStock(uid,d.input)).data;
+      let next = performanceStock(uid,d.output);
+      let c = catalogueEntry(prev.catalogId);
+      let amount = c.price*(d.source == 'pit' ? 11 : 12);
+      return c.slot != 'block' && prev.fittedPlate == plate && prev.fittedSlot == d.key && d.key == c.slot
+        && (d.source == 'pit' ? prev.condition == 0 : prev.get('health',prev.condition*1000000) < 100000000)
+        && !exists(next) && getAfter(next).data.catalogId == prev.catalogId
+        && getAfter(next).data.fittedPlate == plate && getAfter(next).data.fittedSlot == d.key
+        && d.paid*10 >= amount && (d.paid-1)*10 < amount;
+    }
+    function supplyService(plate,d) {
+      let ref = /databases/$(database)/documents/vehicleService/$(plate)/items/$(d.key);
+      let prior = get(ref).data;
+      let next = getAfter(ref).data;
+      return d.key in ['plug','filter'] && d.paid == (d.key == 'filter' ? 24 : 36)
+        && prior.condition < 100 && next.updatedAt == request.time && next.action == 'new'
+        && (!prior.installed || (next.returnId == d.output
+          && getAfter(/databases/$(database)/documents/serviceStock/$(request.auth.uid)/items/$(d.output)).data.condition == prior.condition));
+    }
+    function stockKey(key,motor) {
+      return key in ['tyres','gearbox','coupler','diff','intake','exhaust','front-brake','rear-brake','chute0','chute1']
+       || (key.split('/').size() == 2 && key.split('/')[0] == motor
+         && (('ls/'+key.split('/')[1]) in lsKit() || key == motor+'/headGasket'));
+    }
+    function replacementBase(slot,motor,premium,plate) {
+      let costs = {'i4':[10000,11000],'v6':[15000,16000],'i6':[16000,18000],'v8':[15000,17000]};
+      let prices = {'gearbox':2500,'coupler':750,'diff':1200,'tyres':500,'front-brake':250,'rear-brake':200,
+        'chute0':2500,'chute1':2500,'intake':160,'exhaust':200,'headGasket':35};
+      return premium == '' ? (slot in prices ? prices[slot] : sparePrice(motor+'/'+slot))
+        : (slot in ['block','cylinder-head'] && premium == motor+(slot=='block'?'-block':'-head')
+          && get(/databases/$(database)/documents/raceworks/$(plate)).data.work[premium] == 1
+          ? costs[stockFamily(starterModel(request.auth.uid),motor)][slot=='block'?1:0] : -1);
+    }
+    function validReturn(item,key,h) {
+      return item.keys().hasOnly(['key','health','billet','premium','transmission'])
+        && item.key == key && item.health == h && item.billet is string
+        && (!(key in ['gearbox','coupler']) || item.transmission == get(performanceProfile(request.auth.uid)).data.transmission);
+    }
+    function stockPurchase(old,d,plate) {
+      let motor = activeMotor(request.auth.uid);
+      let slot = d.key.split('/')[d.key.split('/').size()-1];
+      let empty = 'vacant-'+d.key;
+      let vacant = empty in old.removed;
+      let item = d.removed.get(d.output,{});
+      let price = replacementBase(slot,motor,item.get('premium',''),plate);
+      return stockKey(d.key,motor) && old.health[d.key] < 100000000
+        && (slot == 'block' ? d.source == 'raceworks' && !vacant && item.get('premium','') == motor+'-block'
+          && d.paid == price && vacantAfter(plate,'block')
+          : d.source == 'stock' && d.paid*10 == price*12)
+        && d.health.diff(old.health).affectedKeys().hasOnly([d.key]) && d.health[d.key] == 100000000
+        && d.removed.diff(old.removed).affectedKeys().hasOnly([vacant ? empty : d.output])
+        && (vacant ? !(empty in d.removed) : (!(d.output in old.removed) && performanceId(d.output)
+          && validReturn(item,d.key,old.health[d.key]) && item.billet == ''));
+    }
+    function supplies(old,d,plate) {
+      return d.source in ['stock','raceworks'] ? stockPurchase(old,d,plate)
+        : d.health == old.health && d.removed == old.removed && (d.source == 'service' ? supplyService(plate,d)
+          : d.source in ['upgrade','pit'] && supplyUpgrade(request.auth.uid,plate,d));
+    }
+    function sellOriginal(old,d,plate) {
+      let uid = request.auth.uid;
+      let part = get(performanceStock(uid,d.input)).data;
+      let slot = part.fittedSlot;
+      let pair = slot == 'brake-pads';
+      let key = slot == 'cam' ? activeMotor(uid)+'/cams' : pair ? 'front-brake'
+        : ('ls/'+slot in lsKit() || slot == 'headGasket') ? activeMotor(uid)+'/'+slot : slot;
+      let empty = 'vacant-'+key;
+      let bad = old.health.get(key,100000000) == 0 || (pair && old.health.get('rear-brake',100000000) == 0);
+      return part.fittedPlate == plate && d.key == key && !(empty in old.removed)
+        && d.health.diff(old.health).affectedKeys().hasOnly(pair ? [key,'rear-brake'] : [key])
+        && d.removed.diff(old.removed).affectedKeys().hasOnly(pair ? [empty,'vacant-rear-brake'] : [empty])
+        && d.health[key] == 0 && d.removed[empty] == {'sold':true} && d.paid == (bad ? 0 : 10)
+        && (!pair || (d.health['rear-brake'] == 0 && d.removed['vacant-rear-brake'] == {'sold':true}));
+    }
+    function sellTakeoff(old,d) {
+      let part = old.removed[d.input];
+      return d.health == old.health && !part.get('sold',false)
+        && d.paid == (part.health == 0 ? 0 : 10) && d.removed.diff(old.removed).affectedKeys().hasOnly([d.input])
+        && (part.billet == '' ? !(d.input in d.removed) : d.removed[d.input].sold == true
+          && d.removed[d.input].diff(part).affectedKeys().hasOnly(['sold']));
+    }
+    function sellInventory(d,uid) {
+      let upgrade = d.source == 'upgradeStock';
+      let ref = upgrade ? performanceStock(uid,d.input) : /databases/$(database)/documents/serviceStock/$(uid)/items/$(d.input);
+      let part = get(ref).data;
+      return d.paid == (part.condition == 0 ? 0 : 10) && (upgrade ? (part.fittedPlate == '' && !existsAfter(ref))
+        : d.source == 'serviceStock' && d.input.matches('^returned-.*') && part.quantity == 1 && getAfter(ref).data.quantity == 0);
+    }
+    function disposal(old,d,plate) {
+      let uid = request.auth.uid;
+      let path = /databases/$(database)/documents/scrapStock/$(uid)/items/$(d.output);
+      return (d.paid == 10 || (performanceId(d.output) && !exists(path) && getAfter(path).data.at == request.time))
+        && (d.source == 'original' ? sellOriginal(old,d,plate) : d.source == 'takeoff' ? sellTakeoff(old,d)
+          : d.health == old.health && d.removed == old.removed && sellInventory(d,uid));
+    }
+    function exchange(old,d,plate) {
       let user = performanceProfile(request.auth.uid);
-      let slot = d.job.split('/')[d.job.split('/').size()-1];
-      let price = {'gearbox':2500,'coupler':750,'diff':1200,'tyres':500,'front-brake':250,'rear-brake':200,
-        'chute0':1200,'chute1':1200,'intake':160,'exhaust':200,'block':2200,'crankshaft':1100,
-        'pistons':900,'rods':950,'bearings':650,'cylinder-head':1400,'cams':700,'valve-springs':420,
-        'valvetrain':650,'radiator':350,'engine-cooling':450,'headGasket':650}[slot];
-      let cost = price*(100000000-old.health[d.job]);
-      return cost > 0 && d.paid*100000000 >= cost && (d.paid-1)*100000000 < cost
-        && d.health.diff(old.health).affectedKeys().hasOnly([d.job]) && d.health[d.job] == 100000000
-        && repairDebit(plate,d,get(user).data,getAfter(user).data);
+      return repairDebit(plate,d,get(user).data,getAfter(user).data)
+        && (d.job == 'supply' ? supplies(old,d,plate) : d.job == 'dispose' && disposal(old,d,plate));
+    }
+    match /yardPreferences/{uid} {
+      allow get: if verifiedGoogle() && request.auth.uid == uid;
+      allow create,update: if verifiedGoogle() && request.auth.uid == uid
+        && request.resource.data.keys().hasOnly(['minimum'])
+        && request.resource.data.minimum is int && request.resource.data.minimum >= 1 && request.resource.data.minimum <= 99;
+    }
+    function recycled(uid,id) {
+      let ref = /databases/$(database)/documents/scrapStock/$(uid)/items/$(id);
+      return performanceId(id) && exists(ref) && !existsAfter(ref);
+    }
+    function scrapPayment(uid,old,d) {
+      let ids = d.yardScrap;
+      return d.diff(old).affectedKeys().hasOnly(['cash','yardScrap','yardAt'])
+        && ids is list && ids.size() >= 1 && ids.size() <= 4 && ids.toSet().size() == ids.size()
+        && d.cash == old.cash + 5*ids.size() && d.cash <= 1000000000000
+        && recycled(uid,ids[0]) && (ids.size()<2 || recycled(uid,ids[1]))
+        && (ids.size()<3 || recycled(uid,ids[2])) && (ids.size()<4 || recycled(uid,ids[3]));
+    }
+    match /scrapStock/{uid}/items/{id} {
+      allow delete: if verifiedGoogle() && request.auth.uid == uid
+        && getAfter(performanceProfile(uid)).data.yardAt == request.time
+        && id in getAfter(performanceProfile(uid)).data.yardScrap;
+      function fromFailure(d) {
+        let job = getAfter(wearDoc(d.plate)).data;
+        return ownsOilVehicle(d.plate) && d.keys().hasOnly(['plate','name','grams','at'])
+          && d.name is string && d.name.size() <= 128 && d.grams is int && d.grams > 0 && d.grams <= 300000
+          && d.at == request.time && job.job == 'dispose' && job.paid == 0 && job.output == id && job.at == request.time;
+      }
+      allow get,list: if verifiedGoogle() && request.auth.uid == uid;
+      allow create: if verifiedGoogle() && request.auth.uid == uid && fromFailure(request.resource.data);
+    }
+    function returnedByShop(old,d,key,id) {
+      let marker = 'vacant-'+key;
+      let item = d.removed.get(id,{});
+      return d.health[key] == 100000000 && !(marker in d.removed) && !(id in old.removed)
+        && (marker in old.removed ? !(id in d.removed)
+           : validReturn(item,key,old.health.get(key,100000000)) && item.billet == '' && !('premium' in item));
     }
     function wearReplacement(old,d,plate) {
       let job = getAfter(/databases/$(database)/documents/raceworks/$(plate)).data;
       let key = job.slot;
       let motor = key.split('-')[0];
-      let allowed = key == 'swap' ? ['gearbox','coupler'] : key == 'chutes' ? ['chute0','chute1']
+      let allowed = key == 'swap' ? ['gearbox','coupler']
         : key == motor+'-head' ? [motor+'/cylinder-head'] : key == motor+'-block' ? [motor+'/block'] : [];
+      let id = d.output;
       return job.at == request.time && allowed.size() > 0 && d.health.diff(old.health).affectedKeys().hasOnly(allowed)
-        && d.health.get(allowed[0],100000000) == 100000000
-        && (allowed.size() == 1 || d.health.get(allowed[1],100000000) == 100000000);
+        && id is string && id.size() == 36 && returnedByShop(old,d,allowed[0],id)
+        && (key == 'swap' ? (returnedByShop(old,d,'coupler',id+'-b')
+            && d.removed.diff(old.removed).affectedKeys().hasOnly([id,id+'-b','vacant-gearbox','vacant-coupler']))
+          : d.removed.diff(old.removed).affectedKeys().hasOnly(
+              d.get('marker','') == '' ? [id,'vacant-'+allowed[0]] : [id,'vacant-'+allowed[0],d.marker])
+            && (d.get('marker','') == '' || (key == motor+'-block' && reissueBlock(plate,key))));
     }
     function lowerHealth(a,b,key) {
       let v = b.get(key,100000000);
@@ -962,7 +1387,7 @@ service cloud.firestore {
       let plate = old.plate;
       let w = getAfter(wearDoc(plate)).data;
       return w.at == request.time && w.job == 'install' && w.source == 'spare'
-        && d.diff(old).affectedKeys().hasOnly(['spares','spareRevision']) && spareDelta(old,d,w.input,-1);
+        && d.diff(old).affectedKeys().hasOnly(['spares','spareRevision','spareGrades']) && spareDelta(old,d,w.input,-1);
     }
     function installingGasket(plate,id) {
       let w = getAfter(wearDoc(plate)).data;
@@ -986,36 +1411,49 @@ service cloud.firestore {
           || (d.input == motor+'/'+slot && d.input in before.parts
               && incoming >= 45000000 && incoming <= 90000000 && incoming%1000000 == 0));
     }
+    function transferMarker(old,d) {
+      let id = d.get('marker','');
+      let part = old.removed.get(id,{});
+      return id == '' || (d.source == 'takeoff' && id != d.input && part.key == d.key
+        && part.billet != '' && old.removed[d.input].premium == part.billet
+        && (part.get('sold',false) ? !(id in d.removed) : d.removed[id] == {'key':d.key,'health':part.health,'billet':'','premium':part.billet}));
+    }
+    function checkedOutput(plate,old,d,motor,slot) {
+      let vacant = 'vacant-'+d.key;
+      let out = d.removed.get(d.output,{});
+      let mark = d.get('marker','');
+      let dst = vacant in old.removed ? vacant : d.output;
+      return performanceId(d.output) && !(d.output in old.removed) && transferMarker(old,d)
+        && d.removed.diff(old.removed).affectedKeys().hasOnly(d.source == 'takeoff' ? [d.input,dst,mark] : [dst])
+        && (vacant in old.removed ? !(vacant in d.removed) :
+          validReturn(out,d.key,old.health.get(d.key,100000000))
+          && (out.billet == '' && out.get('premium','') == '' || (slot in ['block','cylinder-head']
+           && motor+(slot=='block'?'-block':'-head') in [out.billet,out.get('premium','')]
+           && get(/databases/$(database)/documents/raceworks/$(plate)).data.work[motor+(slot=='block'?'-block':'-head')] == 1)));
+    }
     function validInstall(plate,old,d) {
       let uid = request.auth.uid;
       let model = starterModel(uid);
-      let id = priorEngine(uid).installed;
-      let motor = model == '03' && id != 'k24' ? 'stock' : id;
+      let motor = activeMotor(uid);
       let layout = stockFamily(model,motor);
-      let slot = d.key.split('/')[1];
-      let item = d.removed[d.output];
+      let slot = d.key.split('/')[d.key.split('/').size()-1];
       let prior = old.removed;
-      let take = d.source == 'takeoff';
-      return d.key == motor+'/'+slot && (('ls/'+slot) in lsKit() || slot == 'headGasket')
-        && d.health.diff(old.health).affectedKeys().hasOnly([d.key])
+      return stockKey(d.key,motor) && d.health.diff(old.health).affectedKeys().hasOnly([d.key])
         && d.health[d.key] is int && d.health[d.key] > 0 && d.health[d.key] <= 100000000
-        && performanceId(d.output) && !(d.output in prior)
-        && d.removed.diff(prior).affectedKeys().hasOnly(take ? [d.input,d.output] : [d.output])
-        && item.keys().hasOnly(['key','health','billet']) && item.key == d.key && item.health == old.health.get(d.key,100000000)
-        && (item.billet == '' || (slot in ['block','cylinder-head']
-           && item.billet == motor+(slot == 'block' ? '-block' : '-head')
-           && get(/databases/$(database)/documents/raceworks/$(plate)).data.work[item.billet] == 1))
-        && (take ? (prior[d.input].key == d.key && !(d.input in d.removed) && prior[d.input].health == d.health[d.key])
+        && checkedOutput(plate,old,d,motor,slot)
+        && (d.source == 'takeoff' ? (prior[d.input].key == d.key && !prior[d.input].get('sold',false)
+          && (!(slot in ['gearbox','coupler']) || prior[d.input].transmission == get(performanceProfile(uid)).data.transmission)
+          && !(d.input in d.removed) && prior[d.input].health == d.health[d.key])
           : d.source == 'gasket' ? (slot == 'headGasket' && gasketFromTote(d,layout,model))
           : d.source == 'spare' && engineFromTote(d,motor,slot,layout));
     }
     match /vehicleWear/{plate} {
       function valid(old,d) {
-        return d.keys().hasOnly(['at','epoch','health','removed','job','motor','paid','input','output','source','key'])
+        return d.keys().hasOnly(['at','epoch','health','removed','job','motor','paid','input','output','source','key','marker'])
           && d.at == request.time && d.epoch is int && d.health is map && d.removed is map
           && (d.job == 'wear' ? (d.epoch == old.epoch && d.removed == old.removed && wearOnly(old.health,d.health,d.motor))
            : d.epoch == old.epoch+1 && (d.job == 'install' ? validInstall(plate,old,d)
-             : d.removed == old.removed && (d.job == 'replace' ? wearReplacement(old,d,plate) : wearRepair(old,d,plate))));
+             : d.job == 'replace' ? wearReplacement(old,d,plate) : exchange(old,d,plate)));
       }
       allow get: if ownsOilVehicle(plate);
       allow create: if ownsOilVehicle(plate) && valid({'epoch':0,'health':{},'removed':{}},request.resource.data);
@@ -1026,7 +1464,9 @@ service cloud.firestore {
     // Quantities stay in a bounded map keyed by previously discovered parts.
     function spareDelta(old, d, part, delta) {
       let stock = old.get('spares', {});
-      return d.spareRevision == old.get('spareRevision', 0) + 1
+      return d.get('spareGrades',{}).diff(old.get('spareGrades',{})).affectedKeys().hasOnly([part])
+        && d.get('spareGrades',{}).get(part,{}) is map
+        && d.spareRevision == old.get('spareRevision', 0) + 1
         && d.spares.diff(stock).affectedKeys().hasOnly([part])
         && d.spares[part] is int && d.spares[part] >= 0
         && d.spares[part] == stock.get(part,0) + delta;
@@ -1040,11 +1480,11 @@ service cloud.firestore {
     function spareTrade(old, d, before, after) {
       let qty = d.spares[d.tradedPart] - old.get('spares',{}).get(d.tradedPart,0);
       let unlocked = unlockedSpare(before.id,old.parts,d.tradedPart);
-      return d.diff(old).affectedKeys().hasOnly(['tradedPart','spares','spareRevision'])
+      return d.diff(old).affectedKeys().hasOnly(['tradedPart','spares','spareRevision','spareGrades'])
         && after.diff(before).affectedKeys().hasOnly(['cash'])
         && after.cash >= 0 && after.cash <= 1000000000000
         && ((qty == -1 && (unlocked || d.tradedPart in old.parts) && after.cash == before.cash + 10)
-          || (qty == 1 && unlocked && after.cash == before.cash - sparePrice(d.tradedPart)))
+          || (qty == 1 && unlocked && !d.tradedPart.matches('^.*/block$') && after.cash == before.cash - sparePrice(d.tradedPart)))
         && spareDelta(old,d,d.tradedPart,qty);
     }
     match /engineProjects/{uid} {
@@ -1072,13 +1512,13 @@ service cloud.firestore {
       }
       function validChange(old, d) {
         let keys = d.diff(old).affectedKeys();
-        return (keys.hasOnly(['spares','spareRevision']) && installingSpare(uid,old,d))
+        return (keys.hasOnly(['spares','spareRevision','spareGrades']) && installingSpare(uid,old,d))
           || (keys.hasOnly(['search','startedAt','claimed','duplicate']) && old.search != d.search && beginSearch(d))
           || (keys.hasOnly(['installed']) && canFit(d.installed, old.parts))
           || (keys.hasOnly(['claimed','duplicate','spares','spareRevision'])
               && !old.claimed && d.claimed && request.time >= old.startedAt + duration.value(30,'s')
               && d.duplicate in old.parts && spareDelta(old,d,d.duplicate,1))
-          || (keys.hasOnly(['tradedPart','spares','spareRevision']) && spareTrade(old,d,get(/databases/$(database)/documents/profiles/$(uid)).data,
+          || (keys.hasOnly(['tradedPart','spares','spareRevision','spareGrades']) && spareTrade(old,d,get(/databases/$(database)/documents/profiles/$(uid)).data,
                              getAfter(/databases/$(database)/documents/profiles/$(uid)).data))
           || (keys.hasOnly(['parts','claimed']) && d.parts is list && d.parts.size() == old.parts.size()+1 && claim(old,d));
       }
