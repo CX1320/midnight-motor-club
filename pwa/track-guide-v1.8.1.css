@@ -1,0 +1,37 @@
+/* Track marshal's check-in console, on the free upper-right wooded area of the original map. */
+#track-checkin-card{position:absolute;right:3%;top:3%;width:49%;z-index:3;pointer-events:auto;padding:clamp(5px,1.1cqw,13px);border:1px solid #abb9c67d;border-left:3px solid #e6bd76;border-radius:6px;color:#fbf4e7;background:linear-gradient(120deg,#26333ced,#101921ef);box-shadow:0 5px 18px #0008;font-size:clamp(10px,1.5cqw,18px);line-height:1.2}
+.track-checkin-head{display:flex;align-items:center;justify-content:space-between;gap:4px;flex-wrap:wrap}
+#track-checkin-status{color:#ffd497;font-size:1em;letter-spacing:.045em;font-style:italic}
+#track-checkin-copy{margin:.35em 0}
+#track-guide-help{background:none;border:0;padding:.28em;color:#d5e2ec;text-decoration:underline;text-underline-offset:.18em;font-size:.9em;cursor:pointer}
+#track-next-action,#track-guide-start,#scrut-stage:not(:disabled),#scrut-sign:not(:disabled){color:#152029;background:linear-gradient(#f5d49c,#c89858);border:1px solid #ffe1ac;border-radius:5px;font-weight:800}
+#track-next-action{display:block;width:100%;min-height:24px;padding:.55em .5em;font-size:.95em;text-align:left;cursor:pointer}
+#track-checkin-card[data-cleared="true"]{border-left-color:#90eab0}
+#track-checkin-card[data-cleared="true"] #track-checkin-status{color:#b1ffc6}
+#track-checkin-card[data-cleared="true"] #track-next-action,#scrut-stage:not(:disabled){background:linear-gradient(#c5f0cb,#70bc8b);border-color:#dcffe0}
+#track-scrutineering[data-cleared="false"] .map-shop-bubble{border-color:#ffd493;box-shadow:inset 0 0 0 .15cqw #404951,0 0 1.25cqw .16cqw #f7bf7199}
+#track-staging[data-cleared="false"] .map-shop-bubble{filter:saturate(.6);opacity:.78}
+#track-staging[data-cleared="true"] .map-shop-bubble{border-color:#b2ffc4;box-shadow:inset 0 0 0 .15cqw #25844a,0 0 1.25cqw .18cqw #58d483aa}
+#track-guide-dialog{width:min(92vw,620px);max-height:90dvh;padding:clamp(12px,2.6vw,24px);overflow:auto;overscroll-behavior:contain;border:1px solid #b4c0c68a;border-top:2px solid #ebbe7d;border-radius:9px;background:linear-gradient(145deg,#27343af9,#11191ff9);color:#faf2e5;box-shadow:0 16px 46px #000b;font:500 clamp(12px,1.65vw,16px)/1.35 Arial,sans-serif}
+#track-guide-dialog::backdrop{background:#070e16b3}
+.track-guide-eyebrow{color:#d8bc88;font-size:.75em;font-weight:bold;letter-spacing:.08em}
+#track-guide-title{margin:3px 0 0;font-size:clamp(20px,3vw,29px);color:#fff5e5;font-style:italic}
+.track-guide-intro{margin:.7em 0;color:#ffdda9;font-weight:bold}
+.track-guide-steps{list-style:none;padding:0;margin:0;border-top:1px solid #a0adb240}
+.track-guide-steps li{display:grid;grid-template-columns:2.15em minmax(0,1fr);align-items:start;gap:.72em;padding:.7em 0;border-bottom:1px solid #a0adb240}
+.track-guide-number{display:grid;place-items:center;width:2.15em;height:2.15em;border:1px solid #b6c3c69d;border-radius:50%;background:radial-gradient(circle at 40% 25%,#59656b,#1b2830 75%);box-shadow:inset 0 0 0 2px #1c292f;color:#ffdbab;font-size:.9em;font-weight:800}
+.track-guide-steps strong{font-size:1.05em;color:#fff1d8}
+.track-guide-steps p{margin:.18em 0 0;color:#d9e1e4}
+#track-guide-dialog footer{display:flex;justify-content:flex-end;gap:8px;flex-wrap:wrap;margin-top:12px}
+#track-guide-dialog button{min-height:36px;padding:.6em .8em;font:inherit;font-weight:700;border-radius:5px;cursor:pointer}
+#track-guide-close{border:1px solid #899ba8;background:linear-gradient(#45525b,#202c33);color:#f8f5ef}
+#scrutineering .scrut-explainer{color:#ffcf91;max-width:92%;font-size:.95em;margin:.45em 0}
+#scrutineering .scrut-actions button{min-height:34px}
+@container(max-width:420px){#track-checkin-card{width:53%;padding:5px;line-height:1.15}#track-next-action{padding:.35em;font-size:10px}#track-checkin-copy{font-size:10px;margin:.25em 0}#track-guide-help{font-size:9px}#track-checkin-status{font-size:10px}}
+@media(max-height:460px) and (orientation:landscape){#track-guide-dialog{padding:10px 14px;max-height:94dvh}.track-guide-steps li{padding:.4em 0}.track-guide-intro{margin:.45em 0}#track-guide-dialog footer{margin-top:7px}}
+
+/* The sign-in and staging actions never scroll out of sight. */
+#scrutineering .scrut-footer{flex:none;border-top:1px solid #95a3a65c;padding:.45cqw 0 0;font-size:clamp(11px,1.5cqw,19px);line-height:1.25;background:linear-gradient(0deg,#121d28,#18232c)}
+#scrutineering .scrut-footer p{margin:.3em 0;min-height:0;color:#ffdda0}
+#scrutineering .scrut-footer .scrut-actions{margin:.35em 0 0;gap:.45em;justify-content:flex-end}
+#scrut-signature:empty{display:none}
