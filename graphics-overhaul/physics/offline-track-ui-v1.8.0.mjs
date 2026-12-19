@@ -40,16 +40,26 @@ export function createDriverPortrait(doc,driver){
 const heldKeys={KeyW:'throttle',KeyS:'footBrake',Space:'clutchPedal',KeyH:'handbrake',KeyE:'upshift',KeyQ:'downshift',KeyR:'selectReverse',KeyN:'selectNeutral',KeyD:'selectForward',KeyF:'selectForward',KeyI:'starter',ArrowUp:'up',ArrowDown:'down',ArrowLeft:'left',ArrowRight:'right'};
 const arrows=['up','down','left','right'];
 const values=(v,places=3)=>Number.isFinite(v)?v.toFixed(places):'—';
-export async function openOfflineTrack(host,{player,mode,onExit,onPhase,readService,drawDriverCarPreview,accountKey='local',onSafetyDQ,venue='strip',cashDaysWallet,maccasWallet=null,licenceTest=null}){
+export async function openOfflineTrack(host,{player,mode,onExit,onPhase,readService,drawDriverCarPreview,accountKey='local',onSafetyDQ,venue='strip',cashDaysWallet,maccasWallet=null,licenceTest=null,updateResume=null}){
  const doc=host.ownerDocument,win=doc.defaultView;
  if(licenceTest&&(mode!=='guest'||venue!=='strip'))throw Error('Licence tests must be solo guest practice.');
  const cashDays=venue==='cash-days',maccas=venue==='maccas',street=isStreetVenue(venue),soloStyle=mode==='guest'||street,mapDestination=street||licenceTest?'map':'track-map';
- let tournament=cashDays?createCashDays(player.driverName):null,eventId=null,entryPaid=false,settlementPending=false;
+ let tournament=cashDays?createCashDays(player.driverName):null,eventId=null,entryPaid=false,settlementPending=false,pendingResult=null;
  if(maccas&&(!maccasWallet?.makeId||!maccasWallet?.enter||!maccasWallet?.result||!maccasWallet?.balance))throw Error('Macca’s wallet unavailable.');
  if(cashDays&&(!cashDaysWallet?.makeId||!cashDaysWallet?.enter||!cashDaysWallet?.result))throw Error('Cash Days wallet unavailable.');
  if(!doc.querySelector('link[data-mmc-offline]')){const css=make(doc,'link');css.rel='stylesheet';css.href=CSS;css.dataset.mmcOffline='true';doc.head.append(css);}
  const atlas=await loadOfflineRaceArt();
  let closed=false,worker=null,frame=null,busy=false,phase='lobby',selected=null,laneChoice='left',raf=0,lastTime=0,accum=0,paused=false,pauseEdge=false,scoreSaved=false,request=0,loading=false,queued=null,dispatchTimer=null,dialogBack=null,popupAnchor=null,popupBox=null;
+ const resume=updateResume?.venue===venue&&updateResume?.modelId===player.modelId&&updateResume?.transmission===player.transmission?updateResume:null;
+ if(resume?.paid&&typeof resume.eventId==='string'&&/^[A-Za-z0-9_-]{16,80}$/.test(resume.eventId)){
+  if(cashDays&&resume.tournament?.status==='active'&&Number.isInteger(resume.tournament.round)&&resume.tournament.round>=0&&resume.tournament.round<3&&Array.isArray(resume.tournament.entrants)&&resume.tournament.entrants[0]?.id==='player'){
+   tournament=resume.tournament;selected=cashDaysOpponent(tournament);entryPaid=true;eventId=resume.eventId;
+  }else if(maccas&&MACCAS_NPCS.some(n=>n.id===resume.opponentId)){
+   selected=MACCAS_NPCS.find(n=>n.id===resume.opponentId);entryPaid=true;eventId=resume.eventId;
+  }
+  if(entryPaid&&typeof resume.pendingWin==='boolean')pendingResult=resume.pendingWin;
+  if(['left','right','coin'].includes(resume.laneChoice))laneChoice=resume.laneChoice;
+ }
  const keys=new Set(),pointers=new Map(),buttons=new Map();
  const automatic=player.transmission==='automatic',selectorKeys=['selectReverse','selectNeutral','selectForward'];
  let pendingRange=null,rangeStep=0,steppedRange=null,requestedRange=null;
@@ -296,7 +306,7 @@ export async function openOfflineTrack(host,{player,mode,onExit,onPhase,readServ
    const passed=licencePassed(f);
    if(passed)licenceTest.onPassed?.();
    modal(passed?'Practical test passed':'Practice again',box=>{
-    box.append(make(doc,'p',passed?'offline-win':'offline-loss',passed?'Clean quarter-mile and safe stop. Return to VicRoads to claim your licence.':'Finish a clean quarter-mile after green, then brake to a complete stop before the sand trap.'));
+    box.append(make(doc,'p',passed?'offline-win':'offline-loss',passed?(licenceTest.alreadyLicensed?'Clean quarter-mile and safe stop. Your existing licence stays valid.':'Clean quarter-mile and safe stop. Return to VicRoads to claim your licence.'):'Finish a clean quarter-mile after green, then brake to a complete stop before the sand trap.'));
     if(!passed&&mine?.fouls?.length)box.append(make(doc,'p','offline-notice',mine.fouls.map(x=>x.reason.replaceAll('-',' ')).join(', ')));
     if(!passed&&f.reason)box.append(make(doc,'p','offline-notice',f.reason));
     box.append(make(doc,'p','offline-notice','No money, records or damage were saved.'));
@@ -323,11 +333,11 @@ export async function openOfflineTrack(host,{player,mode,onExit,onPhase,readServ
  }
  async function confirmMaccasResult(won){
   if(closed||loading)return;
-  loading=true;settlementPending=true;setPhase('results');
+  loading=true;settlementPending=true;pendingResult=won;setPhase('results');
   modal('Confirming result',box=>box.append(make(doc,'p','','Saving race result…')));
   try{
    const receipt=await maccasWallet.result(eventId,won);
-   if(closed)return;settlementPending=false;
+   if(closed)return;settlementPending=false;pendingResult=null;entryPaid=false;
    modal(won?'WIN':'LOSS',box=>{
     box.children[0].className=won?'offline-win':'offline-loss';
     box.append(make(doc,'p',won?'offline-win':'offline-loss',won?'$'+receipt.payout+' payout · +$10 profit':'−$10 stake'));
@@ -340,12 +350,12 @@ export async function openOfflineTrack(host,{player,mode,onExit,onPhase,readServ
  }
  async function confirmCashResult(f){
   if(closed||loading)return;
-  loading=true;const round=tournament.round,won=f.phase==='results'&&!f.result.cancelled&&f.result.winnerLaneId===f.myLane;
+  loading=true;const round=tournament.round,won=f.phase==='results'&&!f.result.cancelled&&f.result.winnerLaneId===f.myLane;pendingResult=won;
   modal('Confirming result',box=>box.append(make(doc,'p','','Saving Cash Days result…')));
   try{
    const receipt=await cashDaysWallet.result(eventId,round,won);
    if(closed)return;
-   tournament=settleCashDays(tournament,won);
+   tournament=settleCashDays(tournament,won);pendingResult=null;
    const champion=tournament.status==='champion';
    modal(won?'WIN':'LOSS',box=>{
     box.children[0].className=won?'offline-win':'offline-loss';
@@ -363,6 +373,17 @@ export async function openOfflineTrack(host,{player,mode,onExit,onPhase,readServ
     box.append(make(doc,'p','offline-notice','Retry to confirm the same heat without double charging or paying.'));button(box,'Retry result',()=>void confirmCashResult(f));
    });
   }finally{loading=false;}
+ }
+ function resumedEntry(){
+  if(cashDays){
+   info.textContent='$800 pot · '+CASH_DAYS_ROUNDS[tournament.round];
+   modal('Cash Days — entry paid',box=>{
+    box.append(make(doc,'p','','Continue your '+CASH_DAYS_ROUNDS[tournament.round].toLowerCase()+' after the update. Your entry fee has already been paid.'));
+    button(box,'Continue '+CASH_DAYS_ROUNDS[tournament.round],()=>void start());button(box,'Town map',()=>close(mapDestination));
+   });
+  }else if(maccas){
+   modal('Macca’s — entry paid',box=>{box.append(make(doc,'p','','Your $10 stake is already paid. Continue your challenge.'));button(box,'Continue race',()=>void start());button(box,'Forfeit and return',()=>void confirmMaccasResult(false));});
+  }
  }
  function entryDialog(){
   selected=cashDaysOpponent(tournament);info.textContent='$800 pot · Quarter-final';
@@ -436,6 +457,17 @@ export async function openOfflineTrack(host,{player,mode,onExit,onPhase,readServ
  }
  exit.addEventListener('click',()=>{if(phase==='racing')togglePause();else if(maccas&&entryPaid&&phase==='lobby')void confirmMaccasResult(false);else close(mapDestination);});
  setPhase('lobby');if(!maccas)renderOfflineRace(canvas,atlas,null,player.transmission,venue);raf=win.requestAnimationFrame(tick);
- if(licenceTest){modal('Licence practical test',box=>{box.append(make(doc,'p','','Complete a clean solo quarter-mile and stop safely. Follow the instructor at the top of the screen.'));box.append(controlsHelp);box.append(make(doc,'p','offline-notice','Free retries. Training car only — your own car and balance stay untouched.'));const a=make(doc,'div','offline-actions');box.append(a);button(a,'Start test',()=>void start());button(a,'Return to VicRoads',()=>close('map'));});}else if(cashDays){entryDialog();}else if(mode==='guest'){modal('Solo practice',box=>{box.append(make(doc,'p','',player.transmission==='manual'?'Start in neutral. Select first gear, hold clutch and release when ready.':'Drive to the staging beams. Hold the brake, release throttle, then use R/N/D to select the range.'));box.append(make(doc,'p','offline-notice','No damage or rewards persist. '+OFFLINE_CALIBRATION_NOTICE));const a=make(doc,'div','offline-actions');box.append(a);button(a,'Start',()=>void start());button(a,'Back to map',()=>close(mapDestination));});}
- return {close,back(){if(phase==='racing')togglePause();else if(dialogBack)dialogBack();else if(!overlay.hidden&&loading||maccas&&settlementPending)return;else if(maccas&&entryPaid&&phase==='lobby')void confirmMaccasResult(false);else close(mapDestination);}};
+ if(entryPaid&&pendingResult!==null){setPhase('results');if(maccas)void confirmMaccasResult(pendingResult);else void confirmCashResult({phase:'results',myLane:'left',result:{cancelled:false,winnerLaneId:pendingResult?'left':'right'}});}else if(entryPaid){resumedEntry();}else if(licenceTest){modal('Licence practical test',box=>{box.append(make(doc,'p','','Complete a clean solo quarter-mile and stop safely. Follow the instructor at the top of the screen.'));box.append(controlsHelp);box.append(make(doc,'p','offline-notice','Free retries. Training car only — your own car and balance stay untouched.'));const a=make(doc,'div','offline-actions');box.append(a);button(a,'Start test',()=>void start());button(a,'Return to VicRoads',()=>close('map'));});}else if(cashDays){entryDialog();}else if(mode==='guest'){modal('Solo practice',box=>{box.append(make(doc,'p','',player.transmission==='manual'?'Start in neutral. Select first gear, hold clutch and release when ready.':'Drive to the staging beams. Hold the brake, release throttle, then use R/N/D to select the range.'));box.append(make(doc,'p','offline-notice','No damage or rewards persist. '+OFFLINE_CALIBRATION_NOTICE));const a=make(doc,'div','offline-actions');box.append(a);button(a,'Start',()=>void start());button(a,'Back to map',()=>close(mapDestination));});}
+ return {close,
+  isRaceActive:()=>phase==='racing',
+  isUpdateBusy:()=>loading,
+  getUpdateResume(){
+   if(phase==='racing'||loading)throw Error('Race or transaction is active');
+   const base={venue,licenceTest:!!licenceTest,modelId:player.modelId,transmission:player.transmission};
+   if(entryPaid&&(cashDays&&tournament.status==='active'||maccas&&selected)){
+    return {...base,paid:true,eventId,laneChoice,...(cashDays?{tournament}:{opponentId:selected.id}),pendingWin:pendingResult};
+   }
+   return base;
+  },
+  back(){if(phase==='racing')togglePause();else if(dialogBack)dialogBack();else if(!overlay.hidden&&loading||maccas&&settlementPending)return;else if(maccas&&entryPaid&&phase==='lobby')void confirmMaccasResult(false);else close(mapDestination);}};
 }
