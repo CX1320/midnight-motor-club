@@ -390,3 +390,11 @@ The K24 is FWD-based in this catalogue. The LS, Coyote and Barra are RWD-based. 
 The hoist uses the same cancellable 30-second interaction as the parts pile. During this patch the hoist only shows “Nothing found”. No writes, rolls, vehicle grants or starter models. For the future separate junk catalogue, include the whole matching stock engine as one required find alongside non-engine parts. A completed vehicle should arrive running.
 
 Use MMCGarage.requestGarageSpace with the actual owned count before any vehicle admission. It returns false and opens Mum’s message for a full, two-space home garage. The throwing requireGarageSpace wrapper uses the same check. Keep canStoreCars silent for UI previews. Enforce capacity in the eventual acquisition transaction too. There is currently only one starter per profile. The hoist fixture simulates a full garage without altering any profile.
+
+### V1.11.4 — stock tyre widths, smoke and staging controls
+
+- The race renderer projects one width-to-diameter ratio per stock car on both axles. Keep the current build's sizes, including the estimated KE70 tyre, in sync with race-car-art. The contact shadows follow the new widths. Drag fitments keep their original art. Smoke from the front wheel behind the body is composited before the car.
+- The Excel's differential and shafts are already at the front. No change to drive layout, tyre grip or spring settings. The Excel test checks shaft torque, stock manual and auto launches, K24, a VX control and both camera sides.
+- Before beam departure the manual clutch is feathered at low RPM. Braking or holding stage with the throttle released opens the clutch at low revs. There is no automatic throttle or launch.
+- Lift off and tap R to reverse during staging. Tap F on manual or D on automatic to return. The controller bump binding (default Y) toggles direction during staging. The worker brakes and waits for the gearbox interlock. Throttle, pause, another range, timeout or the tree arming cancel a pending reverse. Only the driver can request movement. The existing creep behaviour still applies with the brake released.
+- Run the V1.11.4 Node tests in graphics-overhaul/physics and pwa/garage-staging-v1.11.4.test.mjs. No new account fields or database rules.
