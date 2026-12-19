@@ -997,11 +997,10 @@ function updateTrackBadge(){
 function closeTrackSession(session){try{Promise.resolve(session?.close?.()).catch(()=>{});}catch{}}
 function resetTrackVisit(){
  const session=trackCheck.multiplayerSession;trackCheck=newTrackCheck();closeTrackSession(session);
- if($('driver-name-dialog').open)$('driver-name-dialog').close();
  if($('track-rules-dialog').open)$('track-rules-dialog').close();
  updateTrackBadge();
 }
-function canSignTrack(){const t=trackCheck;return !!(t.data&&!t.loading&&!t.pending&&!t.signed&&(t.mode==='guest'||t.data.rulesAccepted===true||t.rulesChecked));}
+function canSignTrack(){const t=trackCheck;return !!(licenceLicensed&&t.data&&!t.loading&&!t.pending&&!t.signed&&(t.mode==='guest'||t.data.rulesAccepted===true&&t.data.driver?.name===licenceDriver?.name));}
 function renderTrackCheck(){
  const t=trackCheck,guest=t.mode==='guest',frozen=t.loading||t.pending||!!t.signed;
  $('scrut-vehicle').textContent=t.data?((cars.find(c=>c.id===t.data.vehicle.modelId)?.name||'Your car')+' · '+t.data.vehicle.plate):'Checking vehicle registration…';
@@ -1010,10 +1009,10 @@ function renderTrackCheck(){
  $('scrut-mode-info').textContent=guest?'Solo test passes only · no rewards or damage':'Official multiplayer runs · rewards and damage apply';
  const accepted=t.data?.rulesAccepted===true;
  $('scrut-rules-accept-row').hidden=guest;
- $('scrut-rules-accept').checked=accepted||t.rulesChecked;
- $('scrut-rules-accept').disabled=frozen||accepted||!t.data;
+ $('scrut-rules-accept').checked=accepted;
+ $('scrut-rules-accept').disabled=true;
  $('scrut-rules-open').disabled=t.pending;
- $('scrut-rules-label').textContent=accepted?'Rules accepted':'I accept the track and multiplayer rules';
+ $('scrut-rules-label').textContent=accepted?'Licence verified · '+(t.data?.driver?.name??''):'Licence verification required at VIC Roads';
  const flag=t.data?.safety.flag;
  $('scrut-restriction').hidden=!flag;
  $('scrut-restriction').textContent=flag?'Official racing restricted: fit equipment rated for '+(flag.etHundredths/100).toFixed(2)+' sec / '+flag.trapMph+' mph. Guest passes still allowed.':'';
@@ -1025,7 +1024,7 @@ function renderTrackCheck(){
   out.textContent=row==='waiting'?'—':row==='checking'?'CHECKING…':row.toUpperCase();
   out.dataset.result=row==='waiting'?'':row;
  }
- $('scrut-status').textContent=t.message||t.recheckNotice||(t.loading?'Loading inspection…':t.signed?'Check-in complete.':t.data?(!guest&&!accepted&&!t.rulesChecked?'Rules not accepted — tick the box before checking in.':'Ready for scrutineering.'):'Vehicle data unavailable.');
+ $('scrut-status').textContent=t.message||t.recheckNotice||(t.loading?'Loading inspection…':t.signed?'Check-in complete.':t.data?(!guest&&!accepted?'Visit VIC Roads to verify your licence.':'Ready for scrutineering.'):'Vehicle data unavailable.');
  $('scrut-signature').textContent=t.signed?t.signed.signature:'';
  $('scrut-sign').textContent=t.pending?'Checking In…':guest?'Check In as Guest':'Check In';
  $('scrut-sign').disabled=!canSignTrack();$('scrut-sign').hidden=!!t.signed;
@@ -1049,27 +1048,12 @@ function chooseTrackMode(mode){
  if(scene!=='scrutineering'||trackCheck.loading||trackCheck.pending||trackCheck.signed)return;
  if(trackCheck.mode!==mode){trackCheck.mode=mode;trackCheck.results=null;trackCheck.rowStates={};trackCheck.message='';trackCheck.connection='';renderTrackCheck();}
 }
-function openDriverName(){
- $('driver-name-input').value='';$('driver-name-confirm').checked=false;$('driver-name-error').textContent='';updateDriverNameControls();$('driver-name-dialog').showModal();$('driver-name-input').focus({preventScroll:true});
-}
-function updateDriverNameControls(){
- let valid=false;try{window.MMCAccount.cleanDriverName($('driver-name-input').value);valid=true;}catch{}
- const pending=trackCheck.pending;
- $('driver-name-input').disabled=pending;$('driver-name-confirm').disabled=pending;$('driver-name-close').disabled=pending;
- $('driver-name-create').disabled=pending||!valid||!$('driver-name-confirm').checked;
-}
 const inspectionPause=()=>new Promise(resolve=>setTimeout(resolve,480));
-async function signTrack(createName=false){
+async function signTrack(){
  const t=trackCheck;
  if(!licenceLicensed||scene!=='scrutineering'||!canSignTrack())return;
- if(t.mode==='driver'&&!t.data.driver&&!createName){openDriverName();return;}
- let name='';
- if(createName){
-  if(t.mode!=='driver'||!$('driver-name-dialog').open||!$('driver-name-confirm').checked)return;
-  try{name=window.MMCAccount.cleanDriverName($('driver-name-input').value).name;}catch(e){$('driver-name-error').textContent=e.message;return;}
- }
  t.pending=true;t.message='Scrutineer checking vehicle registration…';t.rowStates={};t.results=null;
- t.connection=t.mode==='driver'?'Verifying online driver profile…':'';renderTrackCheck();updateDriverNameControls();
+ t.connection=t.mode==='driver'?'Verifying online driver profile…':'';renderTrackCheck();
  let preparation=null,activated=false;
  try{
   // Use the latest authoritative safety snapshot; there are no handwritten
@@ -1077,18 +1061,7 @@ async function signTrack(createName=false){
   // inspected, not silently cleared or based on the previous cached data.
   const fresh=validateTrackData(await window.MMCAccount.loadTrackInspection());if(trackCheck!==t)return;
   t.data=fresh;
-  if(t.mode==='driver'&&t.data.rulesAccepted!==true&&!t.rulesChecked)throw Error('Accept the current rules before checking in.');
-  if(t.mode==='driver'&&!t.data.driver){
-   if(!createName)throw Error('Driver profile unavailable. Please try again.');
-   t.data.driver=await window.MMCAccount.createDriverName(name);if(trackCheck!==t)return;
-  }
-  if($('driver-name-dialog').open)$('driver-name-dialog').close();
-  if(t.mode==='driver'&&t.data.rulesAccepted!==true){
-   const ok=await window.MMCAccount.acceptTrackRules(window.MMCAccount.trackRulesVersion);
-   if(trackCheck!==t)return;
-   if(ok!==true)throw Error('Unable to save rules acceptance');
-   t.data.rulesAccepted=true;
-  }
+  if(t.mode==='driver'&&(t.data.rulesAccepted!==true||!t.data.driver||t.data.driver.name!==licenceDriver?.name))throw Error('Licence identity could not be verified. Visit VIC Roads.');
   const signature=t.mode==='guest'?'Guest':t.data.driver.name;
   const checkIn={mode:t.mode,signature,plate:t.data.vehicle.plate,declared:null,inspection:'automatic',...(t.mode==='driver'?{rulesVersion:window.MMCAccount.trackRulesVersion}:{}),inspectedSafety:{...t.data.safety,flag:t.data.safety.flag?{...t.data.safety.flag}:null}};
   // Optional future authenticated multiplayer adapter. Connection
@@ -1124,10 +1097,10 @@ async function signTrack(createName=false){
   t.signed=checkIn;t.recheckNotice='';
   t.message=t.mode==='guest'?'PASS — guest solo runs ready.':activated?'PASS — multiplayer ready.':'PASS — offline NPC racing ready.';
  }catch(e){
-  if(trackCheck===t){t.message=t.mode==='driver'&&t.data?.rulesAccepted!==true?'Rules acceptance could not be verified. Please retry.':'Check-in could not be completed. Please retry.';if(t.mode==='driver')t.connection='Multiplayer access not granted.';if($('driver-name-dialog').open)$('driver-name-error').textContent=e.message==='That driver name is already taken.'?e.message:'Unable to save driver name. Please retry.';}
+  if(trackCheck===t){t.message=t.mode==='driver'&&t.data?.rulesAccepted!==true?'Rules acceptance could not be verified. Please retry.':'Check-in could not be completed. Please retry.';if(t.mode==='driver')t.connection='Multiplayer access not granted.';}
  }finally{
   if(preparation&&!activated)void preparation.then(({session})=>closeTrackSession(session));
-  if(trackCheck===t){t.pending=false;renderTrackCheck();updateDriverNameControls();}
+  if(trackCheck===t){t.pending=false;renderTrackCheck();}
  }
 }
 // Visit-local UI contract, not a server credential. Real multiplayer
@@ -1142,12 +1115,23 @@ window.MMCTrack={
   if(scene==='scrutineering')renderTrackCheck();return true;
  },
  isMultiplayerReady(){return !!(trackCheck.signed?.mode==='driver'&&trackCheck.multiplayerSession);},
- isBusy(){return trackCheck.pending||trackCheck.loading||$('driver-name-dialog').open;}
+ isBusy(){return trackCheck.pending||trackCheck.loading;}
 };
 
 /* Mandatory VicRoads onboarding. The cloud version-2 rules/driver acknowledgement
    is the licence; the pass itself is evaluated by the real local race worker. */
 let licenceLicensed=false,licenceVerified=false,licenceLoading=false,licenceDriver=null,licenceError='',licenceIssueBusy=false,practicalPassed=false;
+const LICENCE_INTRO_KEY='mmc-licence-onboarding-v2:'+window.MMC_ACCOUNT_UID;
+function markLicenceIntro(){try{localStorage.setItem(LICENCE_INTRO_KEY,'seen');}catch{}}
+function needsLicenceReminder(){try{return localStorage.getItem(LICENCE_INTRO_KEY)!=='seen';}catch{return true;}}
+function remindExistingPlayer(){
+ if(!state||!licenceVerified||licenceLicensed||!needsLicenceReminder()||scene!=='garage')return false;
+ if(!$('licence-reminder').open)$('licence-reminder').showModal();
+ return true;
+}
+function acknowledgeLicenceReminder(){
+ markLicenceIntro();$('licence-reminder').close();openLicenceCentre();
+}
 const LICENCE_PASS_KEY='mmc-licence-pass-v2:'+window.MMC_ACCOUNT_UID;
 try{practicalPassed=sessionStorage.getItem(LICENCE_PASS_KEY)==='passed';}catch{}
 const licenceDestinations=['budget-shop-map','racetrack-map','cash-days-map','maccas-map',...['rookline','vanta','overpass'].map(id=>'shop-map-'+id)];
@@ -1161,7 +1145,7 @@ function applyLicenceGate(){
  if(scene==='garage'){
   keys.disabled=locked||busy;$('car-service').disabled=locked||busy;
   $('tote-slots').hidden=locked;
-  sky.setAttribute('aria-label',locked?'Walk to VIC Roads via town map':'Drive to town map');
+  sky.setAttribute('aria-label',locked?'Walk directly to VIC Roads':'Drive to town map');
  }
  $('vic-roads-map').hidden=scene!=='map';
  $('licence-garage-copy').textContent=licenceError?'Licence verification unavailable. Visit VIC Roads to retry.':'You need a licence before you can drive your car. Your test is free.';
@@ -1193,7 +1177,9 @@ function renderLicenceCentre(){
  $('licence-holder').textContent=licenceDriver?'Licensed driver: '+licenceDriver.name:'Licensed driver';
 }
 function openLicenceCentre(refresh=true){
- if(scene!=='map'||!state||busy||$('licence-dialog').open)return;
+ if(!['garage','map','vic-roads'].includes(scene)||!state||busy||$('licence-dialog').open)return;
+ if(scene!=='vic-roads')show('vic-roads');
+ markLicenceIntro();
  const list=$('licence-rules');list.replaceChildren();
  for(const rule of window.MMCAccount.trackRules){const li=document.createElement('li');li.textContent=rule;list.append(li);}
  $('licence-driver-name').value=licenceDriver?.name??'';$('licence-accept').checked=false;
@@ -1201,7 +1187,7 @@ function openLicenceCentre(refresh=true){
  if(refresh!==false)void refreshLicence();
 }
 async function claimLicence(){
- if(scene!=='map'||!$('licence-dialog').open||licenceLicensed||!practicalPassed||!licenceVerified||licenceLoading||licenceIssueBusy||!$('licence-accept').checked)return;
+ if(scene!=='vic-roads'||!$('licence-dialog').open||licenceLicensed||!practicalPassed||!licenceVerified||licenceLoading||licenceIssueBusy||!$('licence-accept').checked)return;
  let name;try{name=licenceDriver?.name??window.MMCAccount.cleanDriverName($('licence-driver-name').value).name;}catch(e){licenceError=e.message;renderLicenceCentre();return;}
  licenceIssueBusy=true;licenceError='';renderLicenceCentre();
  try{
@@ -1214,25 +1200,25 @@ async function claimLicence(){
  finally{licenceIssueBusy=false;renderLicenceCentre();}
 }
 function returnToLicenceCentre(){
- offlineTrackUI=null;show('map');openLicenceCentre();
+ offlineTrackUI=null;show('vic-roads');openLicenceCentre();
 }
 async function enterLicenceTest(){
- if(scene!=='map'||!state||!selected||busy||licenceIssueBusy||licenceLoading||!licenceVerified||$('licence-dialog').open===false)return;
+ if(scene!=='vic-roads'||!state||!selected||busy||licenceIssueBusy||licenceLoading||!licenceVerified||$('licence-dialog').open===false)return;
  busy=true;$('licence-dialog').close();closeWalkthrough();
  try{
   const [{trainingPlayer},{openOfflineTrack}]=await Promise.all([import('./physics/licence-lesson-v1.8.0.mjs'),import('./physics/offline-track-ui-v1.8.0.mjs')]);
-  if(scene!=='map')throw Error('Town map changed');
+  if(scene!=='vic-roads')throw Error('Licence centre changed');
   const player=trainingPlayer(selected.id,state.transmission,licenceDriver?.name??'Learner');
   scene='offline-track';game.dataset.scene='offline-track';$('track-map-layer').hidden=true;bg.hidden=true;car.hidden=true;
   for(const id of ['home','vic-roads-map',...licenceDestinations])$(id).hidden=true;
   $('licence-garage-guide').hidden=true;game.style.setProperty('--aspect','1.65');onUpdateSceneChanged();
   offlineTrackUI=await openOfflineTrack(game,{player,mode:'guest',venue:'strip',accountKey:window.MMC_ACCOUNT_UID,
-    licenceTest:{onPassed(){if(!licenceLicensed){practicalPassed=true;try{sessionStorage.setItem(LICENCE_PASS_KEY,'passed');}catch{}}}},
-    onPhase:phase=>window.MMCMenu.setScene(phase),
+    licenceTest:{alreadyLicensed:licenceLicensed,onPassed(){if(!licenceLicensed){practicalPassed=true;try{sessionStorage.setItem(LICENCE_PASS_KEY,'passed');}catch{}}}},
+    onPhase:phase=>{window.MMCMenu.setScene(phase);onUpdateSceneChanged();},
     onExit:returnToLicenceCentre
   });
- }catch(e){show('map');licenceError='Training unavailable. '+(e.message??'Retry.');}
- finally{busy=false;if(scene==='map')openLicenceCentre(false);}
+ }catch(e){show('vic-roads');licenceError='Training unavailable. '+(e.message??'Retry.');}
+ finally{busy=false;if(scene==='vic-roads')openLicenceCentre(false);}
 }
 // Replayable, device-local walkthrough prompts. The licence itself lives on the
 // account, not in these preferences. No purchases/actions are made by a guide.
@@ -1260,10 +1246,13 @@ function startWalkthrough(){
  guideScene=scene;guideIndex=0;renderWalkthrough();
 }
 function replayWalkthroughs(){for(const name of Object.keys(WALKTHROUGHS))try{localStorage.removeItem(guideKey(name));}catch{}}
-$('licence-go-map').addEventListener('click',()=>{if(scene==='garage'&&!busy&&state)show('map');});
+$('licence-go-map').addEventListener('click',()=>{if(scene==='garage'&&!busy&&state)openLicenceCentre();});
+$('licence-reminder-ok').addEventListener('click',acknowledgeLicenceReminder);
+$('licence-reminder').addEventListener('cancel',event=>event.preventDefault());
 $('vic-roads-map').addEventListener('click',openLicenceCentre);
-$('licence-close').addEventListener('click',()=>{if(!licenceIssueBusy)$('licence-dialog').close();});
-$('licence-dialog').addEventListener('cancel',event=>{if(licenceIssueBusy)event.preventDefault();});
+function leaveLicenceCentre(){if(licenceIssueBusy)return;$('licence-dialog').close();show(licenceLicensed?'map':'garage');}
+$('licence-close').addEventListener('click',leaveLicenceCentre);
+$('licence-dialog').addEventListener('cancel',event=>{event.preventDefault();leaveLicenceCentre();});
 $('licence-retry').addEventListener('click',()=>void refreshLicence());
 $('licence-driver-name').addEventListener('input',renderLicenceCentre);
 $('licence-accept').addEventListener('change',renderLicenceCentre);
@@ -1276,7 +1265,7 @@ $('walkthrough-next').addEventListener('click',()=>{guideIndex++;renderWalkthrou
 $('walkthrough-dismiss').addEventListener('click',()=>closeWalkthrough(true));
 
 function show(name){
- if(state&&!licenceLicensed&&!['choose','transmission','garage','map'].includes(name))name='map';
+ if(state&&!licenceLicensed&&!['choose','transmission','garage','map','vic-roads'].includes(name))name='garage';
  closeWalkthrough();
  const wasCollection=scene==='collection',wasParts=scene==='parts',wasService=scene==='service',wasShop=scene==='shop',wasTrackMap=scene==='track-map',wasScrutineering=scene==='scrutineering';
  const wasPits=wasService&&serviceOrigin==='track-map',wasPitShop=wasShop&&shopOrigin==='service'&&serviceOrigin==='track-map';
@@ -1316,7 +1305,7 @@ async function pick(c,transmission){
  try{
   let saved;
   if(state)saved=await window.MMCAccount.assignStarterTransmission(state.id,transmission);
-  else{requireGarageSpace(ownedStarterCount());const created=await window.MMCAccount.createProfile({id:c.id,cash:500,rep:0,transmission});saved=created;}
+  else{requireGarageSpace(ownedStarterCount());const created=await window.MMCAccount.createProfile({id:c.id,cash:500,rep:0,transmission});saved=created;markLicenceIntro();}
   if(!validSave(saved))throw Error('Invalid saved account profile');
   state=saved;selected=cars.find(car=>car.id===state.id);write();
   // A previous game version in another tab may have created a legacy profile first.
@@ -1324,7 +1313,7 @@ async function pick(c,transmission){
   transmissionCar=null;transmissionChoice=null;await refreshLicence();show('garage');
  }
  catch(e){status('Could not save your transmission. Check your connection and retry.');console.warn('Starter transmission save deferred:',e);}
- finally{busy=false;updateTransmissionControls();if(scene==='garage')applyLicenceGate();}
+ finally{busy=false;updateTransmissionControls();if(scene==='garage'){applyLicenceGate();remindExistingPlayer();}}
 }
 function drive(from,to,done){busy=true;keys.disabled=true;sky.disabled=true;shelves.disabled=true;home.disabled=true;$('car-service').disabled=true;car.style.left=from+'%';drawGarage(canvas,selected);const start=performance.now();function frame(now){let t=Math.min(1,(now-start)/700);let x=from+(to-from)*t;car.style.left=x+'%';drawGarage(canvas,selected,(x-from)*.22);if(t<1)requestAnimationFrame(frame);else{busy=false;keys.disabled=false;sky.disabled=false;shelves.disabled=true;home.disabled=false;$('car-service').disabled=scene!=='garage';done();}}requestAnimationFrame(frame);}
 $('transmission-auto').addEventListener('click',()=>chooseTransmission('automatic'));
@@ -1332,7 +1321,7 @@ $('transmission-manual').addEventListener('click',()=>chooseTransmission('manual
 $('transmission-confirm').addEventListener('click',()=>{void pick(transmissionCar,transmissionChoice);});
 $('transmission-back').addEventListener('click',cancelTransmission);
 keys.addEventListener('click',()=>{if(!licenceLicensed||scene!=='garage'||busy||!state||buttonTimer)return;show('collection');});
-sky.addEventListener('click',()=>{if(scene!=='garage'||busy||!state||buttonTimer)return;if(!licenceLicensed){show('map');return;}drive(GARAGE.parkX,GARAGE.offscreenX,()=>show('map'));});
+sky.addEventListener('click',()=>{if(scene!=='garage'||busy||!state||buttonTimer)return;if(!licenceLicensed){openLicenceCentre();return;}drive(GARAGE.parkX,GARAGE.offscreenX,()=>show('map'));});
 shelves.addEventListener('click',()=>{});
 $('car-service').addEventListener('click',()=>{if(licenceLicensed&&scene==='garage'&&!busy&&state&&selected&&!buttonTimer){serviceOrigin='garage';show('service');}});
 $('timing-close').addEventListener('click',closeTiming);
@@ -1376,7 +1365,7 @@ $('track-pits').addEventListener('click',()=>{
  if(scene==='track-map'&&!busy&&state&&selected&&!buttonTimer&&!$('racetrack-dialog').open){serviceOrigin='track-map';show('service');}
 });
 let selectedTrackDestination=null,offlineTrackUI=null;
-async function enterOfflineTrack(venue='strip'){
+async function enterOfflineTrack(venue='strip',updateResume=null){
  if(!licenceLicensed)return;
  const cashDays=venue==='cash-days',maccas=venue==='maccas',street=cashDays||maccas,origin=street?'map':'track-map';
  let admission=street?null:window.MMCTrack.getCheckIn();if((!street&&!admission)||!selected||busy||scene!==origin)return;
@@ -1395,8 +1384,8 @@ async function enterOfflineTrack(venue='strip'){
   // backend is contacted and no speculative race write touches Firestore.
   scene='offline-track';closeWalkthrough();game.dataset.scene='offline-track';$('track-map-layer').hidden=true;bg.hidden=true;$('vic-roads-map').hidden=true;$('licence-garage-guide').hidden=true; if(street){for(const id of ['home','budget-shop-map','racetrack-map','cash-days-map','maccas-map',...Object.keys(performanceShops).map(id=>'shop-map-'+id)])$(id).hidden=true;}
   game.style.setProperty('--aspect','1.65');onUpdateSceneChanged();
-  offlineTrackUI=await openOfflineTrack(game,{player,mode:admission.mode,venue,accountKey:window.MMC_ACCOUNT_UID,
-   onPhase:phase=>window.MMCMenu.setScene(phase),
+  offlineTrackUI=await openOfflineTrack(game,{player,mode:admission.mode,venue,updateResume,accountKey:window.MMC_ACCOUNT_UID,
+   onPhase:phase=>{window.MMCMenu.setScene(phase);onUpdateSceneChanged();},
    // A run reads the visit's workshop snapshot; no offline race mutation.
    readService:()=>service,drawDriverCarPreview,
    maccasWallet:maccas?{
@@ -1445,7 +1434,7 @@ $('scrut-guest').addEventListener('click',()=>chooseTrackMode('guest'));
 $('scrut-retry').addEventListener('click',()=>void loadScrutineering());
 $('scrut-change').addEventListener('click',()=>{if(scene==='scrutineering'&&trackCheck.signed&&!trackCheck.pending){resetTrackVisit();void loadScrutineering();}});
 $('scrut-sign').addEventListener('click',()=>void signTrack());
-$('scrut-rules-accept').addEventListener('change',()=>{if(scene==='scrutineering'&&!trackCheck.pending&&trackCheck.mode==='driver'&&trackCheck.data?.rulesAccepted!==true){trackCheck.rulesChecked=$('scrut-rules-accept').checked;renderTrackCheck();}});
+
 $('scrut-rules-open').addEventListener('click',()=>{
  if(scene!=='scrutineering'||trackCheck.pending)return;
  $('track-rules-version').textContent='Rules version '+window.MMCAccount.trackRulesVersion;
@@ -1453,11 +1442,6 @@ $('scrut-rules-open').addEventListener('click',()=>{
  $('track-rules-dialog').showModal();$('track-rules-close').focus({preventScroll:true});
 });
 $('track-rules-close').addEventListener('click',()=>$('track-rules-dialog').close());
-$('driver-name-input').addEventListener('input',updateDriverNameControls);
-$('driver-name-confirm').addEventListener('change',updateDriverNameControls);
-$('driver-name-create').addEventListener('click',()=>void signTrack(true));
-$('driver-name-close').addEventListener('click',()=>{if(!trackCheck.pending)$('driver-name-dialog').close();});
-$('driver-name-dialog').addEventListener('cancel',event=>{if(trackCheck.pending)event.preventDefault();});
 $('track-exit').addEventListener('click',()=>{
  if(scene==='track-map'&&!busy&&!buttonTimer&&!$('racetrack-dialog').open)show('map');
 });
@@ -1474,34 +1458,33 @@ function press(on){if(scene!=='map'||busy)return;home.dataset.down=String(on);ho
 home.addEventListener('pointerdown',()=>press(true));home.addEventListener('pointercancel',()=>press(false));home.addEventListener('pointerleave',()=>{if(!buttonTimer)press(false)});home.addEventListener('pointerenter',e=>{if(e.pointerType==='mouse'&&!busy)homeImage.src=H+'home-hover.png';});home.addEventListener('pointerup',()=>{if(!buttonTimer)press(false)});home.addEventListener('click',()=>{if(scene!=='map'||busy||buttonTimer)return;press(true);buttonTimer=setTimeout(()=>{buttonTimer=0;press(false);show('garage');if(licenceLicensed)drive(GARAGE.offscreenX,GARAGE.parkX,()=>status(''));},140);});
 async function init(){try{state=read();await Promise.all([loadImage(L+'mum-and-dads-garage/garage.png'),loadImage(L+'town-map/town-map.png'),...['idle','hover','pressed'].map(n=>loadImage(H+'home-'+n+'.png')),...cars.map(async c=>{let im=await loadImage(C+c.file);c.body=crop(im,0,0,635,280,c.checker);c.tire=crop(im,...c.wheel,c.checker);prepareFrontPose(c,im);})]);if(!state)for(const c of cars)$('choices').append(makeCarCard(c,'Choose',()=>beginTransmission(c)));if(state){selected=cars.find(c=>c.id===state.id);await refreshLicence();if(state.transmission)show('garage');else beginTransmission(selected)}else{show('choose');status('')}}catch(e){status(e.message+' — refresh to retry.');console.error(e)}}
 
-/* Auto-update: fetch only a tiny release manifest every five seconds in safe menus.
-   Download the new entry point/script only after detecting a newer version.
-   Patch releases refresh automatically; feature/major releases offer an explicit relog. */
-const UPDATE_POLL_MS=5000, MAJOR_REMINDER_MS=5*60*1000, UPDATE_SCENE_KEY='mmc-update-return-scene:'+window.MMC_ACCOUNT_UID,UPDATE_TOTE_KEY='mmc-update-return-tote:'+window.MMC_ACCOUNT_UID;
-let lastUpdateCheck=-Infinity,checkingUpdate=false,updateReady=false,checkingController=null,pendingMajor=null,majorSnooze=null,relogInProgress=false;
-const heldPointers=new Set(),heldKeys=new Set();
-window.addEventListener('pointerdown',e=>{heldPointers.add(e.pointerId);},true);
-for(const type of ['pointerup','pointercancel'])window.addEventListener(type,e=>{heldPointers.delete(e.pointerId);},true);
-window.addEventListener('keydown',e=>{heldKeys.add(e.code||e.key);},true);
-window.addEventListener('keyup',e=>{heldKeys.delete(e.code||e.key);},true);
-window.addEventListener('blur',()=>{heldPointers.clear();heldKeys.clear();});
-document.addEventListener('visibilitychange',()=>{heldPointers.clear();heldKeys.clear();if(document.hidden)checkingController?.abort();});
+/* Auto-update: lightweight manifest polling in every screen. A running or
+   paused race is protected; menus, settings, lobbies and settled rewards are
+   eligible. Transactions finishing in the background are allowed to complete. */
+const UPDATE_POLL_MS=5000, UPDATE_SCENE_KEY='mmc-update-return-scene:'+window.MMC_ACCOUNT_UID,UPDATE_TOTE_KEY='mmc-update-return-tote:'+window.MMC_ACCOUNT_UID,UPDATE_RACE_KEY='mmc-update-race:'+window.MMC_ACCOUNT_UID;
+let lastUpdateCheck=-Infinity,checkingUpdate=false,updateReady=false,checkingController=null,updateStarted=false;
 function isNewerVersion(candidate,current){const pattern=/^\d+\.\d+\.\d+$/;if(!pattern.test(candidate)||!pattern.test(current))return false;const a=candidate.split('.').map(Number),b=current.split('.').map(Number);for(let i=0;i<3;i++){if(a[i]!==b[i])return a[i]>b[i];}return false;}
-function isSmallPatch(candidate,current){return isNewerVersion(candidate,current)&&candidate.split('.').slice(0,2).join('.')===current.split('.').slice(0,2).join('.');}
-function isUpdateMenu(){return ['garage','map','choose','collection','parts','service','shop','track-map','scrutineering'].includes(scene);}
-function onUpdateSceneChanged(){if(!isUpdateMenu())checkingController?.abort();}
-function canPoll(){return !document.hidden&&navigator.onLine!==false&&!busy&&!buttonTimer&&!window.MMCTrack?.isBusy?.()&&isUpdateMenu();}
-function safeToUpdate(relog=false){const dialog=document.querySelector('dialog[open]');return canPoll()&&(!dialog||(relog&&dialog.id==='major-update-dialog'))&&(relog||!window.MMCInput?.isBusy())&&!window.MMCMenu.isOpen()&&!heldPointers.size&&!heldKeys.size;}
-function updateDialog(){return $('major-update-dialog');}
-function majorDeferred(version){return majorSnooze?.version===version&&Date.now()<majorSnooze.until;}
+function activeRace(){return scene==='race'||scene==='racing'||(scene==='offline-track'&&($('mmc-shell').dataset.scene==='race'||offlineTrackUI?.isRaceActive?.()));}
+function onUpdateSceneChanged(){
+ if(activeRace()){checkingController?.abort();return;}
+ if(updateStarted){lastUpdateCheck=-Infinity;queueMicrotask(checkForUpdate);}
+}
+function canPoll(){return !document.hidden&&navigator.onLine!==false&&!activeRace();}
+function safeToUpdate(){return canPoll()&&!busy&&!licenceLoading&&!licenceIssueBusy&&!window.MMCTrack?.isBusy?.()&&!offlineTrackUI?.isUpdateBusy?.();}
 function makeUpdateUrl(version){const url=new URL('index.html',location.href);url.searchParams.set('v',version);url.searchParams.set('_reload',String(Date.now()));return url;}
-function saveForUpdate(){if(state){try{localStorage.setItem(SAVE,JSON.stringify(state));}catch{return false;}}try{sessionStorage.setItem(UPDATE_SCENE_KEY,typeof serviceOrigin!=='undefined'&&serviceOrigin==='track-map'&&['service','shop'].includes(scene)?'track-map':scene);if(scene==='parts')sessionStorage.setItem(UPDATE_TOTE_KEY,partCategory);}catch{}return true;}
-function offerMajor(version){pendingMajor=version;$('major-update-message').textContent='V'+version+' is ready. Relog to start the new version.';$('major-update-status').textContent='';updateDialog().showModal();}
-function deferMajor(){if(relogInProgress)return;if(pendingMajor)majorSnooze={version:pendingMajor,until:Date.now()+MAJOR_REMINDER_MS};pendingMajor=null;updateDialog().close();}
-async function relogMajor(){if(relogInProgress||!pendingMajor)return;if(!safeToUpdate(true)){$('major-update-status').textContent='Reconnect and try again when the game is ready.';return;}if(!saveForUpdate()){$('major-update-status').textContent='Could not save progress. Try again before relogging.';return;}relogInProgress=true;updateReady=true;$('major-update-relog').disabled=true;$('major-update-later').disabled=true;$('major-update-status').textContent='Relogging…';try{await window.MMCAccount.relogForUpdate(makeUpdateUrl(pendingMajor).href);}catch(error){relogInProgress=false;updateReady=false;$('major-update-relog').disabled=false;$('major-update-later').disabled=false;$('major-update-status').textContent='Could not relog. Check your connection and try again.';}}
-function bindMajorPrompt(){$('major-update-later').addEventListener('click',deferMajor);$('major-update-relog').addEventListener('click',relogMajor);updateDialog().addEventListener('cancel',event=>{event.preventDefault();deferMajor();});}
+function saveForUpdate(){
+ if(state){try{localStorage.setItem(SAVE,JSON.stringify(state));}catch{return false;}}
+ try{
+  const race=scene==='offline-track'?offlineTrackUI?.getUpdateResume?.():null;
+  if(race)sessionStorage.setItem(UPDATE_RACE_KEY,JSON.stringify(race));else sessionStorage.removeItem(UPDATE_RACE_KEY);
+  const destination=scene==='offline-track'?(race?.venue==='strip'&&!race?.licenceTest?'track-map':race?.licenceTest?'vic-roads':'map'):serviceOrigin==='track-map'&&['service','shop'].includes(scene)?'track-map':scene;
+  sessionStorage.setItem(UPDATE_SCENE_KEY,destination);
+  if(scene==='parts')sessionStorage.setItem(UPDATE_TOTE_KEY,partCategory);
+ }catch{return false;}
+ return true;
+}
 async function checkForUpdate(){
- if(checkingUpdate||updateReady||pendingMajor||!canPoll()||performance.now()-lastUpdateCheck<UPDATE_POLL_MS)return;
+ if(checkingUpdate||updateReady||!canPoll()||performance.now()-lastUpdateCheck<UPDATE_POLL_MS)return;
  checkingUpdate=true;lastUpdateCheck=performance.now();
  const controller=new AbortController(),timeout=setTimeout(()=>controller.abort(),12000);
  checkingController=controller;
@@ -1510,7 +1493,7 @@ async function checkForUpdate(){
   const result=await fetch(manifest,{cache:'no-store',signal:controller.signal});
   if(!result.ok)return;
   const {version}=await result.json();
-  if(typeof version!=='string'||!isNewerVersion(version,VERSION)||!safeToUpdate()||majorDeferred(version))return;
+  if(typeof version!=='string'||!isNewerVersion(version,VERSION)||!safeToUpdate())return;
   const url=new URL('index.html',location.href);url.searchParams.set('_update',String(Date.now()));
   const response=await fetch(url,{cache:'no-store',signal:controller.signal});
   if(!response.ok||!safeToUpdate())return;
@@ -1520,23 +1503,34 @@ async function checkForUpdate(){
   const script=Array.from(doc.querySelectorAll('script[src]')).find(s=>s.getAttribute('src')===expected);
   let entry=null;try{entry=JSON.parse(doc.getElementById('game-entry')?.textContent||'null')}catch{}
   if(!script&&entry!==expected)return;
-  const asset=new URL(expected,url);
-  const assetResponse=await fetch(asset,{cache:'no-store',signal:controller.signal});
+  const assetResponse=await fetch(new URL(expected,url),{cache:'no-store',signal:controller.signal});
   if(!assetResponse.ok||!(await assetResponse.text()).includes("VERSION='"+version+"'"))return;
-  if(!safeToUpdate())return;
-  if(!isSmallPatch(version,VERSION)){offerMajor(version);return;}
-  if(!saveForUpdate())return;
+  if(!safeToUpdate()||!saveForUpdate())return;
   updateReady=true;
   location.replace(makeUpdateUrl(version).href);
  }catch(e){if(e.name!=='AbortError')console.debug('Update check deferred:',e);}
  finally{clearTimeout(timeout);checkingUpdate=false;checkingController=null;}
 }
 function startAutoUpdate(){
- bindMajorPrompt();
- setInterval(checkForUpdate,UPDATE_POLL_MS);
- document.addEventListener('visibilitychange',()=>{if(!document.hidden){lastUpdateCheck=-Infinity;checkForUpdate();}});
+ updateStarted=true;setInterval(checkForUpdate,UPDATE_POLL_MS);
+ document.addEventListener('visibilitychange',()=>{if(document.hidden)checkingController?.abort();else{lastUpdateCheck=-Infinity;checkForUpdate();}});
  window.addEventListener('online',()=>{lastUpdateCheck=-Infinity;checkForUpdate();});
  checkForUpdate();
 }
-function restoreUpdateScene(){try{const previous=sessionStorage.getItem(UPDATE_SCENE_KEY);sessionStorage.removeItem(UPDATE_SCENE_KEY);const tote=sessionStorage.getItem(UPDATE_TOTE_KEY);sessionStorage.removeItem(UPDATE_TOTE_KEY);if(previous==='parts')requestedPartCategory=tote||'';if(state&&validTransmission(state.transmission)&&(previous==='map'||previous==='collection'||previous==='parts'||previous==='service'||previous==='shop'||previous==='track-map'||previous==='scrutineering'))show(previous);}catch{}}
-init().then(()=>{restoreUpdateScene();startAutoUpdate();});
+async function restoreUpdateScene(){
+ try{
+  const previous=sessionStorage.getItem(UPDATE_SCENE_KEY),race=JSON.parse(sessionStorage.getItem(UPDATE_RACE_KEY)||'null'),tote=sessionStorage.getItem(UPDATE_TOTE_KEY);
+  for(const key of [UPDATE_SCENE_KEY,UPDATE_RACE_KEY,UPDATE_TOTE_KEY])sessionStorage.removeItem(key);
+  if(!state||!validTransmission(state.transmission))return;
+  if(!licenceLicensed){
+   if(remindExistingPlayer())return;
+   if(previous==='vic-roads'||race?.licenceTest)openLicenceCentre();
+   return;
+  }
+  if(previous==='vic-roads'||race?.licenceTest){openLicenceCentre();return;}
+  if(previous==='parts')requestedPartCategory=tote||'';
+  if(['map','collection','parts','service','shop','track-map','scrutineering'].includes(previous))show(previous);
+  if(race&&['cash-days','maccas'].includes(race.venue)){show('map');await enterOfflineTrack(race.venue,race);}
+ }catch(e){console.warn('Update scene could not be restored:',e);}
+}
+init().then(async()=>{await restoreUpdateScene();startAutoUpdate();});
