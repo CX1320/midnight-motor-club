@@ -48,3 +48,33 @@ for(const autoRatios of [[180,100],[248,148,100],[500,50],[151,150,149]]){
  assert.equal(high(1,.15).targetGear,null);
 }
 console.log('Lift, brake, locked wheel, high-speed holds and custom auto tests passed.');
+
+// Repeated lift and reapplication during a high-power VX launch. This
+// approximates the recorded 4th-gear excursions with a known test build.
+// V1.13.7 requested fourth on all three lifts, even at ~20 mph.
+{
+ const {spec,initial}=buildOfflineStarter({modelId:'01',engineId:'coyote',work:{diffRatio:[330]},
+  transmission:'automatic',mode:'guest',plate:'TST-001',laneId:'left',track:MACCAS_TRACK});
+ let state=initialRaceSimulation(spec,initial);
+ function runPedal(throttle,ticks){
+  for(let i=0;i<ticks;i++){
+   state=advanceRaceSimulation(spec,state,normalizeLocalControls({throttle,footBrake:0}),.05);
+   assert.equal(state.phase,'running');
+   const p=state.powertrain;
+   assert((p.targetGear??p.gear)<=2,'Unexpected high gear during launch at '+state.clockS);
+   if(!throttle)assert.equal(p.targetGear,null,'Shift on lift at '+state.clockS);
+  }
+ }
+ // Counts are 50 ms steps. First remains available after the first two
+ // lifts. By the third recovery, road speed requires staying in second.
+ for(const [powered,coast,expected] of [[64,23,1],[36,20,1],[54,17,2]]){
+  runPedal(1,powered);
+  assert.equal(state.powertrain.gear,2);
+  assert(state.powertrain.driveSpin);
+  runPedal(0,coast);
+  assert.equal(state.powertrain.gear,2);
+  runPedal(1,5);
+  assert.equal(state.powertrain.gear,expected);
+ }
+ console.log('VX repeated wheelspin recovery passed without hunting through third and fourth.');
+}
