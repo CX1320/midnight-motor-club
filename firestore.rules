@@ -228,11 +228,11 @@ service cloud.firestore {
       }[id];
     }
     function repStake(x,y) {
-      let n = x == 0 ? 0 : int(x*0.01*(2.0/(1.0+float(y)/x))+0.5);
+      let n = x == 0 ? 0 : int(x * 0.01 * (2.0 / (1.0 + float(y) / x)) + 0.5);
       return x == 0 ? 0 : (n < 1 ? 1 : n);
     }
     function repPenalty(x,half) {
-      let n = int(x*(half/200.0)+0.5);
+      let n = int(x * (half / 200.0) + 0.5);
       return x == 0 || half == 0 ? 0 : (n < 1 ? 1 : n);
     }
     function repResult(x,y,won,lost,half) {
