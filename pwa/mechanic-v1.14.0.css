@@ -1,0 +1,93 @@
+/* MMC workshop — rendered location art plus original physical job instruments. */
+#mechanic-map .map-shop-bubble{font-style:normal}
+.mech-map-spanner{display:block;position:relative;width:18%;height:61%;border-radius:36% 36% 24% 24%;transform:rotate(42deg);background:linear-gradient(90deg,#7c8185 0%,#eaf2f5 26%,#c7d0d3 54%,#59636c 100%);box-shadow:0 .13cqw .23cqw #000}
+.mech-map-spanner:before,.mech-map-spanner:after{content:"";position:absolute;left:50%;transform:translateX(-50%);width:220%;aspect-ratio:1;border:.24cqw solid #d4dadb;border-radius:50%;background:#253139;box-shadow:inset 0 .1cqw .2cqw #111}
+.mech-map-spanner:before{top:-4%;clip-path:polygon(0 0,33% 0,33% 43%,67% 43%,67% 0,100% 0,100% 100%,0 100%)}
+.mech-map-spanner:after{bottom:-2%;width:170%;border-width:.22cqw}
+#mechanic[hidden],#mechanic-map[hidden]{display:none!important}
+#mechanic{position:absolute;inset:0;z-index:4;isolation:isolate;display:flex;flex-direction:column;gap:1.15cqw;padding:2.3cqw 3.1cqw 2cqw;overflow:auto;color:#f6f8fb;background:transparent;font-family:inherit;--mech-line:#a0b9c02d;--mech-accent:#f1bd65;--mech-green:#86d9ad}
+#mechanic:before{content:"";position:absolute;inset:0;background:linear-gradient(90deg,#071014d9 0%,#08111680 52%,#0a11151c 100%),linear-gradient(0deg,#04090cc4,transparent 40%);z-index:-1;pointer-events:none}
+.mech-head{display:flex;align-items:center;justify-content:space-between;gap:1cqw;flex:none}
+.mech-head h1{font-size:clamp(20px,3.25cqw,48px);font-weight:800;letter-spacing:-.035em;line-height:1;margin:0;text-shadow:0 3px 16px #000}
+.mech-head p{font-size:clamp(9px,1.15cqw,15px);letter-spacing:.14em;text-transform:uppercase;color:#bfd1d5;font-weight:650;margin:.4cqw 0 0}
+#mechanic button{font:inherit;touch-action:manipulation;color:#eef6f7;cursor:pointer;border:1px solid #829aa147;border-radius:7px;background:linear-gradient(180deg,#35474e,#19272d);box-shadow:inset 0 1px #dbe8e519;transition:background .12s,border-color .12s,transform .12s;min-height:34px;padding:.7cqw 1.1cqw}
+#mechanic button:hover,#mechanic button:focus-visible,#mechanic button.mmc-controller-hover{border-color:#ffd08a;outline:2px solid #ffd08a;outline-offset:2px;background:#37454c}
+#mechanic button:active{transform:scale(.97)}
+#mechanic button:disabled{opacity:.55;cursor:default;transform:none}
+#mechanic-back{font-size:clamp(12px,1.3cqw,18px)!important;white-space:nowrap;background:#132027b8!important}
+.mech-console{width:min(59%,670px);min-width:0;max-height:100%;padding:1.5cqw;border:1px solid var(--mech-line);border-radius:12px;background:linear-gradient(145deg,#17262cf5,#0b151be8);box-shadow:0 12px 32px #0006,inset 0 1px #ffffff0b;backdrop-filter:blur(12px);overflow:auto;flex:none;display:flex;flex-direction:column;gap:.9cqw}
+#mechanic[data-working="true"] .mech-console{width:min(73%,850px)}
+.mech-intro h2,.mech-work-heading h2{font-size:clamp(19px,2.2cqw,32px);margin:0;font-weight:750;letter-spacing:-.025em}
+.mech-intro p,.mech-description,.mech-hint,.mech-footer-note{font-size:clamp(11px,1.14cqw,16px);line-height:1.35;color:#aebfc5;margin:.35cqw 0 0}
+.mech-jobs{display:grid;gap:.65cqw}
+#mechanic .mech-job{display:flex;align-items:center;min-height:48px;gap:1cqw;text-align:left;padding:.75cqw 1cqw;background:linear-gradient(110deg,#23363d,#1a292ee6)}
+.mech-job-copy{flex:1;display:grid;gap:3px}
+.mech-job-copy strong{font-size:clamp(13px,1.65cqw,23px);font-weight:700}
+.mech-job-copy small{font-size:clamp(10px,1.02cqw,14px);color:#a7bcc4}
+.mech-job>b,.mech-work-heading>strong{font-size:clamp(15px,2.0cqw,25px);color:var(--mech-accent);font-variant-numeric:tabular-nums}
+.mech-icon{flex:none;width:clamp(30px,3.5cqw,48px);height:clamp(30px,3.5cqw,48px);display:grid;place-items:center;background:#0c161b;border-radius:7px;border:1px solid #708b933d;position:relative}
+.mech-icon i{display:block;position:relative;width:55%;height:55%}
+.mech-icon-wheel i,.mech-icon-tyre i{border:4px solid #798a90;border-radius:50%;background:repeating-conic-gradient(#596e75 0deg 12deg,#15242a 12deg 70deg);box-shadow:0 0 0 2px #29353b}
+.mech-icon-tyre i{border:6px dashed #9ba4a5;background:#27373b;border-radius:35%}
+.mech-icon-oil i{background:linear-gradient(90deg,#6c777a,#dae1db,#637378);border-radius:20%;height:62%}
+.mech-icon-oil i:before{content:"";position:absolute;left:10%;right:10%;top:-16%;height:14%;background:#dfb260;border-radius:15%}
+.mech-icon-electric i{background:#f0bb63;clip-path:polygon(53% 0,10% 57%,43% 57%,31% 100%,92% 39%,57% 39%,70% 0)}
+.mech-receipt{display:flex;justify-content:space-between;align-items:center;font-size:clamp(11px,1.3cqw,17px);color:#aee6c0;border:1px solid #96e4b745;background:#16382b88;border-radius:6px;padding:.55cqw .85cqw}
+.mech-receipt strong{font-size:clamp(14px,1.7cqw,22px)}
+.mech-work-heading{display:flex;align-items:center;justify-content:space-between;gap:10px}
+.mech-work-heading small{font-size:clamp(10px,1cqw,13px);color:#b0c2ca;text-transform:uppercase;letter-spacing:.07em}
+.mech-progress{height:4px;background:#edf7fc1a;border-radius:5px;overflow:hidden}
+.mech-progress i{height:100%;display:block;background:linear-gradient(90deg,#f1b657,#f8dca0);transition:width .2s}
+.mech-task{border:1px solid #7e979e28;border-radius:9px;background:linear-gradient(155deg,#15242a,#0b151a);padding:1.1cqw;min-height:0;display:grid;gap:1cqw}
+.mech-task-heading{display:flex;align-items:center;justify-content:space-between;gap:7px;font-size:clamp(12px,1.4cqw,19px)}
+.mech-task-heading span{font-size:clamp(11px,1.18cqw,16px);color:#b8c9cb;text-align:right}
+.mech-task-heading b{color:var(--mech-accent)}
+.mech-reading{display:flex;flex-direction:column;align-items:center;min-width:90px;line-height:1.05;padding:7px 10px;border:1px solid #8bafb440;border-radius:6px;box-shadow:inset 0 4px 9px #0009;background:#061517}
+.mech-reading strong{font-size:clamp(22px,3.2cqw,43px);font-variant-numeric:tabular-nums;color:#e3facf;letter-spacing:.04em}
+.mech-reading span{font-size:clamp(10px,1cqw,13px);color:#9bb8ab}
+.mech-adjust{display:flex;align-items:center;justify-content:space-between;gap:1cqw}
+.mech-adjust-buttons{display:flex;gap:.7cqw;align-items:center}
+#mechanic .mech-step{min-width:44px;font-size:clamp(18px,2.3cqw,30px);font-weight:bold;line-height:1}
+#mechanic .mech-primary{background:linear-gradient(#efc17c,#a86e30);color:#0f151a;font-weight:750;border-color:#efc17c}
+#mechanic .mech-primary:hover,#mechanic .mech-primary:focus-visible{background:#ffda95}
+#mechanic .mech-danger{background:#702b2c;border-color:#bb5551}
+.mech-tool{height:clamp(21px,3.8cqw,50px);display:flex;align-items:center;justify-content:center}
+.mech-tool i{width:56%;height:32%;background:linear-gradient(#f2f4f2,#9ba9ac 38%,#505e62 63%,#b7c0c0);position:relative;border-radius:5px}
+.mech-tool i:before{content:"";position:absolute;left:-21%;top:-100%;width:24%;aspect-ratio:2.1;border:2px solid #58676b;border-radius:13px;background:repeating-linear-gradient(90deg,#172429 0 3px,#35434a 3px 5px)}
+.mech-tool span{width:10%;aspect-ratio:1;border:clamp(4px,.7cqw,10px) solid #aebbbd;border-radius:50%;background:#111c22;box-shadow:inset 0 0 0 2px #33464c}
+.mech-wheel{position:relative;margin:auto;width:clamp(135px,22cqw,290px);aspect-ratio:1;border-radius:50%;border:clamp(9px,2cqw,26px) solid #182027;background:repeating-conic-gradient(from 15deg,#344044 0 10deg,#a3adb0 10deg 20deg,#5a6567 20deg 30deg,#111d21 30deg 72deg);box-shadow:0 0 0 2px #687b83,inset 0 0 12px #0008}
+.mech-hub{position:absolute;inset:31%;border:2px solid #8c9b9d;border-radius:50%;background:radial-gradient(#8a9594,#293b41 70%);box-shadow:0 0 5px #000}
+#mechanic .mech-bolt{position:absolute;display:grid;place-items:center;min-height:0;width:21%;aspect-ratio:1;padding:0;border-radius:50%;font-size:clamp(12px,1.7cqw,22px);background:linear-gradient(#8a989a,#304047);border:2px solid #35454e;font-weight:800;transform:translate(-50%,-50%)}
+#mechanic .mech-bolt:active{transform:translate(-50%,-50%) scale(.92)}
+.mech-bolt.bolt-0{top:16%;left:50%}.mech-bolt.bolt-1{top:40%;left:82%}.mech-bolt.bolt-2{top:78%;left:70%}.mech-bolt.bolt-3{top:78%;left:30%}.mech-bolt.bolt-4{top:40%;left:18%}
+#mechanic .mech-bolt.next{outline:3px solid var(--mech-accent);box-shadow:0 0 12px #f3c06a88}
+#mechanic .mech-bolt.checked{background:#235238;color:#9df0b7;opacity:.85;border-color:#86d9ad}
+.mech-three{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:1cqw}
+#mechanic .mech-part{display:flex;flex-direction:column;justify-content:center;align-items:center;gap:10px;padding:12px 5px;font-size:clamp(12px,1.6cqw,21px)}
+.mech-filter{width:40%;height:clamp(31px,5.3cqw,73px);border:1px solid #738587;background:repeating-linear-gradient(90deg,#516971 0 3px,#738b92 3px 5px,#344951 5px 7px);border-radius:50% 50% 12% 12% / 13% 13% 6% 6%;box-shadow:inset 0 -6px #283a40,inset 0 5px #b3bfc0}
+.mech-oil-gauge{position:relative;height:clamp(25px,3.7cqw,55px);padding:5px;background:#091214;border:1px solid #657d80;border-radius:6px}
+.mech-gauge{height:100%;width:100%;border:1px solid #8c7956;border-radius:4px;background:repeating-linear-gradient(90deg,#293239 0 1px,transparent 1px 8.333%)}
+.mech-gauge i{display:block;width:var(--fill);height:100%;transition:width .15s;background:linear-gradient(#f0c473,#a3611e 70%,#6e451e);box-shadow:inset 0 2px #ffe1aa}
+.mech-oil-tick{position:absolute;top:3px;bottom:3px;left:var(--target);width:2px;background:#f4f6f0;box-shadow:0 0 7px #fff}
+.mech-oil-tick span{position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);background:#152328;color:white;font-size:9px;padding:2px 3px;letter-spacing:.1em}
+.mech-tyres{display:grid;grid-template-columns:1fr 1fr;gap:.65cqw}
+.mech-tyre{display:flex;justify-content:space-between;align-items:center;gap:5px;background:#26373f;border:1px solid #60717b50;border-radius:5px;padding:.7cqw;font-size:clamp(11px,1.2cqw,17px)}
+.mech-tyre.active{border-color:#efbb6a;color:#ffdfab}
+.mech-tyre.checked{border-color:#5fac88;color:#92e9b0}
+.mech-tyre strong{font-size:clamp(14px,1.6cqw,21px)}
+.mech-circuits{display:grid;gap:.65cqw}
+.mech-circuit{display:grid;grid-template-columns:minmax(0,1fr) auto auto;gap:6px;align-items:center;border:1px solid #677d8242;background:#23343b;padding:.65cqw;border-radius:6px}
+.mech-circuit div{display:grid;gap:3px;font-size:clamp(11px,1.25cqw,17px)}
+.mech-circuit small{color:#d7bd8e;font-size:clamp(9px,.95cqw,13px)}
+.mech-fuse{position:relative;width:46%;height:clamp(23px,3.5cqw,45px);border-radius:4px;background:#ba555d;box-shadow:inset 0 2px #ffffff33;border:1px solid #ffffff3f;margin-bottom:8px}
+.mech-fuse:after{content:"";position:absolute;top:100%;left:15%;right:15%;height:10px;background:linear-gradient(90deg,#aeb9ba 0 27%,transparent 27% 73%,#aeb9ba 73%)}
+.mech-fuse.fuse-15{background:#4b89c7}.mech-fuse.fuse-20{background:#d6a34e}
+.mech-passed{text-align:center;display:grid;justify-items:center;gap:6px;padding:1.2cqw}
+.mech-passed>span{display:grid;place-items:center;width:clamp(34px,4.6cqw,64px);aspect-ratio:1;border-radius:50%;font-size:clamp(22px,3cqw,43px);background:#234a3b;color:#9ee8ba;border:1px solid #81d7a5}
+.mech-passed h3{font-size:clamp(18px,2.25cqw,31px);margin:0}
+.mech-passed p{font-size:clamp(12px,1.3cqw,18px);margin:0;color:#b3c7c9}
+.mech-work-footer{display:flex;align-items:center;justify-content:space-between;gap:7px;flex-wrap:wrap;font-size:clamp(11px,1.1cqw,15px);color:#b3c3c8}
+.mech-message{color:#e9cb94;min-height:1.2em;font-size:clamp(11px,1.2cqw,16px);line-height:1.3;margin:0;max-width:min(73%,850px);text-shadow:0 2px 4px #000}
+.mech-message.error{color:#ffc0aa}
+@media(max-aspect-ratio:1/1){#mechanic{padding:2.8cqw;gap:2cqw;background-position:62% center}#mechanic:before{background:#07101482}.mech-console,#mechanic[data-working="true"] .mech-console{width:100%;padding:2.2cqw;gap:1.5cqw;max-height:none}.mech-message{max-width:100%}.mech-head h1{font-size:clamp(18px,5cqw,30px)}.mech-task{padding:2cqw}.mech-jobs{gap:1.2cqw}}
+@media(prefers-reduced-motion:reduce){#mechanic *,#mechanic button{transition:none!important}}
