@@ -1,0 +1,102 @@
+/* MMC Club Sport presentation. Original art and the approved chrome town-map
+   bar stay intact. Copper highlights on dark glass link the garage/workshop
+   menus without touching the race controls or driving simulation. */
+@font-face{font-family:MMC Display;src:url('fonts/barlow-condensed-bold-italic.woff') format('woff');font-style:italic;font-weight:700;font-display:swap}
+@font-face{font-family:MMC Sans;src:url('fonts/dm-sans-regular.woff') format('woff');font-weight:400;font-display:swap}
+@font-face{font-family:MMC Sans;src:url('fonts/dm-sans-bold.woff') format('woff');font-weight:700 900;font-display:swap}
+:root{--club-amber:#f2b66d;--club-light:#f8ede0;--club-muted:#bdc5ca;--club-ink:#141a1f;--club-rule:#afc1cb30;--club-glass:linear-gradient(140deg,#273138e6,#11191fe8);--club-display:MMC Display,'Arial Narrow',Arial,sans-serif;--club-sans:MMC Sans,system-ui,Arial,sans-serif}
+#mmc-shell:not([data-scene="race"]):not([data-scene="racing"]) #app-bar{font-family:var(--club-sans)}
+#hud{font-family:var(--club-display);font-weight:700;font-style:italic;font-variant-numeric:tabular-nums;letter-spacing:.035em;text-shadow:0 1px 6px #000b}
+#hud #money{color:#fff3df}#hud #rep{color:#e1e7ea}
+#game:is([data-scene="garage"],[data-scene="collection"],[data-scene="choose"],[data-scene="transmission"],[data-scene="parts"],[data-scene="service"],[data-scene="shop"],[data-scene="scrutineering"]){font-family:var(--club-sans)}
+@media(orientation:landscape){#mmc-shell:is([data-scene="garage"],[data-scene="collection"]) #scene-frame::before{background-image:url('../graphics-overhaul/assets/locations/mum-and-dads-garage/garage-v1.9.0.webp')}}
+/* A low-key animated layer below the parked car and functional hotspots. */
+#garage-life{position:absolute;inset:0;pointer-events:none;overflow:hidden}
+#garage-clock-face{position:absolute;left:49.55%;top:35.18%;width:7.15%;height:auto;aspect-ratio:1;transform:translate(-50%,-50%)}
+.garage-light{position:absolute;inset:0;background:radial-gradient(ellipse 32% 17% at 53% 17%,#ffe1aa27,transparent 72%),radial-gradient(ellipse 23% 17% at 52% 82%,#ffbb6f17,transparent 79%);animation:club-lamp 12s ease-in-out infinite alternate;mix-blend-mode:screen;opacity:.58}
+.garage-dust{position:absolute;left:28%;top:18%;width:55%;height:42%;pointer-events:none;overflow:hidden}
+.garage-dust i{position:absolute;left:var(--x);top:var(--y);width:clamp(1px,.18cqw,2px);height:clamp(1px,.18cqw,2px);border-radius:50%;background:#ffe4b4;box-shadow:0 0 4px #f8d39c;opacity:0;animation:club-dust var(--duration,12s) var(--delay,0s) ease-in-out infinite}
+.garage-dust i:nth-child(1){--x:18%;--y:14%;--duration:13s;--delay:-4s}.garage-dust i:nth-child(2){--x:37%;--y:45%;--duration:18s;--delay:-11s}.garage-dust i:nth-child(3){--x:70%;--y:25%;--duration:16s;--delay:-8s}.garage-dust i:nth-child(4){--x:51%;--y:8%;--duration:20s;--delay:-5s}.garage-dust i:nth-child(5){--x:85%;--y:58%;--duration:16s;--delay:-3s}.garage-dust i:nth-child(6){--x:28%;--y:74%;--duration:19s;--delay:-14s}
+@keyframes club-lamp{0%{opacity:.46}100%{opacity:.66}}
+@keyframes club-dust{0%{opacity:0;transform:translate(0,0)}25%{opacity:.32}75%{opacity:.24}100%{opacity:0;transform:translate(3cqw,4cqw)}}
+@media(prefers-reduced-motion:reduce){.garage-light,.garage-dust i{animation:none}.garage-dust{display:none}}
+/* The new background's physical hooks are lower; keep the actual key chain
+   on the hook and keep the existing exit and stock-tote geometry. */
+#keys{left:28%;top:38.7%;width:6.4%;height:9%}
+#garage-hub{position:absolute;top:2.6%;left:2.2%;right:2.2%;z-index:4;display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:center;gap:1.4cqw;padding:clamp(5px,1cqw,14px) clamp(8px,1.5cqw,18px);background:linear-gradient(100deg,#0b1116ec,#1a2226ca 60%,#11181ce8);border:1px solid #e6d5be3d;border-left:3px solid var(--club-amber);box-shadow:0 5px 18px #0006;border-radius:5px;backdrop-filter:blur(5px)}
+.garage-current{min-width:0;display:flex;flex-direction:column;gap:1px}
+.garage-location{font:700 italic clamp(9px,1.2cqw,15px)/1 var(--club-display);letter-spacing:.09em;color:var(--club-amber)}
+#garage-active-name{font:700 italic clamp(14px,2.9cqw,36px)/1 var(--club-display);color:#fff9ee;margin:0;overflow-wrap:anywhere}
+#garage-active-meta{font-size:clamp(9px,1.18cqw,14px);line-height:1.15;color:var(--club-muted)}
+.garage-actions{display:flex;gap:.5cqw;align-items:stretch}
+.garage-actions button{min-height:clamp(30px,4.9cqw,54px);padding:.6em .85em;border:0;border-bottom:2px solid #bbbebc48;background:#141b21b0;color:#eef0ed;font:700 clamp(10px,1.55cqw,18px)/1.15 var(--club-sans);white-space:nowrap;transition:background .15s,color .15s,transform .15s}
+.garage-actions button:not(:disabled):is(:hover,:focus-visible){background:#48525ace;color:#fff4dc;border-bottom-color:var(--club-amber)}
+.garage-actions #garage-town-action{background:linear-gradient(115deg,#e9b66e,#ffd79d);border:0;color:#151b20;font-weight:800;padding-inline:1em;border-radius:2px 5px 5px 2px}
+.garage-actions button:disabled{opacity:.45;cursor:default}
+.garage-actions button:not(:disabled):active{transform:translateY(1px)}
+@container(max-width:450px){#garage-hub{gap:5px;padding:5px 6px}.garage-actions{gap:3px}.garage-actions button{padding:5px 6px;font-size:10px}.garage-actions #garage-town-action{padding-inline:6px}.garage-location{font-size:9px}#garage-active-name{font-size:15px}#garage-active-meta{font-size:9px}}
+/* Collection: car is the centrepiece, selectable owned cars form the side
+   rail. Remove the duplicated parked car behind the collection screen. */
+#game[data-scene="collection"] #car{visibility:hidden}
+#collection{background:linear-gradient(100deg,#10171ce8,#10171c84);padding:2.8% 3%}
+.collection-window{display:grid;grid-template-columns:minmax(0,28%) minmax(0,1fr);grid-template-rows:auto minmax(0,1fr) auto;gap:1.4cqw;padding:1.6cqw;border:1px solid #a7b4bc35;border-top:2px solid var(--club-amber);background:linear-gradient(145deg,#111b24e8,#141b21bc);border-radius:6px;box-shadow:0 14px 35px #0008}
+.collection-header{grid-column:1/-1}
+.collection-header h1,.parts-titlebar h1,.service-titlebar h1,#shop h1,.transmission-window h1,#choose h1,.scrut-content h1{font-family:var(--club-display);font-style:italic;font-weight:700;letter-spacing:.045em;line-height:1;text-transform:uppercase;color:var(--club-light)}
+.collection-header h1,.parts-titlebar h1,.service-titlebar h1,#shop h1,.transmission-window h1{border-left:3px solid var(--club-amber);padding-left:.85cqw}
+.collection-header p{font-size:clamp(10px,1.6cqw,18px);font-variant-numeric:tabular-nums;color:var(--club-muted)}
+#owned-cars{grid-column:1;grid-row:2;min-height:0;overflow:auto;flex-direction:column;gap:1.1cqw;padding:0;scrollbar-width:thin}
+#owned-cars .owned-card,#owned-cars .empty-slot{flex:0 0 auto;min-height:clamp(47px,12cqw,128px);width:100%;padding:.8cqw;gap:.5cqw;border:1px solid #8998a147;border-radius:4px;background:linear-gradient(135deg,#24323bde,#111a20df)}
+#owned-cars .empty-slot{min-height:clamp(38px,7cqw,82px);font-size:clamp(10px,1.55cqw,17px);background:#121a21a0;border-style:dashed;color:var(--club-muted)}
+#owned-cars .owned-card[aria-pressed="true"]{border:1px solid var(--club-amber);border-left:3px solid var(--club-amber);box-shadow:inset 0 0 16px #e8b37212}
+#owned-cars .owned-card canvas{width:94%;max-height:9cqw;flex:none}
+#collection .collection-stage.mmc-menu-screen{grid-column:2;grid-row:2/4;border:1px solid #98adb23a;border-radius:4px;background:linear-gradient(180deg,#101820b8 0%,#1d252b29 40%,#11171ea3 100%),url('../graphics-overhaul/assets/locations/mum-and-dads-garage/garage-v1.9.0.webp') center/cover}
+.preview-details{width:96%;top:5%;left:4%;gap:.7cqw}
+.preview-details h2{font:700 italic clamp(19px,4.4cqw,52px)/1 var(--club-display);letter-spacing:.01em;width:100%;color:#fff3dd;text-shadow:0 2px 12px #000}
+.preview-details .vehicle-plate{padding:.4cqw .9cqw}
+#selected-preview{width:99%;height:67%;right:.5%;bottom:2%;object-position:center bottom}
+.collection-footer{grid-column:1;grid-row:3;justify-content:stretch}
+#collection-select{width:100%;font-size:clamp(11px,1.9cqw,22px);min-height:32px}
+@container(max-width:450px){.collection-window{grid-template-columns:minmax(0,31%) minmax(0,1fr)}#owned-cars .owned-card canvas{max-height:12cqw}.preview-details h2{font-size:19px}.preview-details .vehicle-plate strong{font-size:11px}#selected-preview{height:64%}}
+/* One original workshop visual language across the actual menus. Keep
+   inspection graphics and inventories functional; no ornamental stats. */
+#scene-frame #parts.mmc-menu-screen,#scene-frame #shop.mmc-menu-screen,#scene-frame #service.mmc-menu-screen,#scene-frame #scrutineering.mmc-menu-screen,#scene-frame #choose.mmc-menu-screen,#scene-frame #transmission.mmc-menu-screen{background:radial-gradient(ellipse at 85% 90%,#374149 0%,#1c272e 40%,#10171d 80%)}
+#game[data-scene="service"][data-service-origin="garage"]:not([data-workshop-overlay]) #service.mmc-menu-screen,#game[data-scene="parts"] #parts.mmc-menu-screen{background:linear-gradient(90deg,#0e161de6,#121a22a6),url('../graphics-overhaul/assets/locations/mum-and-dads-garage/garage-v1.9.0.webp') center/cover}
+#game[data-scene="service"]:not([data-workshop-overlay]) .service-vehicle{background:radial-gradient(ellipse at 50% 90%,#74818a53 0%,#19232ae8 62%);border:1px solid #aabdc13d;border-radius:5px}
+#game[data-scene="service"]:not([data-workshop-overlay]) #service-car-name{font:700 italic clamp(15px,2.7cqw,31px)/1.02 var(--club-display);color:var(--club-light)}
+#game[data-scene="service"]:not([data-workshop-overlay]) .inspection-gauges button{grid-template-rows:minmax(0,1fr) auto;gap:1px;padding:.4cqw;border-bottom:1px solid #747e8280;border-radius:3px}
+#game[data-scene="service"]:not([data-workshop-overlay]) .inspection-gauges button::after{content:attr(title);font:700 clamp(7px,1.15cqw,13px)/1.1 var(--club-sans);color:#d6e0df;white-space:normal;text-align:center}
+#game[data-scene="service"]:not([data-workshop-overlay]) .inspection-gauges button[aria-pressed="true"]{border:1px solid var(--club-amber);background:#f3bc7216}
+#game[data-scene="service"]:not([data-workshop-overlay]) #inspect-vehicle{border:0;background:transparent}
+#game[data-scene="service"]:not([data-workshop-overlay]) #inspect-vehicle[aria-pressed="true"]{box-shadow:none}
+#game:not([data-workshop-overlay]) :is(.service-diagnosis,.parts-browser,.shop-browser,.parts-details,.shop-footer,#service-supplies){border:1px solid #a9bac440;border-radius:4px;background:var(--club-glass);box-shadow:inset 0 1px #ffffff08}
+:is(.service-diagnosis,.parts-column,.shop-column)>h2{background:#10191fbe;border-bottom:1px solid var(--club-rule);font-family:var(--club-display);font-style:italic;letter-spacing:.05em;text-transform:uppercase;color:var(--club-light);font-size:clamp(12px,2cqw,23px)}
+#service-target-name{color:#f7d8ad;font-weight:700}
+.parts-row{border-left:2px solid transparent;border-bottom:1px solid #91a5b324;color:#e9eef0;font-weight:400}
+.parts-row:hover,.parts-row:focus-visible{background:#35434b80}
+.parts-row[aria-pressed="true"]{border-left-color:var(--club-amber);background:linear-gradient(90deg,#be8f4e37,#252f3a65);color:#ffe8c9;font-weight:700}
+.parts-count{font-variant-numeric:tabular-nums;color:#e1cda9}
+#game :is(#collection-select,#transmission-confirm,#shop-buy,#part-fit,#scrut-sign,#garage-town-action):not(:disabled){background:linear-gradient(110deg,#ffd8a2,#d29b57);color:#172027;border:1px solid #f7d4a165;font-weight:800;border-radius:4px}
+#game :is(#collection-back,#parts-back,#service-back,#shop-back,#scrutineering-back){border:1px solid #9baeb754;background:#19232cb8;border-radius:50%;color:#eef0ed;font-weight:400}
+#game :is(#service-actions button,#pit-parts,#fitted-parts,#scrut-driver,#scrut-guest,#scrut-change,#scrut-pits,#scrut-retry,.transmission-options button,.transmission-actions #transmission-back){background:linear-gradient(135deg,#46545be3,#19272fe6);border:1px solid #a8b2b14d;border-radius:4px;font-family:var(--club-sans)}
+#game :is(#scrut-driver,#scrut-guest,.transmission-options button)[aria-pressed="true"]{background:linear-gradient(135deg,#9d6d313d,#242c31);border:1px solid var(--club-amber);box-shadow:inset 0 -2px var(--club-amber);color:#ffdfaa}
+#choose .choice,.transmission-window{background:var(--club-glass);border-color:#a4b3b33d;border-radius:5px}
+#choose .choice{border-top:2px solid #b7bdba5d}
+#choose .choice:hover{border-top-color:var(--club-amber)}
+#scrutineering .scrut-row{background:linear-gradient(100deg,#202b33ba,#111a21b8);border:1px solid #a5b1b232;border-radius:4px}
+#scrutineering .scrut-row[data-state="checking"]{border-color:#ffd678}
+#scrutineering .scrut-footer{background:#111a22ec;border-color:#9ba9af3b}
+#options-panel{background:linear-gradient(145deg,#27333ce8,#111921f7);border:1px solid #a7b7bf60;border-top:2px solid var(--club-amber);backdrop-filter:blur(12px);border-radius:4px;box-shadow:0 12px 36px #000a;padding:11px;gap:6px}
+#options-panel button,#volume-control{background:#18242db3;border:1px solid #9aabb442;border-radius:4px;font-family:var(--club-sans)}
+#options-panel button:is(:hover,:focus-visible){border-color:var(--club-amber);color:#ffe1b1}
+#volume-slider{accent-color:var(--club-amber)}
+/* The first-track panel must sit BELOW the map's 113/1086 status strip:
+   landscape crops that duplicate strip, portrait overlays it. */
+#track-checkin-card{top:12.5%;right:3%;width:49%;font-family:var(--club-sans);padding:clamp(5px,.8cqw,10px)}
+#track-checkin-status{font-family:var(--club-display);font-style:italic;font-size:clamp(11px,1.6cqw,20px)}
+#track-next-action{font-size:clamp(10px,1.45cqw,17px);padding:.42em .6em}
+@container(max-width:420px){#track-checkin-card{width:53%;padding:5px}#track-checkin-status{font-size:11px}#track-next-action{font-size:10px}}
+:is(#track-guide-dialog,#licence-dialog,#licence-reminder,#racetrack-dialog,#controls-dialog,#keybind-dialog,#graphics-dialog,#install-dialog,#oil-choice-dialog,#fitted-parts-dialog,#track-rules-dialog){font-family:var(--club-sans)}
+:is(#track-guide-dialog,#licence-dialog,#licence-reminder,#racetrack-dialog,#controls-dialog,#keybind-dialog,#graphics-dialog,#install-dialog,#oil-choice-dialog,#fitted-parts-dialog,#track-rules-dialog) h2{font-family:var(--club-display);font-style:italic;letter-spacing:.035em}
+/* Small-screen signal and primary action are sufficient. Avoid overlapping
+   the track's baked-in timing labels when the map is very short. */
+@container(max-width:420px){#track-checkin-card #track-checkin-copy{display:none}}

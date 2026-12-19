@@ -1,0 +1,38 @@
+import assert from 'node:assert/strict';
+import vm from 'node:vm';
+import {readFileSync,existsSync} from 'node:fs';
+const root=new URL('../',import.meta.url);
+const read=p=>readFileSync(new URL(p,root),'utf8');
+const game=read('graphics-overhaul/game-v1.9.0.js'),html=read('index.html'),css=read('pwa/club-polish-v1.9.0.css');
+const nodes=new Map(),clicks=[],rotations=[];let timers=0,cleared=0;
+const ctx={clearRect(){},save(){},translate(){},rotate(a){rotations.push(a)},beginPath(){},moveTo(){},lineTo(){},stroke(){},restore(){},arc(){},fill(){}};
+function node(id){
+ if(!nodes.has(id))nodes.set(id,{id,hidden:false,disabled:false,textContent:'',dataset:{},events:{},width:144,addEventListener(name,fn){this.events[name]=fn},getContext(){return ctx},click(){clicks.push(id)}});
+ return nodes.get(id);
+}
+const scope={console,Date,Math,$:node,scene:'garage',state:{id:'01',transmission:'manual'},selected:{name:'Holden VX Commodore Executive'},licenceLicensed:true,busy:false,buttonTimer:0,game:{dataset:{}},STARTER_GARAGE:'mum-and-dads-garage',GARAGE_CAPACITIES:{'mum-and-dads-garage':2},ownedStarterCount:()=>1,document:{hidden:false,addEventListener(){}},setInterval(){return ++timers},clearInterval(){cleared++}};
+vm.createContext(scope);const run=s=>vm.runInContext(s,scope);
+run(game.slice(game.indexOf('/* Living garage:'),game.indexOf('function write(){')));
+run('syncGarageLife();renderGarageHub()');
+assert.equal(node('garage-life').hidden,false);assert.equal(node('garage-hub').hidden,false);assert.equal(timers,1);assert.equal(node('garage-active-name').textContent,'Holden VX Commodore Executive');assert.equal(node('garage-active-meta').textContent,'Manual · 1/2 garage spaces');
+run('syncGarageLife()');assert.equal(timers,1,'No duplicate interval on repeated render');
+const before=rotations.length;run('paintGarageClock(new Date(2026,11,19,9,30,15))');assert.equal(rotations.length,before+3,'Three real clock hands');
+node('garage-cars-action').events.click();node('garage-service-action').events.click();node('garage-town-action').events.click();
+assert.deepEqual(clicks,['keys','car-service','sky-exit'],'Every shortcut calls the original hotspot');
+scope.busy=true;run('renderGarageHub()');assert.equal(node('garage-town-action').disabled,true);node('garage-town-action').events.click();assert.equal(clicks.length,3);
+scope.busy=false;scope.licenceLicensed=false;run('renderGarageHub()');assert.equal(node('garage-hub').hidden,true);node('garage-town-action').events.click();assert.equal(clicks.length,3,'Licence lock cannot be bypassed');
+scope.licenceLicensed=true;scope.scene='collection';run('syncGarageLife();renderGarageHub()');assert.equal(node('garage-life').hidden,false);assert.equal(node('garage-hub').hidden,true);
+scope.scene='service';run('syncGarageLife()');assert.equal(node('garage-life').hidden,true);assert.equal(cleared,1);
+scope.game.dataset.workshopOverlay='garage';run('syncGarageLife()');assert.equal(node('garage-life').hidden,false);assert.equal(timers,2);
+delete scope.game.dataset.workshopOverlay;scope.scene='offline-track';run('syncGarageLife()');assert.equal(node('garage-life').hidden,true);assert.equal(cleared,2);
+const prior=rotations.length;run('paintGarageClock()');assert.equal(rotations.length,prior,'No drawing during race');
+scope.scene='garage';scope.document.hidden=true;run('syncGarageLife()');assert.equal(rotations.length,prior,'No clock drawing during hidden tab');
+assert.match(game,/if\(state&&!licenceLicensed/);assert.match(game,/drive\(GARAGE\.parkX,GARAGE\.offscreenX,\(\)=>show\('map'\)\)/);
+assert.match(game,/L\+'mum-and-dads-garage\/garage-v1\.9\.0\.webp'/);assert.match(game,/function garageLayout\(c\)/);
+assert.match(css,/prefers-reduced-motion:reduce/);assert.match(css,/#track-checkin-card\{top:12\.5%/);
+assert.match(css,/#garage-life\{[^}]*pointer-events:none/);
+for(const path of ['graphics-overhaul/assets/locations/mum-and-dads-garage/garage-v1.9.0.webp','pwa/fonts/barlow-condensed-bold-italic.woff','pwa/fonts/dm-sans-regular.woff','pwa/fonts/dm-sans-bold.woff','pwa/fonts/barlow-OFL.txt','pwa/fonts/dm-sans-OFL.txt'])assert.ok(existsSync(new URL(path,root)),path);
+const ids=[...html.matchAll(/\bid="([^"]+)"/g)].map(m=>m[1]);assert.equal(ids.length,new Set(ids).size);
+for(const id of ['garage-life','garage-clock-face','garage-hub','garage-cars-action','garage-service-action','garage-town-action','track-checkin-card'])assert.ok(ids.includes(id));
+assert.match(html,/Midnight Motor Club V1\.9\.0/);assert.match(html,/graphics-overhaul\/game-v1\.9\.0\.js/);assert.equal(JSON.parse(read('release.json')).version,'1.9.0');
+console.log('Garage life: real clock hands, reduced-motion layer, exact original hotspot routing, licence and busy gates, race/hidden pause, actual asset/font presence, track header clearance, unique markup and version passed.');
