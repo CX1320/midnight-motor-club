@@ -1,0 +1,151 @@
+import {resolveFitted} from './performance-catalog.mjs';
+// Offline-only starter calibration. Published dimensions/power/ratios are
+// retained from source-backed anchors. Unknown detailed curves, masses,
+// gearing and mechanical parameters are explicit engineering estimates,
+// NOT factory-measured data. Never use this build to validate public times.
+import {assembleRaceBuild} from './race-build.mjs';
+import {defineRaceSimulation} from './race-simulation.mjs';
+import {MMC_REACTION_WARNING,MMC_REACTION_TIMING,MMC_REACTION_DELAY_S} from './lane-qte.mjs';
+import {defineDragTiming} from './drag-timing.mjs';
+import {defineTrack} from './vehicle-config.mjs';
+import {defineRaceBoundaries} from './race-boundaries.mjs';
+import {defineShutdownCourse} from './shutdown.mjs';
+import {MIN_STAGE_HOLD_S,defineFirstTrackTiming,FIRST_TRACK_TIMED_M,FIRST_TRACK_SHUTDOWN_M} from './track-race-policy-v1.10.2.mjs';
+import {STARTER_SPECS} from './starter-specs.mjs';
+import {STARTER_CHASSIS_ANCHORS} from './starter-chassis-anchors.mjs';
+import {STARTER_AERO_ANCHORS} from './starter-aero-anchors.mjs';
+import {STARTER_AXLE_ANCHORS} from './starter-axle-anchors.mjs';
+import {WHEELS} from './tyre.mjs';
+import {DAMAGE_PARTS} from './engine.mjs';
+const per=f=>Object.fromEntries(WHEELS.map(k=>[k,f(k)]));
+const same=[[0,1],[1e6,1]],profile={rollingRadiusM:.3,rollingResistanceCoefficient:.01,driveMu:[[0,0],[.13,1],[.25,.85],[1,.55],[10,.50]],
+ brakeMu:[[0,0],[.13,1],[1,.55],[10,.5]],loadFactor:same,pressureFactor:same,temperatureFactor:same,conditionFactor:[[0,1],[1,1]],
+ lateralMu:[[0,0],[.12,1],[1.57,.6]],lateralRetentionByAbsLongitudinalSlip:[[0,1],[1,.3],[10,.2]],longitudinalRetentionByAbsSlipAngle:[[0,1],[1.57,.3]]};
+const vprofile={referenceVerticalRateNPerM:180000,verticalDampingNsPerM:120,unloadedRadiusM:.3,
+ stiffnessPressureFactor:[[100000,.65],[200000,1]],stiffnessLoadFactor:same,stiffnessTemperatureFactor:same,
+ contactStressByPressure:[[100000,130000],[200000,220000]],contactStressLoadFactor:same,patchWidthByPressure:[[100000,.19],[200000,.17]],patchWidthLoadFactor:same};
+const torsion={stiffnessPressureFactor:[[100000,.6],[200000,1]],stiffnessLoadFactor:same,stiffnessTemperatureFactor:same,dampingPressureFactor:same,dampingLoadFactor:same,dampingTemperatureFactor:same};
+const tyreSpec={torsionalProfiles:{intact:torsion,exposed:torsion,failed:torsion},reinforcement:'steel',minimumReferenceSpeedMps:.2,surfaces:{dry:{intact:profile,exposed:profile,failed:profile},sand:{intact:profile,exposed:profile,failed:profile}},
+ verticalProfiles:{intact:vprofile,exposed:vprofile,failed:{...vprofile,unloadedRadiusM:.24}}};
+Object.assign(tyreSpec,{treadHeatCapacityJPerC:500,carcassHeatCapacityJPerC:2000,frictionHeatIntoTyre:.6,internalHeatTransferWPerC:20,treadCoolingWPerC:10,carcassCoolingWPerC:5,
+ wearTemperatureFactor:same,wearPressureFactor:same,wearLoadFactor:same,wearPerFrictionJ:1e-8,wearPerMetre:2e-7});
+const weights={bearings:{lack:3,load:.5,speed:.1},valvetrain:{speed:1},rods:{speed:1,load:.1},pistons:{load:.4,knock:1},headGasket:{hotCoolant:1,knock:1}};
+const engineBase={displacementM3:.002,inertiaKgM2:.25,idleRpm:800,stallRpm:350,dragNmAtIdle:15,dragNmAtReference:35,dragReferenceRpm:5500,designRpm:6000,designBmepPa:1000000,idleGovernorGain:.001,idleMaxThrottle:.4,
+ limiter:{cutRpm:5800,resumeRpm:5500},torqueCurve:[[0,0],[800,70],[3000,150],[5000,130],[7000,0]],normalCoolantC:95,hotCoolantC:125,normalOilC:100,hotOilC:150,
+ damage:Object.fromEntries(DAMAGE_PARTS.map(k=>[k,{weights:weights[k],limit:1,fatiguePerCycle:1e-5,exponent:2,ultimate:4}]))};
+const clutch={surfaces:2,mu:.35,staticMu:.4,clampForceN:5000,innerM:.07,outerM:.12,biteStart:.2,biteEnd:.8,fadeStartC:250,fadeEndC:400,minFade:.2,thermalCapacityJPerC:2000,coolingWPerC:30,wearPerJ:1e-9};
+const factoryAuto={...clutch,driveMap:[{speedRatio:0,torqueRatio:1.9,kMetric:130},{speedRatio:.5,torqueRatio:1.4,kMetric:150},{speedRatio:1,torqueRatio:1,kMetric:null}],coastMap:[{speedRatio:0,torqueRatio:1,kMetric:200},{speedRatio:1,torqueRatio:1,kMetric:null}],thermalCapacityJPerC:2000,coolingWPerC:20,normalHotC:100,hotWearPerC2Second:1e-6};
+const gearbox={type:'manual',ratios:[3,2,1.2],reverseRatio:3.2,finalDrive:3.5,gearboxEfficiency:.96,finalDriveEfficiency:.96,inputInertiaKgM2:.18,pathStiffnessNmPerRad:1200,pathDampingNmPerRadS:1,shiftTimeS:.09,gearboxThermal:{thermalCapacityJPerC:2500,coolingWPerC:20,normalHotC:140,hotWearPerC2Second:1e-7,wearPerLossJ:1e-9,designInputNm:350,ultimateInputNm:1500,overloadWearPerS:.001}};
+const env={calibrationSource:'MMC estimated offline simulation calibration, not factory measured',oilLevelFilm:[[0,0],[1,1]],oilQualityFilm:[[0,.45],[1,1]],oilTemperatureFilm:[[-20,.5],[95,1],[350,.1]],oilRpmFilm:[[0,0],[700,1],[12000,1]],
+ filterAirFactor:[[0,.45],[1,1]],unfilteredAirFactor:1.02,plugConditionEfficiency:[[0,0],[1,1]],plugGapEfficiency:[[.4,.9],[1,1],[1.5,.6]],plugHeatRangeEfficiency:[[1,.85],[5,1],[9,.85]],
+ plugAppearanceEfficiency:{normal:1,'carbon-fouled':.6,'oil-fouled':.5,overheated:.8,worn:.8,'ash-fouled':.7},timingEfficiency:[[-20,.6],[0,1],[20,.7]],timingKnock:[[-20,0],[0,0],[20,.5]],temperatureKnock:[[0,0],[95,0],[150,.5]],
+ coolantLevelCooling:[[0,0],[1,1]],coolingBySpeed:[[0,.3],[50,1]],coolantCapacityJPerC:15000,oilCapacityJPerC:10000,coolantCoolingWPerC:100,oilCoolingWPerC:20,exchangeWPerC:20,coolantHeatPerNetW:.3,oilHeatPerNetW:.1,coolantHeatPerDragW:.1,oilHeatPerDragW:.6};
+const corner={unsprungMassKg:35,unsprungCenterZM:.3,unsprungInertiaKgM2:{pitch:2,roll:2,yaw:2},springRateNPerM:30000,springMotionRatio:1,compressionDamperNsPerM:900,reboundDamperNsPerM:1100,damperMotionRatio:1,bumpTravelM:.12,droopTravelM:.12,bumpStopRateNPerM:150000,droopStopRateNPerM:150000,verticalTyreRateNPerM:180000,verticalTyreDampingNsPerM:120};
+const wheel={rimInertiaKgM2:.9,beltInertiaKgM2:.5,tyreHalfWidthM:.1,carcassStiffnessNmPerRad:5000,carcassDampingNmPerRadS:5,hubPathSlope:0,shaft:{stiffnessNmPerRad:5000,dampingNmPerRadS:4,lashRad:0,designTorqueNm:1e4},outputInertiaKgM2:.4};
+const differential={type:'open',nominalShareA:.5,carrierInertiaKgM2:.25,designTransferNm:1e4,designOutputNm:1e4};
+const diffThermal={thermalCapacityJPerC:2000,coolingWPerC:20,wearPerGearJ:1e-9,wearPerSlipJ:1e-9};
+const brakeDefinition={thermalCapacityJPerC:1000,coolingWPerC:15,fadeStartC:200,fadeEndC:400,minimumFadeFactor:.3,wearPerJ:1e-9,wearEndCapacityFactor:0};
+const estimate=Object.freeze({
+ '01':{kerbManual:1491,frontShare:.55,cgHeight:.56,frontAreaFactor:.81,tyreWidth:.205,aspect:.65,rimIn:15,cut:5900,idle:700,engineMass:175,unsprung:43,shift:5200},
+ '02':{frontShare:.53,cgHeight:.52,frontAreaFactor:.82,tyreWidth:.155,aspect:.80,rimIn:13,cut:null,idle:850,engineMass:95,unsprung:32,shift:5500,trackWidth:1.33,torque:95,torqueRpm:3600,finalDrive:4.10,automaticRatios:[2.45,1.45,1],automaticReverse:2.22},
+ '03':{frontShare:.62,cgHeight:.53,frontAreaFactor:.82,tyreWidth:.175,aspect:.70,rimIn:13,cut:6500,idle:800,engineMass:110,unsprung:31,shift:6000,automaticFinalDrive:3.656}
+});
+export const OFFLINE_CALIBRATION_NOTICE='Offline test calibration: published stock anchors, estimated missing mechanical data. Not verified factory performance or public records.';
+export const OFFLINE_TRACK=defineTrack({id:'mmc-quarter',revision:'offline-r1',requiresScrutineering:true,timedLengthM:FIRST_TRACK_TIMED_M,shutdownLengthM:FIRST_TRACK_SHUTDOWN_M,endM:FIRST_TRACK_TIMED_M+FIRST_TRACK_SHUTDOWN_M+55,lanes:[{id:'left',leftM:-4,rightM:0},{id:'right',leftM:0,rightM:4}],
+ segments:[{fromM:0,toM:FIRST_TRACK_TIMED_M,zone:'race',surfaceId:'prepped',gradeRad:0},{fromM:FIRST_TRACK_TIMED_M,toM:FIRST_TRACK_TIMED_M+FIRST_TRACK_SHUTDOWN_M,zone:'shutdown',surfaceId:'dry',gradeRad:0},{fromM:FIRST_TRACK_TIMED_M+FIRST_TRACK_SHUTDOWN_M,toM:FIRST_TRACK_TIMED_M+FIRST_TRACK_SHUTDOWN_M+55,zone:'trap',surfaceId:'sand',gradeRad:0}]});
+export const CASH_DAYS_TRACK=defineTrack({...OFFLINE_TRACK,id:'cash-days',requiresScrutineering:false,segments:OFFLINE_TRACK.segments.map(seg=>seg.zone==='race'?{...seg,surfaceId:'dry'}:seg)});
+export const MACCAS_TRACK=defineTrack({...CASH_DAYS_TRACK,id:'maccas'});
+export function offlineTiming(randomUnit,track=OFFLINE_TRACK){
+ if(track.id==='cash-days'||track.id==='maccas')return defineDragTiming(track,{treeType:'pro',stageBeamHeightM:.05,approachGapM:.30,stageHoldS:MIN_STAGE_HOLD_S+randomUnit*2,allowPreTreeRestage:true,reactionOffsetS:0,initialMovementTimeoutS:10});
+ return defineFirstTrackTiming(track,{stageBeamHeightM:.05,approachGapM:.30,randomUnit});
+}
+const material={restitution:.12,friction:.4,vehicleEnergyFraction:.8};
+const clamp=(x,a,b)=>Math.max(a,Math.min(b,x));
+const ref=(slot,...path)=>({$slot:slot,path});
+const makeCurve=(s,e)=>{
+ const peak=s.torqueNm??e.torque,peakRpm=s.torqueRpm??e.torqueRpm,powerTorque=s.powerKW*1000/(s.powerRpm*Math.PI/30),end=e.cut===null?7300:e.cut+500;
+ return [[0,0],[e.idle,peak*.57],[Math.round(peakRpm*.55),peak*.88],[peakRpm,peak],[s.powerRpm,powerTorque],[end,0]];
+};
+export function buildOfflineStarter({modelId,transmission,plate,laneId,tyreCondition=100,service=null,upgrades=[],seed=1,cage='none',mode='driver',integrationSafety=.24,track=OFFLINE_TRACK}){
+ const source=STARTER_SPECS[modelId],a=STARTER_CHASSIS_ANCHORS[modelId],e=estimate[modelId];
+ if(!source||!['manual','automatic'].includes(transmission)||!['left','right'].includes(laneId)||!/^([A-Z]{3})-\d{3}$/.test(plate)||!Number.isInteger(tyreCondition)||tyreCondition<0||tyreCondition>100)throw new RangeError('Invalid offline car');
+ const auto=transmission==='automatic',s=source.engine,t=source[transmission],d=a.dimensionsM,drive=source.drive==='RWD'?'rear':'front';
+ const mass=(a.kerbMassKg[transmission]??e.kerbManual)+78,rad=e.rimIn*.0254/2+e.tyreWidth*e.aspect;
+ const geom=per(k=>({xM:k.startsWith('front')?d.wheelbase*(1-e.frontShare):-d.wheelbase*e.frontShare,yM:(k.endsWith('Left')?-1:1)*(k.startsWith('front')?(d.frontTrack??e.trackWidth):(d.rearTrack??e.trackWidth))/2}));
+ const baseSprung=mass-4*e.unsprung-e.engineMass-35-8-8-14-4; // explicit component masses, no double counting
+ const pEngine={...engineBase,displacementM3:s.displacementCc/1e6,inertiaKgM2:modelId==='01'?.28:.16,idleRpm:e.idle,stallRpm:Math.round(e.idle*.5),dragNmAtIdle:(s.torqueNm??e.torque)*.07,dragNmAtReference:(s.torqueNm??e.torque)*.16,dragReferenceRpm:e.shift,designRpm:e.cut??6500,designBmepPa:(s.torqueNm??e.torque)*4*Math.PI/(s.displacementCc/1e6)*1.2,limiter:e.cut===null?null:{cutRpm:e.cut,resumeRpm:e.cut-250},torqueCurve:makeCurve(s,e)};
+ const ratios=t.ratios??e.automaticRatios,finalDrive=t.finalDrive??(auto?e.automaticFinalDrive??e.finalDrive:e.finalDrive),reverseRatio=t.reverseRatio??e.automaticReverse;
+ const pGear={...gearbox,type:transmission,ratios,reverseRatio,finalDrive,gearboxThermal:{...gearbox.gearboxThermal,designInputNm:Math.max(350,(s.torqueNm??e.torque)*1.6),ultimateInputNm:Math.max(1500,(s.torqueNm??e.torque)*5)},synchronizerTorqueNm:Math.max(300,(s.torqueNm??e.torque)*1.35),shiftTimeS:auto?.22:.16,shiftSchedule:auto?ratios.map(()=>({up:[[0,1800],[1,e.shift]],down:[[0,900],[1,e.shift*.48]]})):undefined};
+ const torque=s.torqueNm??e.torque,clutchSpec={...clutch,clampForceN:Math.max(3000,torque*1.65/(2*.35*.096))};
+ const converterK=(modelId==='01'?2100:2400)/Math.sqrt(torque*.7);
+ const converter={...factoryAuto,driveMap:[{speedRatio:0,torqueRatio:1.9,kMetric:converterK},{speedRatio:.5,torqueRatio:1.4,kMetric:converterK*1.2},{speedRatio:1,torqueRatio:1,kMetric:null}]};
+ const roadProfile={...profile,rollingRadiusM:rad*.97,driveMu:[[0,0],[.13,.95],[.25,.82],[1,.54],[10,.50]],brakeMu:[[0,0],[.13,.95],[1,.55],[10,.5]],conditionFactor:[[0,.4],[.05,.60],[.5,.90],[1,1]]};
+ // Rubbered-in, treated drag strip. Ordinary road and shutdown asphalt
+ // retain the old dry calibration; a street event cannot inherit prep.
+ // These are provisional game grip curves, not measured friction data.
+ const prepProfile={...roadProfile,driveMu:[[0,0],[.08,1.05],[.13,1.32],[.25,1.18],[1,.96],[10,.86]],
+  brakeMu:[[0,0],[.13,1.10],[1,.72],[10,.62]],lateralMu:[[0,0],[.12,1.12],[1.57,.70]]};
+ const sandProfile={...roadProfile,driveMu:[[0,0],[.2,.35],[1,.23],[10,.23]],brakeMu:[[0,0],[.2,.35],[1,.23],[10,.23]],rollingResistanceCoefficient:.08};
+ const vertical={...vprofile,unloadedRadiusM:rad,patchWidthByPressure:[[100000,e.tyreWidth*.93],[200000,e.tyreWidth*.85]]};
+ const surface=base=>({intact:base,exposed:{...base,conditionFactor:[[0,.3],[1,.7]]},failed:{...base,rollingRadiusM:rad*.75,conditionFactor:[[0,.2],[1,.2]]}});
+ const tyres={...tyreSpec,treadPattern:'street',surfaces:{dry:surface(roadProfile),prepped:surface(prepProfile),sand:{intact:sandProfile,exposed:sandProfile,failed:{...sandProfile,rollingRadiusM:rad*.75}}},
+  verticalProfiles:{intact:vertical,exposed:vertical,failed:{...vertical,unloadedRadiusM:rad*.75}}};
+ const fitted=resolveFitted(upgrades,modelId,transmission);
+ const modifier=(part,key,def=1)=>part ? (part.condition===0?def*.55:def+(part.physics[key]-def)*(.55+.45*part.condition/100)):def;
+ for(const k of ['intake','exhaust','cam']){
+  const p=fitted[k];if(!p)continue;
+  const maxRpm=e.cut??6500;
+  pEngine.torqueCurve=pEngine.torqueCurve.map(([rpm,nm])=>{const x=clamp((rpm-maxRpm*.28)/(maxRpm*.46),0,1);return [rpm,nm*(modifier(p,'low')*(1-x)+modifier(p,'high')*x)];});
+ }
+ if(fitted.coupler){const p=fitted.coupler;if(auto){
+  converter.driveMap=converter.driveMap.map(row=>({...row,kMetric:row.kMetric===null?null:row.kMetric*modifier(p,'stall'),torqueRatio:row.speedRatio===1?1:row.torqueRatio*modifier(p,'multiplication')}));
+ }else{clutchSpec.clampForceN*=modifier(p,'clamp');clutchSpec.thermalCapacityJPerC*=modifier(p,'heat');}}
+ if(fitted.diff){pGear.finalDrive*=modifier(fitted.diff,'ratio');pGear.finalDriveEfficiency*=modifier(fitted.diff,'efficiency');}
+ if(fitted.tyres){const p=fitted.tyres;
+  // Existing Drag tyres catalogue has no individual tread subtype; use a generic drag-radial visual.
+  tyres.treadPattern=p.treadPattern??'drag-radial';
+  for(const surfaceId of ['dry','prepped']){
+   const r=tyres.surfaces[surfaceId],grip=modifier(p,'grip');
+   for(const key of ['intact','exposed','failed']){
+    // Healthy drag compound receives a further launch benefit on prep.
+    // Exposed/failed tyres do not get that additional compound bonus.
+    const dragBonus=surfaceId==='prepped'&&key==='intact'?1+.17*p.condition/100:1;
+    r[key]={...r[key],driveMu:r[key].driveMu.map(([x,y])=>[x,y*grip*dragBonus]),brakeMu:r[key].brakeMu.map(([x,y])=>[x,y*grip]),lateralMu:r[key].lateralMu.map(([x,y])=>[x,y*grip])};
+   }
+  }
+  tyres.wearPerFrictionJ*=modifier(p,'wear');tyreCondition=fitted.tyres.condition;
+ }
+ const fittedBrake={...brakeDefinition};
+ if(fitted['brake-pads']){const p=fitted['brake-pads'];fittedBrake.fadeStartC+=p.physics.fade*p.condition/100;fittedBrake.fadeEndC+=p.physics.fade*p.condition/100;}
+ const brakeFactor=modifier(fitted['brake-pads'],'braking');
+ const platform='starter-'+modelId,revision='offline-r1';
+ const part=(slot,type,physics,massKg,position)=>({id:platform+'-'+transmission+'-'+slot,revision,name:slot,category:slot,componentType:type,price:0,available:true,fitments:[{platformId:platform,slot}],massAtMounts:[{massKg,inertiaKgM2:{roll:0,pitch:0,yaw:0}}],position,physics,service:{replaceable:true,replacementFamily:slot,laborHours:1,serviceMinimumCondition:.1}});
+ const mount={xM:0,yM:0,zM:e.cgHeight};
+ const list=[part('engine','complete-engine',{engine:pEngine,env},e.engineMass,mount),part('gearbox','gearbox',{transmission:pGear},35,mount),part('coupler',auto?'torque-converter':'clutch',{[auto?'converter':'clutch']:auto?converter:clutchSpec},8,mount),part('tyres','tyres',{definition:{tyreSpec:tyres,coldGaugePa:200000,coldTempC:20,referenceUnloadedRadiusM:rad,headingOffsetRad:0}},8,mount),
+ part('front-brake','front-brakes',{brakeDefinition:fittedBrake},2,mount),part('rear-brake','rear-brakes',{brakeDefinition:fittedBrake},2,mount),part('diff','differential',{differential,thermal:diffThermal,finalDrive:pGear.finalDrive},14,mount)];
+ const parts=Object.fromEntries(list.map(p=>[p.id,p]));
+ const vehicle={id:modelId,platformId:platform,variantId:transmission,revision,chassis:{aeroSlots:[]},
+  baseMassComponents:[{massKg:baseSprung,position:mount,inertiaKgM2:{pitch:mass*(d.length**2+d.height**2)/16,roll:mass*(d.width**2+d.height**2)/14,yaw:mass*(d.length**2+d.width**2)/16}},...WHEELS.map(k=>({massKg:e.unsprung,position:{...geom[k],zM:rad},inertiaKgM2:{pitch:2,roll:2,yaw:2}}))],
+  slots:Object.fromEntries(list.map(p=>[p.category,{category:p.category,factoryPartId:p.id,mounts:[p.position]}]))};
+ const layout=STARTER_AXLE_ANCHORS[modelId];const axleLayout=k=>({layout:layout[k].layout,driven:layout[k].driven,...(layout[k].layout==='live-axle'?{axleRollInertiaKgM2:30}: {})});
+ const pCorner={...corner,unsprungMassKg:e.unsprung,unsprungCenterZM:rad,springRateNPerM:mass*21,compressionDamperNsPerM:mass*1.1,reboundDamperNsPerM:mass*1.6};
+ const pWheel={...wheel,tyreHalfWidthM:e.tyreWidth/2,rimInertiaKgM2:mass*.00085,beltInertiaKgM2:mass*.00045};
+ const recipe={maxStepS:.0015,integrationSafety,geometry:{widthM:d.width,lengthM:d.length,bodyCenterM:{xM:0,yM:0},corners:geom},
+  suspension:{antiRollFrontNPerM:mass*8,antiRollRearNPerM:mass*6,corners:per(()=>pCorner),axleLayouts:{front:axleLayout('front'),rear:axleLayout('rear')}},
+  wheels:per(()=>pWheel),axles:{[drive]:{differential:ref('diff','differential')}},
+  engine:ref('engine','engine'),engineEnvironment:ref('engine','env'),transmission:{$merge:[ref('gearbox','transmission'),{finalDrive:ref('diff','finalDrive'),[auto?'converter':'clutch']:ref('coupler',auto?'converter':'clutch')}]},
+  tyreDefinitions:per(()=>ref('tyres','definition')),brakes:{hardware:{frontServiceNmPerWheel:mass*rad*9.81*.36*brakeFactor,rearServiceNmPerWheel:mass*rad*9.81*.22*brakeFactor,rearParkingNmPerWheel:mass*rad*9.81*.18},wheels:per(k=>ref(k.startsWith('front')?'front-brake':'rear-brake','brakeDefinition'))},
+  damageBindings:{engine:Object.fromEntries(DAMAGE_PARTS.map(k=>[k,'engine'])),coupler:'coupler',gearbox:'gearbox',tyres:per(()=> 'tyres'),brakes:per(k=>k.startsWith('front')?'front-brake':'rear-brake'),diff:{[drive]:'diff'},chutes:{}},differentialThermal:{[drive]:ref('diff','thermal')}};
+ const aeroPackages=[{vehicleId:modelId,variantId:transmission,vehicleRevision:revision,partRevisions:{},settings:{},id:'offline-estimate',frontReferenceRideHeightM:.13,rearReferenceRideHeightM:.13,
+  elements:[{id:'body',originM:{xM:0,yM:0,zM:e.cgHeight},referenceAreaM2:d.width*d.height*e.frontAreaFactor,referenceLengthM:d.wheelbase,axes:{yawRad:[-Math.PI,Math.PI],frontRideHeightM:[0,.3],rearRideHeightM:[0,.3]},coefficients:Array.from({length:8},()=>({cd:STARTER_AERO_ANCHORS[modelId].cdHint,cy:0,cl:0,cp:0,cr:0,cn:0})),calibrationSource:OFFLINE_CALIBRATION_NOTICE}]}];
+ const shutdownCourse=defineShutdownCourse({track,finishSensorXFromCgM:d.length/2,sandBeds:{sand:{depthM:.55,bulkDensityKgM3:1550,quasiStaticResistanceCoefficient:.25,inertialDragCoefficient:.5,sinkageByContactStressPa:[[0,0],[250000,.1]],calibrationSource:OFFLINE_CALIBRATION_NOTICE}},stopSpeedMps:.2,stopYawRateRadS:.15,stopDwellS:.3});
+ const boundaries=defineRaceBoundaries({left:{kind:track.requiresScrutineering?'wall':'grass',lateralM:-4},right:{kind:track.requiresScrutineering?'wall':'grass',lateralM:4},centerlineM:0,assignedSide:laneId,endArrestorM:track.endM});
+ const spec=defineRaceSimulation(assembleRaceBuild({vehicle,parts,recipe,aeroPackages,plate,shutdownCourse}),{boundaries,laneId,weather:{temperatureC:20,stationPressurePa:101325,relativeHumidity:0,windDowntrackMps:0,windLateralMps:0},impactSurfaces:{left:material,right:material,end:material},qteWarning:MMC_REACTION_WARNING,qteTiming:MMC_REACTION_TIMING,nextCueDelayS:MMC_REACTION_DELAY_S,seed});
+ const baseline={plate,oilLevel:1,oilQuality:1,coolantLevel:1,filter:{installed:true,condition:1},sparkPlug:{installed:true,condition:1,appearance:'normal',gapMm:1,heatRange:5},ignitionTimingOffsetDegrees:0};
+ const conditions=Object.fromEntries(Object.keys(spec.damageManifest.eligible).map(k=>[k,1]));
+ // Confirm the actual damage binding ID, not a position in the catalogue.
+ conditions[spec.damageBindings.tyres.frontLeft]=tyreCondition/100;
+ for(const [slot,binding] of [['coupler',spec.damageBindings.coupler],['diff',spec.damageBindings.diff[drive]]])if(fitted[slot])conditions[binding]=fitted[slot].condition/100;
+ if(fitted['brake-pads'])for(const binding of Object.values(spec.damageBindings.brakes))conditions[binding]=fitted['brake-pads'].condition/100;
+ return {spec,initial:{mode,gear:auto?1:0,componentConditions:conditions,service:service?{...baseline,...service,plate}:baseline,temperature:{coolantC:95,oilC:95,tyresC:per(()=>20),brakesC:per(()=>20),couplerC:20,gearboxC:20,diffC:{rear:20,front:20}},engineRpm:e.idle},admission:{mode,inspection:'automatic',safety:{plate,cage,parachutes:0,tyreCondition,flag:null}},shiftRpm:e.shift};
+}
