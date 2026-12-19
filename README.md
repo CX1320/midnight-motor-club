@@ -2,7 +2,7 @@
 
 [Play Midnight Motor Club](https://cx1320.github.io/midnight-motor-club/)
 
-## V1.14.0 device testing
+## V1.14.1 device testing
 
 Choose **Play on this device** to start a fresh garage in this browser. Google sign-in is optional and uses the same garage. Your money, REP, cars, parts and wear stay on this device. Clearing site data removes the save.
 

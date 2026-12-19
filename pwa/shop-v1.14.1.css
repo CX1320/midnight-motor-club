@@ -1,0 +1,251 @@
+/* Compact three-step parts catalogue. The status bar stays outside this scene. */
+#shop{position:absolute;inset:0;container-type:size;display:grid;grid-template-rows:auto minmax(0,1fr) auto;overflow:hidden;color:#eef2f5}
+#shop [hidden]{display:none!important}
+#shop .shop-header{display:flex;align-items:center;justify-content:space-between;gap:10px;padding:clamp(5px,1.65cqh,16px) 2.3cqw;background:linear-gradient(115deg,#161f27,#27323caa);border-bottom:1px solid #ffffff32}
+#shop .shop-header>div{display:flex;flex-wrap:wrap;align-items:baseline;column-gap:1.8cqw;row-gap:3px}
+#shop h1{margin:0;font:italic 700 clamp(17px,min(3.4cqw,6cqh),36px)/1 var(--club-display);text-transform:uppercase}
+#shop-car{color:#bdc7cf;font-size:clamp(11px,1.4cqw,15px);margin:0}
+#shop #shop-back{flex:none;width:clamp(30px,6cqh,44px);height:clamp(30px,6cqh,44px);font:24px/1 Arial;padding:0}
+#game[data-scene=shop] #shop .shop-browser{display:grid;position:relative;isolation:isolate;grid-template-columns:24% 27% minmax(0,1fr);grid-template-rows:minmax(0,1fr);border:0;border-radius:0;background:radial-gradient(ellipse at 72% 90%,#354550,#121c24 63%,#101820);overflow:hidden}
+#shop-preview{pointer-events:none;position:absolute;bottom:0;right:0;width:70%;height:96%;object-position:right bottom;object-fit:contain;opacity:.39;z-index:-2}
+#shop .shop-browser::before{content:'';pointer-events:none;position:absolute;inset:0;z-index:-1;background:linear-gradient(90deg,#081017de 0%,#0810179e 48%,#0810170a),linear-gradient(#050c14bc,#050c1473 40%,transparent 90%)}
+#shop .shop-column{display:grid;grid-template-rows:auto minmax(0,1fr);min-width:0;min-height:0;overflow:hidden;border-right:1px solid #becad337}
+#shop .shop-column:last-child{border:0}
+:is(#shop,#parts) .shop-caption{display:flex;align-items:center;justify-content:space-between;gap:2px;padding:0 1cqw;height:clamp(27px,5.8cqh,43px);background:#17212bd9;border-bottom:1px solid #afc1cb4f}
+:is(#shop,#parts) .shop-caption h2{margin:0;color:var(--club-amber);font:italic 700 clamp(13px,1.9cqw,19px)/1 var(--club-display);letter-spacing:.05em;text-transform:uppercase;min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+:is(#shop,#parts) .shop-pages{display:flex;align-items:center;gap:2px;font:11px/1 var(--club-sans);font-variant-numeric:tabular-nums}
+:is(#shop,#parts) .shop-pages button{padding:0;background:#283640;border:1px solid #b3bec442;border-radius:3px;width:clamp(24px,3.5cqw,33px);height:clamp(23px,4.7cqh,32px);font:700 20px/1 Arial}
+:is(#shop,#parts) .shop-pages button:disabled{opacity:.35}
+#shop .shop-list{min-height:0;overflow:hidden}
+:is(#shop,#parts) .parts-row{font:500 clamp(12px,min(1.72cqw,3.9cqh),16px)/1.12 var(--club-sans);margin:0;min-height:0;height:var(--row-height,30px);width:100%;gap:5px;padding:0 1cqw;background:transparent;border:none;border-left:3px solid transparent;border-bottom:1px solid #bbd4e210;border-radius:0;text-shadow:0 1px 3px #02060b}
+:is(#shop,#parts) .parts-row span:first-child{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+:is(#shop,#parts) .parts-count{color:#e9d2b4;font:600 .94em/1 var(--club-sans);font-variant-numeric:tabular-nums;white-space:nowrap}
+:is(#shop,#parts) .parts-row.no-stock:not([aria-pressed=true]){color:#9ba9b4}
+:is(#shop,#parts) :is(#shop-groups,#shop-types,#part-types) .parts-row::after{content:'›';flex:none;font:700 1.15em/1 Arial;color:#a1b2bc}
+:is(#shop,#parts) .parts-row:is(:hover,:focus-visible,.mmc-controller-hover){background:#50617480;color:white}
+:is(#shop,#parts) .parts-row[aria-pressed=true]{background:linear-gradient(98deg,#fff7ea,#e7dccd);border-left-color:#f49b35;color:#141d24;font-weight:700;text-shadow:none}
+:is(#shop,#parts) .parts-row[aria-pressed=true] .parts-count,:is(#shop,#parts) :is(#shop-groups,#shop-types,#part-types) .parts-row[aria-pressed=true]::after{color:#653906}
+:is(#shop,#parts) button:is(:focus-visible,.mmc-controller-hover){outline:2px solid #fbb75f;outline-offset:-2px}
+#shop .shop-empty{margin:1.2cqw;font-size:clamp(12px,1.55cqw,16px);color:#e3e8eb;text-shadow:0 1px 4px black}
+#game[data-scene=shop] #shop .shop-footer{display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:center;gap:2cqw;padding:clamp(6px,1.9cqh,19px) 2.3cqw;background:linear-gradient(115deg,#29353e,#121c24);border:0;border-radius:0;border-top:1px solid #f7c88865;min-height:clamp(56px,13cqh,108px)}
+#shop .shop-footer h2{margin:0;font:italic 700 clamp(16px,min(2.45cqw,5.5cqh),28px)/1.06 var(--club-display);color:#fff}
+#shop .shop-footer p{font-size:clamp(11px,1.4cqw,15px);line-height:1.22;margin:3px 0 0;color:#c6d2da}
+#shop .shop-footer p:empty{display:none}
+#shop .shop-footer #shop-status{color:#ffce8b}
+#shop #shop-buy{min-width:clamp(94px,16cqw,190px);min-height:clamp(35px,8cqh,58px);padding:4px 1.6cqw;font-size:clamp(13px,1.75cqw,19px);font-variant-numeric:tabular-nums}
+#shop #shop-buy:disabled{background:#303940;border:1px solid #8394a250;border-radius:4px;color:#a3afb5}
+@container (max-aspect-ratio: 21/20) or (max-width: 510px){
+ #game[data-scene=shop] #shop .shop-browser{grid-template-columns:44% 56%;grid-template-rows:56% 44%}
+ #shop .shop-column:last-child{grid-column:1/-1;border-top:1px solid #a2b7c44a}
+ :is(#shop,#parts) .shop-caption{height:clamp(28px,4.9cqh,39px);padding:0 2cqw}
+ #shop .shop-header>div{display:grid}
+ :is(#shop,#parts) .parts-row{font-size:clamp(12px,3.4cqw,15px);padding:0 2cqw}
+ #shop-preview{height:50%;width:95%}
+ #shop .shop-empty{margin:3cqw}
+}
+@container (max-width: 650px) and (min-aspect-ratio: 21/20){
+ :is(#shop,#parts) .parts-row{padding:0 .6cqw;gap:3px}
+ #shop #shop-types .parts-row::after{display:none}
+}
+
+/* The physical tote is the category. Type and individual owned part share
+   the shop controls, including the measured page size and focus treatment. */
+#parts{container-type:size;gap:0;padding:0}
+#parts .parts-titlebar{padding:clamp(5px,1.65cqh,16px) 2.3cqw;background:#161f27ed}
+#parts .parts-titlebar h1{font:italic 700 clamp(16px,min(3.4cqw,6cqh),36px)/1 var(--club-display)}
+#parts-total{font-size:clamp(12px,1.5cqw,17px);color:#ffe4be}
+#parts #parts-back{height:clamp(30px,6cqh,44px);width:clamp(30px,6cqh,44px);font:24px/1 Arial}
+#game[data-scene=parts] #parts .parts-browser{grid-template-columns:minmax(0,34fr) minmax(0,66fr);grid-template-rows:minmax(0,1fr);background:linear-gradient(115deg,#101923f5,#14212be3);border:0;border-radius:0}
+#parts .parts-column{display:grid;grid-template-rows:auto minmax(0,1fr);overflow:hidden}
+#parts .shop-caption h2{background:none;padding:0;border:0}
+#game[data-scene=parts] #parts #parts-details{display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:center;gap:2cqw;padding:clamp(6px,1.9cqh,19px) 2.3cqw;min-height:clamp(56px,13cqh,108px);background:linear-gradient(115deg,#29353e,#121c24);border:0;border-radius:0;border-top:1px solid #f7c88865}
+#parts #parts-details #part-info:not(:empty){display:block}
+#part-name{font:italic 700 clamp(16px,min(2.45cqw,5.5cqh),28px)/1.06 var(--club-display)}
+#parts #parts-details p{font-size:clamp(11px,1.4cqw,15px);line-height:1.22;margin:3px 0 0}
+#parts #part-fit-status{color:#ffce8b}
+#parts #parts-details button{padding:4px 1.6cqw;min-height:clamp(35px,8cqh,58px);font-size:clamp(13px,1.75cqw,19px);border-radius:4px}
+#parts #part-fit:disabled{color:#a3afb5;background:#303940;border:1px solid #8394a250}
+@container (max-aspect-ratio: 21/20) or (max-width: 510px){
+ #game[data-scene=parts] #parts .parts-browser{grid-template-columns:100%;grid-template-rows:46% 54%}
+ #parts .parts-column:last-child{border-top:1px solid #a2b7c44a}
+}
+/* Keep the full wordmark within the inner edge of the town-map ring. */
+#budget-shop-map .map-shop-bubble{top:6%;left:6%;width:88%;overflow:hidden;background:radial-gradient(circle,#fff 55%,#e0e6ea 64%,#535d65 65%,#202b33 71%)}
+#budget-shop-map .map-shop-bubble img{position:absolute;width:84%;height:auto;max-height:30%;object-fit:contain;pointer-events:none}
+#shop #shop-title.ripco{height:clamp(31px,7cqh,66px);aspect-ratio:3.96;padding:0;border:none;border-radius:3px;overflow:hidden;white-space:nowrap;text-indent:-9999px;background:#fff url('ripco-v1.11.6.webp') center/contain no-repeat}
+
+#shop-map-raceworks .map-shop-bubble{background:linear-gradient(145deg,#4b535c,#131a21 55%);font-family:var(--club-display);font-size:1.76cqw;font-weight:900;letter-spacing:-.06em;color:#ffbf72;text-shadow:0 .14cqw .18cqw #000}
+#shop-map-raceworks .map-shop-label{left:7%;right:7%;font-size:.76cqw}
+#shop.raceworks .shop-header{background:repeating-linear-gradient(125deg,#ffffff06 0 2px,transparent 2px 6px),linear-gradient(110deg,#333c43,#141b21)}
+#shop.raceworks h1{color:#fff2d8;letter-spacing:.018em}
+#shop.raceworks #shop-preview{opacity:.55}
+#shop.raceworks .shop-footer{background:#10171e}
+#shop.raceworks .shop-footer p{max-width:70ch}
+#shop.raceworks .shop-footer #shop-status{color:#ffc67d}
+#shop.raceworks .parts-row[aria-pressed=true]{background:linear-gradient(110deg,#ffcb84,#fce5bf)}
+.mmc-offline-track[data-phase=racing] .offline-controls .works-chute{position:absolute;right:0;bottom:calc(100% + 6px);min-height:32px;min-width:66px;padding:5px 11px;font:italic 800 clamp(12px,1.5vw,18px)/1 var(--club-display);border:1px solid #ffcb84;border-radius:5px;color:white;background:linear-gradient(#ad3e26,#5e1813);box-shadow:0 3px 6px #0008}
+.mmc-offline-track[data-phase=racing] .offline-controls .works-chute:disabled{opacity:1;background:#18252e;color:#ffe1a6}
+/* Decorative bar extensions must never scroll the whole game off screen. */
+#mmc-shell[data-scene="shop"]{overflow:clip}
+#works-ratios{color:#f7f5ef;background:linear-gradient(128deg,#22303c,#101820 75%);border:1px solid #576b79;border-top:3px solid #ffc277;border-radius:9px;width:min(94vw,560px);max-height:94dvh;overflow:auto;padding:clamp(12px,3vh,22px);box-shadow:0 15px 65px #000b;font:14px/1.3 var(--club-sans)}
+#works-ratios::backdrop{background:#03080cd6}
+#works-ratios header span{font-size:11px;letter-spacing:.14em;color:#ffc277;font-weight:bold}
+#works-ratios h2{font:italic 800 clamp(19px,4.8vmin,27px)/1.1 var(--club-display);margin:4px 0 0;text-transform:uppercase}
+#works-ratios p{margin:10px 0;color:#b9cad5}
+#works-ratios .ratio-grid{display:grid;gap:5px}
+#works-ratios .ratio-row{display:grid;grid-template-columns:1fr 40px minmax(68px,1fr) 40px;gap:5px;align-items:center;padding:4px;background:#0c151e;border-radius:6px}
+#works-ratios label{font-weight:bold;padding-left:6px}
+#works-ratios button,#works-ratios input{border:1px solid #495866;border-radius:5px;background:#263747;color:#fff;font:700 14px/1 var(--club-sans);height:40px;padding:0 8px;min-width:0}
+#works-ratios .ratio-row button{font-size:21px}
+#works-ratios input{font:700 19px/1 monospace;text-align:center;background:#070e15;color:#ffda9c;padding:0}
+#works-ratios .ratio-status{color:#ffd38e;font-size:13px;min-height:1.3em}
+#works-ratios footer{display:flex;gap:6px}
+#works-ratios .ratio-pay{margin-left:auto;background:linear-gradient(125deg,#ffe4b8,#e4a653);color:#111d26}
+#works-ratios .ratio-pay:disabled{opacity:.47}
+#works-ratios :focus-visible{outline:2px solid #ffca73;outline-offset:1px}
+@media(min-width:535px) and (max-height:530px){
+ #works-ratios .ratio-grid{grid-template-columns:repeat(2,minmax(0,1fr))}
+ #works-ratios .ratio-row:only-child{grid-column:1/-1}
+ #works-ratios .ratio-row{padding:2px;gap:3px;grid-template-columns:1fr 36px minmax(57px,1fr) 36px}
+ #works-ratios p{margin:6px 0;font-size:12px}
+ #works-ratios button,#works-ratios input{height:34px}
+ #works-ratios h2{font-size:19px}
+}
+.mmc-offline-track[data-phase=racing] .range-note:not([hidden]){
+ pointer-events:none;align-self:flex-start;padding:4px 9px;color:#ffe4b1;background:#121921f2;
+ border-left:3px solid #ffbb65;border-radius:3px;font:italic 800 13px/1.2 var(--club-display);text-transform:uppercase
+}
+.mmc-offline-track[data-phase=racing] .offline-controls .mmc-selector .mmc-range[data-pending=true]{
+ color:#201509;border-color:#ffd182;background:#ffcb84
+}
+.mmc-offline-track[data-phase=racing] .offline-controls .mmc-selector button:is([data-control=selectReverse],[data-control=selectForward]){
+ min-width:clamp(33px,5vw,52px);min-height:clamp(34px,5vw,46px)
+}
+#service-faults .service-fault{display:flow-root}
+#service-faults .wear-fix{float:right;margin-left:.5em;border:1px solid #ad8b45;border-radius:5px;background:linear-gradient(#fee59b,#e7ac43);color:#17110b;padding:.45em .65em;font:700 .85em system-ui;min-height:30px;cursor:pointer}
+#service-faults .wear-fix:disabled{opacity:.55}
+#game[data-scene=parts] #parts #parts-details{grid-template-columns:minmax(0,1fr) auto auto;gap:1cqw}
+#parts #part-fit:not(:disabled){background:linear-gradient(#ffdc83,#efac38);color:#19160d;border:1px solid #ffeaad;font-weight:800}
+#parts #part-sell[hidden]{display:none!important}
+@container (max-width:510px){#game[data-scene=parts] #parts #parts-details{grid-template-columns:minmax(0,1fr) auto}#parts-details>div{grid-row:span 2}#parts #part-fit,#parts #part-sell{grid-column:2}}
+.mmc-offline-track .mmc-failures{position:absolute;z-index:3;right:2%;top:4%;display:flex;align-items:center;gap:3px;padding:3px 5px;background:#120608ed;border:1px solid #b346465e;border-radius:7px;box-shadow:0 1px 5px #0009;pointer-events:none}
+.mmc-offline-track .mmc-failure{display:flex;width:clamp(21px,3.25cqw,36px);color:#ff4145;filter:drop-shadow(0 0 3px #ff101881)}
+.mmc-offline-track .mmc-failure svg{width:100%;height:auto}
+.mmc-offline-track:not([data-phase=racing]) .mmc-failures,.mmc-offline-track .mmc-failures[hidden],.mmc-offline-track .mmc-failure[hidden]{display:none!important}
+
+/* Keep the drawing, part name and explanation together as the list pages. */
+#game [data-illustration], dialog [data-illustration]{
+ position:relative;isolation:isolate;overflow:hidden;text-align:left;white-space:normal;
+}
+[data-illustration]::before{
+ content:"";position:absolute;top:12%;right:1%;bottom:3%;width:33%;
+ background:var(--part-image) right center/contain no-repeat;
+ opacity:.66;pointer-events:none;z-index:-1;
+ mask-image:linear-gradient(to right,transparent,#000 32%);
+}
+#game [data-illustration] .part-copy, dialog [data-illustration] .part-copy{
+ grid-column:1/-1;display:block;flex-basis:100%;padding-right:23%;white-space:normal;
+ font:500 clamp(15px,1.72cqw,21px)/1.3 var(--club-sans,system-ui);
+ text-transform:none;letter-spacing:normal;color:#f0f6fa;text-shadow:0 1px 3px #000,0 0 6px #09111b;
+}
+#game :is(#part-items,#shop-items) .parts-row[data-illustration]{
+ display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:center;align-content:center;
+ gap:.24em .65em;min-height:clamp(106px,min(16cqw,21cqh),172px);height:auto;
+ padding:clamp(8px,1.5cqh,17px) clamp(10px,1.4cqw,24px);
+ color:#fff;border-left:4px solid transparent;border-bottom:1px solid #baccdb40;
+ background:linear-gradient(112deg,#0e1a26f7,#1b2c3999);
+ font:italic 700 clamp(18px,2.25cqw,27px)/1.12 var(--club-display);text-align:left;
+}
+#game :is(#part-items,#shop-items) .parts-row[hidden]{display:none!important}
+#game :is(#part-items,#shop-items) .parts-row[data-illustration]>span:first-child{white-space:normal;overflow:visible;overflow-wrap:anywhere}
+#game :is(#part-items,#shop-items) .parts-row[data-illustration] .parts-count{
+ align-self:start;font:700 clamp(14px,1.55cqw,20px)/1.35 var(--club-sans);color:#ffda9e;
+ background:#0d161fec;border-radius:4px;padding:1px 7px;
+}
+#game :is(#part-items,#shop-items) .parts-row[data-illustration]:is(:hover,:focus-visible,.mmc-controller-hover){background:#344652}
+#game :is(#part-items,#shop-items) .parts-row[data-illustration][aria-pressed=true]{
+ border-left-color:#ffae42;color:#ffcf85;background:linear-gradient(115deg,#453626fa,#24323cf5 76%,#34414bda);
+ box-shadow:inset 0 -1px #f2ad5259;
+}
+#game :is(#shop,#parts) :is(.shop-footer,#parts-details){min-height:0;padding-block:clamp(5px,1.4cqh,12px)}
+#game #parts #parts-details #part-info,#game #shop #shop-status{font-size:clamp(14px,1.65cqw,20px)}
+@container (max-aspect-ratio:21/20) or (max-width:510px){
+ #game[data-scene=parts] #parts .parts-browser{grid-template-rows:35% 65%}
+ #game[data-scene=shop] #shop .shop-browser{grid-template-rows:43% 57%}
+}
+@container (max-height:370px) or (max-width:365px){
+ #game :is(#part-items,#shop-items) .parts-row[data-illustration]{min-height:82px;padding:6px 8px;gap:3px 5px;font-size:17px}
+ #game :is(#part-items,#shop-items) .part-copy{font-size:14px;line-height:1.2;padding-right:19%}
+}
+#game :is(#fitted-parts-list,#oil-choice-list) [data-illustration],#game .engine-list li[data-illustration]{
+ display:grid;grid-template-columns:minmax(0,1fr) auto;gap:5px;height:auto;padding:10px;background-color:#172734;color:#fff;
+}
+#game .engine-list{grid-template-columns:repeat(auto-fit,minmax(min(245px,100%),1fr))}
+#game .engine-list li[data-illustration]{grid-template-columns:auto minmax(0,1fr);align-content:start}
+#game .engine-list li.collected[data-illustration]{color:#baffd2;background-color:#204039}
+#game :is(.engine-list,#service-faults,#find-item,#fitted-parts-list,#oil-choice-list) .part-copy{
+ margin-top:4px;font-size:clamp(14px,1.4cqw,18px);padding-right:22%;
+}
+#game #service-faults [data-illustration]{min-height:72px;padding-block:8px}
+#game #service-faults .service-fault small{display:block;margin-top:6px;font-size:clamp(14px,1.4cqw,18px)}
+#game #find-item .part-copy{flex:1 0 100%}
+#game .part-kg,dialog .part-kg{grid-column:1/-1;display:block;font:600 clamp(13px,1.32cqw,17px)/1.18 var(--club-sans);color:#c5d9e8;text-transform:none;margin-top:2px}
+#game :is(#part-items,#shop-items) [data-illustration]{opacity:1!important}
+#game :is(#part-items,#shop-items) [data-illustration]::before{top:23%;right:2%;bottom:4%;width:27%}
+#game :is(#part-items,#shop-items) .part-copy{padding-right:25%}
+#game #garage-toolbox{position:absolute;z-index:6;bottom:1%;left:3%;width:clamp(85px,14cqw,195px);padding:0;border:0;background:none;box-shadow:none;cursor:pointer;filter:drop-shadow(0 3px 5px #0009)}
+#garage-toolbox svg{display:block;width:100%}
+#garage-toolbox span{position:absolute;left:5%;right:5%;bottom:17%;color:#fff;font:italic 900 clamp(11px,1.55cqw,22px)/1 var(--club-display);text-transform:uppercase;text-shadow:1px 1px 3px #240300}
+#game #garage-toolbox:is(:focus-visible,:hover,.mmc-controller-hover){filter:drop-shadow(0 0 8px #ffba49);outline:0}
+#game #garage-toolbox:active{scale:.94}
+#game #mechanic-fix{margin-left:auto;background:linear-gradient(#ffde8b,#f0aa40);color:#23190f;border-radius:6px;padding:.55em 1em;font-weight:800}
+#mechanic[data-working=true] #mechanic-fix{display:none}
+#game #exchange{background:linear-gradient(120deg,#203340,#0c151e);color:#f5f7fa;border:1px solid #637785;border-radius:12px;padding:0;width:min(94vw,660px);max-height:90dvh;overflow:auto;font:500 clamp(15px,1.6cqw,19px)/1.35 var(--club-sans);box-shadow:0 14px 70px #000b}
+#exchange::backdrop{background:#03070cc9}
+#exchange header,#exchange footer{z-index:2;display:flex;align-items:center;justify-content:space-between;gap:12px;background:#101c26;position:sticky;padding:10px 16px}
+#exchange header{top:0;border-bottom:1px solid #77889752}
+#exchange h2{margin:0;border-left:4px solid #f99e36;padding-left:10px;font:italic 800 clamp(20px,2.7cqw,30px)/1.1 var(--club-display);text-transform:uppercase}
+#exchange footer{bottom:0;border-top:1px solid #77889752}
+#game #exchange button{color:white;min-height:38px;border:1px solid #82909d;border-radius:6px;background:#243744;font:700 16px var(--club-sans);padding:.5em .9em}
+#game #exchange #exchange-go{color:#271800;background:linear-gradient(#ffdf8e,#efa531);white-space:nowrap}
+#game #exchange #exchange-go:disabled{opacity:.45}
+#game #exchange #exchange-close{font:22px/1 Arial;padding:5px 11px;border-radius:50%}
+#exchange-note{margin:14px 16px}
+#exchange-list>div{padding:12px 16px;border-top:1px solid #ffffff24;background:#09111a65}
+#game #exchange .part-copy{font-size:clamp(14px,1.5cqw,17px);margin-top:4px}
+#exchange small,#car-mass{display:block;font:600 clamp(13px,1.4cqw,17px)/1.3 var(--club-sans);color:#ffd07d;margin-top:4px}
+#service-faults .spare-missing{float:right;color:#ffd5a2;font:600 14px/1.3 var(--club-sans)}
+#game .missing-x,#game .spare-key::before{display:inline-grid;place-items:center;width:1.12em;height:1.12em;border:2px solid #ff5b57;border-radius:4px;color:#ff625e;background:#39191f;font:800 18px/1 Arial;vertical-align:middle}
+#game .spare-key::before{content:"×";margin-right:6px;font-size:14px}
+#game .spare-key{display:inline-block;color:#ffdfda;font:600 clamp(13px,1.4cqw,17px)/1.35 var(--club-sans);margin-left:1em}
+#game #service-faults .wear-fix{font-size:clamp(14px,1.5cqw,18px)}
+#game .cd-tiers{display:grid;grid-template-columns:1fr 1fr;gap:6px;margin:8px 0}
+#game .cd-tiers button{display:grid;gap:2px;padding:7px 4px;white-space:normal;width:auto;height:auto;color:white;font:italic 750 clamp(14px,1.65cqw,20px)/1.15 var(--club-display);background:#203340;border:1px solid #7790a4;border-radius:6px}
+#game .cd-tiers small{font:600 clamp(12px,1.25cqw,16px)/1.2 var(--club-sans)}
+#game .cd-tiers button[aria-pressed=true]{background:#704418;color:#ffe2a3;border-color:#ffc362}
+#game .cd-tiers button:disabled{opacity:1;cursor:default;background:#252a2e;border-color:#495057;color:#aab3b9;filter:none}
+#game #garage-toolbox,#game #exchange{pointer-events:auto}#garage-toolbox>*{pointer-events:none}
+#game .cd-stake{display:flex;gap:8px;align-items:center;justify-content:center}#game .cd-stake input{background:#0a161d;border:1px solid #efab52;border-radius:4px;font:700 18px system-ui;color:white;min-width:0;width:12ch;padding:.35em .5em}
+#game #service-faults .service-fault small{display:inline-block;color:#ffcf7c;margin:0 0 0 .55em}
+@media(max-height:500px){
+ #game .service-diagnosis h2{display:none}
+ #game #service-target-name{padding:.4em .65em}
+ #game #service-faults [data-illustration]{padding-block:4px}
+ #game #service-faults [data-illustration]::before{top:18px;height:55px;width:26%}
+ #game #service-faults .part-copy{margin-top:3px;line-height:1.16}
+ #game #service-diagnosis-status{padding-block:3px}
+}
+
+/* Product and physical specification stay visible before expanding a row.
+   The existing pager reserves space for both lines and the price. */
+#game :is(#shop-items,#part-items) .named-product>span:first-child{
+ display:block;text-align:left;min-width:0;font-weight:700;line-height:1.12;
+ white-space:normal;text-overflow:clip;letter-spacing:normal;text-transform:none;
+}
+#game :is(#shop-items,#part-items) .named-product small{
+ display:block;margin-top:2px;font:500 clamp(12px,min(1.42cqw,3.5cqh),15px)/1.14 var(--club-sans);
+ letter-spacing:normal;color:#cbd9e6;white-space:normal;
+}
+#game :is(#shop-items,#part-items) .named-product[aria-pressed=true]:not([data-illustration]) small{color:#3e4a53}
+#game :is(#shop-items,#part-items) .named-product[data-illustration] small{color:#ffdcac}
+#game :is(#shop-items,#part-items) .named-product[data-illustration]{font-size:clamp(16px,2cqw,23px)}
