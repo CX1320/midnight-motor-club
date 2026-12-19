@@ -316,3 +316,9 @@ The local two-car race immediately shows the time slip on the second measured qu
 - Place the nine assigned tote slots on the upper three shelf boards. Keep the parked cars in place. The tote layer passes clicks through its empty space. Each stocked button has a larger touch area and controller highlight.
 - Add one second to the wait once all participating cars are staged. The strip, practice and licence tree now wait 2–3 seconds. The street flashlight sequences wait 2–4 seconds before their existing start sequence. The 0.5 second spacing of the three strip ambers, staging timeout, reaction clocks and red-light logic stay the same.
 - Run `node pwa/garage-staging-v1.10.2.test.mjs`. No save migration, account logic change or new database rules. Slop Forge opens the same web release.
+
+### V1.10.3 — Track lobby and full-screen racing
+
+- Race queue, Drivers and Track chat use white backgrounds with dark text. The strip logs one winner-first line per completed race and uses the same headline above the time slip. Abandoned, cancelled and undecided runs do not announce a winner.
+- The active race hides both lobby sections and uses the game viewport, retaining controls, gauges, pause and licence coaching. The drawing buffer follows the display proportions and scales down on tall phones. Results restore the lobby. The existing worker, timing, vehicle setup, accounts and street reward rules are unchanged.
+- Run `node graphics-overhaul/physics/offline-track-ui-v1.10.3.test.mjs` for the result, rematch, lobby, input and venue regressions. Check the UI at 1280×800, 844×390, 390×844 and 1920×1080. Device playtesting is separate.
