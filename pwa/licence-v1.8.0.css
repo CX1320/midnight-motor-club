@@ -1,0 +1,44 @@
+/* Original license-card pictogram on the established MMC chrome map bubble. */
+.vic-licence-card{position:relative;display:block;width:68%;height:46%;border-radius:12%;background:linear-gradient(145deg,#f2e6c9,#b9c0bc 44%,#8e9290);border:1px solid #e4e5e0;box-shadow:0 2px 4px #000a,inset 0 1px #fff;transform:rotate(-8deg)}
+.vic-licence-card::before{content:'';position:absolute;left:9%;top:18%;width:31%;height:66%;border-radius:5%;background:radial-gradient(circle at 50% 28%,#4b5659 0 21%,transparent 23%),radial-gradient(ellipse at 50% 95%,#4b5659 0 47%,transparent 50%),#d0d1c7;border:1px solid #8b938d}
+.vic-licence-card::after{content:'';position:absolute;right:8%;top:22%;width:43%;height:47%;background:repeating-linear-gradient(to bottom,#4b5555 0 9%,transparent 9% 28%)}
+.vic-licence-card i{position:absolute;bottom:9%;right:6%;width:18%;height:15%;background:#39734c;border-radius:3px}
+#game[data-licence="locked"] #vic-roads-map .map-shop-bubble{border-color:#ffd181;box-shadow:0 0 0 2px #eab762,0 0 19px #ffca62a8,inset 0 0 0 .15cqw #313941}
+#game[data-licence="locked"] #vic-roads-map .map-shop-label{color:#ffe0a4}
+#game[data-licence="locked"] button.licence-locked{opacity:.42;filter:saturate(.55);cursor:default;pointer-events:none}
+#game[data-licence="locked"] button.licence-locked::after{content:'LOCKED';position:absolute;bottom:13%;left:50%;transform:translateX(-50%);z-index:3;background:#292521;color:#ffe1ad;border:1px solid #977a57;border-radius:3px;padding:.22cqw .45cqw;font-size:clamp(7px,.95cqw,12px);font-weight:800;white-space:nowrap}
+#licence-garage-guide,#mmc-walkthrough{position:absolute;z-index:10;color:#f9f4eb;background:linear-gradient(135deg,#242a2cf0,#11171de8);border:1px solid #bbb29a7d;border-left:3px solid #ffc777;border-radius:7px;box-shadow:0 6px 18px #0008;padding:clamp(8px,1.4cqw,16px);font-size:clamp(11px,1.65cqw,19px);line-height:1.3}
+#licence-garage-guide{left:2.5%;right:2.5%;top:2.5%;display:flex;align-items:center;gap:1.2cqw;justify-content:space-between}
+#licence-garage-guide strong,#walkthrough-title{color:#ffd492;font-size:1.08em}
+#licence-garage-guide p,#mmc-walkthrough p{margin:.35em 0 0}
+#licence-garage-guide button,#mmc-walkthrough button{background:linear-gradient(#f5d097,#c58b47);color:#171b1d;font-weight:800;border:1px solid #ffe0ae;border-radius:5px;min-height:34px;padding:.5em .8em;white-space:nowrap}
+#mmc-walkthrough{left:2%;bottom:2%;width:min(47%,420px)}
+#mmc-walkthrough .walkthrough-top{display:flex;align-items:center;justify-content:space-between;gap:6px}
+#mmc-walkthrough #walkthrough-dismiss{background:none;color:#e0e0d7;border:0;padding:0 4px;min-height:22px;font-size:20px}
+#walkthrough-next{display:block;margin:8px 0 0 auto}
+#game .mmc-guide-target{outline:2px solid #ffc978!important;outline-offset:-2px;box-shadow:0 0 13px #ffc97866}
+#licence-dialog{width:min(92vw,610px);max-height:88dvh;overflow:auto;overscroll-behavior:contain;color:#f5f0e6;background:linear-gradient(135deg,#263033f7,#11191ef5);border:1px solid #b9b6a67a;border-top:2px solid #e8bc79;border-radius:10px;padding:clamp(12px,2vw,24px);box-shadow:0 12px 40px #000a;font:500 clamp(12px,1.65vw,16px)/1.4 Arial,sans-serif}
+#licence-dialog::backdrop{background:#080d14a0}
+.licence-heading{display:flex;align-items:flex-start;justify-content:space-between;gap:12px;border-bottom:1px solid #a59a864d;padding-bottom:10px}
+.licence-heading h2{font-size:clamp(20px,3vw,30px);margin:0;color:#ffe5c0}
+.licence-heading p{margin:2px 0 0;color:#bfc7c7;font-size:.83em}
+#licence-dialog h3{margin:9px 0;font-size:1.13em;color:#ffd28e}
+#licence-dialog p{margin:7px 0}
+#licence-dialog ol,#licence-dialog ul{padding-left:1.5em;margin:7px 0}
+#licence-dialog li{margin:.2em 0}
+#licence-dialog button{min-height:40px;padding:.5em .85em;background:linear-gradient(#455052,#242c2e);border:1px solid #a8ad9e79;color:#f5efe3;border-radius:6px;font-weight:700}
+#licence-dialog button:disabled{opacity:.5;cursor:default}
+#licence-dialog #licence-close{flex:none;width:34px;min-height:32px;padding:0;font-size:24px;line-height:1;background:#151c20;border-radius:50%}
+#licence-dialog :is(#licence-start,#licence-claim,#licence-return-home):not(:disabled){background:linear-gradient(#f7d698,#c48c48);border-color:#ffe3a9;color:#171b1e}
+#licence-dialog #licence-start,#licence-dialog #licence-claim{display:block;margin:9px 0 0 auto}
+#licence-dialog #licence-status{color:#ffcf8f;min-height:0}
+#licence-dialog #licence-status:empty{display:none}
+#licence-driver-name{display:block;width:100%;padding:8px 10px;color:#ffefd5;background:#121b1f;border:1px solid #8e9994;border-radius:5px;font:inherit;margin:3px 0 8px}
+#licence-issue details{border:1px solid #9f9f8e52;border-radius:5px;padding:6px 10px;margin:7px 0;background:#172024}
+#licence-issue details summary{cursor:pointer;font-weight:700}
+#licence-issue details ul{max-height:150px;overflow:auto;font-size:.86em}
+.licence-confirm{display:flex;align-items:center;gap:8px}
+.licence-confirm input{width:18px;height:18px;accent-color:#e7b266;flex:none}
+.licence-actions{display:flex;flex-wrap:wrap;gap:8px;margin-top:10px}
+@media(max-width:480px){#licence-garage-guide{gap:6px}#licence-garage-guide button{font-size:10px;white-space:normal}#mmc-walkthrough{width:min(75%,330px)}}
+@media(max-height:420px) and (orientation:landscape){#licence-dialog{padding:10px 14px;max-height:92dvh}#licence-dialog li{margin:0}#licence-dialog button{min-height:34px}#mmc-walkthrough{padding:7px;font-size:11px}}
