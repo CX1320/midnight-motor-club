@@ -1,0 +1,79 @@
+#game #garage-clipboard{
+ position:absolute;z-index:7;left:37.2%;top:39%;transform:translate(-50%,-50%) rotate(-3deg);
+ width:10%;height:19%;padding:0;border:0;background:none;box-shadow:none;cursor:pointer;pointer-events:auto;
+ filter:drop-shadow(2px 3px 2px #160d09ab);
+}
+#garage-clipboard svg{display:block;width:100%;height:90%;pointer-events:none}
+#game #garage-clipboard:is(:focus-visible,:hover,.mmc-controller-hover){filter:drop-shadow(0 0 6px #ffba49);outline:0}
+#game #garage-clipboard:active svg{scale:.94}
+#clipboard[open]{
+ display:flex;flex-direction:column;width:min(96vw,960px);max-width:98vw;max-height:96dvh;box-sizing:border-box;
+ padding:0;border:1px solid #a0adb9;border-radius:9px;color:#f5f8fc;
+ background:linear-gradient(132deg,#243440,#101a23 72%);box-shadow:0 14px 62px #000a;
+ font:500 clamp(14px,1.55vw,17px)/1.2 var(--club-sans,system-ui)
+}
+#clipboard::backdrop{background:#030a12a6}
+#clipboard header{display:flex;flex:none;align-items:center;gap:8px;padding:10px 14px;background:linear-gradient(100deg,#101820,#263442)}
+#clipboard [hidden]{display:none!important}
+#clipboard h2{font:italic 800 1.35em/1 var(--club-display,system-ui);text-transform:uppercase;border-left:4px solid #ffba4b;padding-left:.45em;margin:0 0 4px}
+#clipboard-car{font-size:.92em;color:#c1d0dc}
+#clipboard button{font:inherit;color:inherit;background:#263949;border:1px solid #728697;border-radius:4px;cursor:pointer;min-height:34px;padding:4px 12px}
+#clipboard button:disabled{opacity:.42;cursor:default}
+#clipboard #clipboard-close{border-radius:50%;font-size:23px;width:34px;flex:none;padding:0}
+#clipboard-list{
+ --rows:var(--rows-2);--height:46px;
+ display:grid;grid-auto-flow:column;grid-auto-columns:minmax(0,1fr);
+ grid-template-rows:repeat(var(--rows),minmax(min-content,1fr));
+ height:calc(var(--rows)*var(--height));overflow:auto;background:#0c182394;
+}
+#clipboard .clipboard-row{
+ display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:center;gap:6px;text-align:left;
+ min-height:0;padding:2px 14px;border:0;border-bottom:1px solid #adbfc932;border-right:1px solid #adbfc947;border-radius:0;
+ background:transparent;font-weight:650;white-space:normal;line-height:1.12;
+}
+#clipboard .clipboard-row>span:nth-child(2){font-size:.92em;font-weight:500;color:#c1cfdd;font-variant-numeric:tabular-nums;white-space:nowrap}
+#clipboard .clipboard-row>span.failed{color:#ff9690}
+#clipboard button:is(:focus-visible,.mmc-controller-hover){outline:2px solid #ffd181;outline-offset:-2px}
+#clipboard button:enabled:hover{background-color:#34495c}
+@media(max-width:639px) and (min-height:561px), (max-width:539px){
+ #clipboard header{display:grid;grid-template-columns:1fr auto auto;padding-block:6px}
+ #clipboard header div{display:contents}
+ #clipboard h2{margin:0}
+ #clipboard-car{grid-row:2;grid-column:1/-1}
+ #clipboard-list{--rows:var(--rows-1);--height:38px}
+ #clipboard .clipboard-row{padding-inline:10px}
+}
+@media(max-height:560px) and (min-width:540px){
+ #clipboard header{padding:5px 9px}
+ #clipboard h2{font-size:1.2em;margin-bottom:1px}
+ #clipboard-list{--rows:var(--rows-3);--height:40px}
+ #clipboard .clipboard-row{padding:1px 7px;font-size:clamp(12px,1.62vw,15px)}
+}
+@media(max-height:750px) and (max-width:539px){
+ #clipboard .clipboard-row{padding-block:0;font-size:13px}
+}
+@media(max-height:610px) and (max-width:539px), (max-height:560px) and (max-width:639px){
+ #clipboard .clipboard-row{font-size:12px;padding:0 5px;gap:3px}
+ #clipboard header{padding-block:3px}
+ #clipboard h2{font-size:1.05em}
+ #clipboard-car{font-size:12px}
+}
+@media(max-height:560px) and (max-width:759px){
+ #clipboard .clipboard-row .wear-unit{display:none}
+}
+#clipboard-list .short-label{display:none}
+@media(max-width:940px),(max-height:680px){
+ #clipboard-list .full-label{display:none}
+ #clipboard-list .short-label{display:inline}
+ #clipboard-list.has-lines .clipboard-row{padding:0 6px;gap:3px;font-size:clamp(11px,3.35vw,13px)}
+ #clipboard-list.has-lines .wear-unit{display:none}
+}
+@media(max-height:560px) and (min-width:540px){
+ #clipboard-list.has-lines .clipboard-row{font-size:clamp(10.5px,1.42vw,13px)}
+}
+@media(max-height:560px) and (min-width:540px) and (max-width:730px){
+ #clipboard-list.has-lines{--rows:var(--rows-2)}
+}
+@media(max-width:539px) and (max-height:610px){
+ #clipboard-list.has-lines .clipboard-row{font-size:10px}
+}
