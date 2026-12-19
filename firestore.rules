@@ -516,12 +516,15 @@ service cloud.firestore {
     }
     // Shared fluids and three stock items matching the purchased layout.
     function shopKind(sku,layout) {
-      return sku == 'shop-oil' ? 'oil' : sku == 'shop-coolant' ? 'coolant'
+      return sku.matches('^shop-(rookline|overpass|vanta|raceworks)-(i4|i6|v6|v8)$') ? 'plug' : sku == 'shop-oil' ? 'oil' : sku == 'shop-coolant' ? 'coolant'
         : sku == 'shop-filter-' + layout ? 'filter' : sku == 'shop-plug-' + layout ? 'plug'
         : sku == 'shop-headgasket-' + layout ? 'headgasket' : '';
     }
     function shopPrice(sku) {
-      return sku in ['shop-pack-i4','shop-pack-i6','shop-pack-v6','shop-pack-v8'] ? 120 : 0;
+      return sku.matches('^shop-pack-(i4|i6|v6|v8)$') ? 120
+        : sku.matches('^shop-plug-(i4|i6|v6|v8)$') ? 30
+        : sku.matches('^shop-headgasket-(i4|i6|v6|v8)$') ? 35
+        : sku.matches('^shop-(rookline|overpass|vanta|raceworks)-(i4|i6|v6|v8)$') ? 85 : 0;
     }
     function shopStockWritten(uid,collection,sku) {
       return getAfter(/databases/$(database)/documents/$(collection)/$(uid)/items/$(sku)).data.purchasedAt == request.time;
@@ -529,19 +532,20 @@ service cloud.firestore {
     function shopOrderWritten(uid,sku) {
       let layout = sku.split('-')[2];
       return shopPrice(sku) > 0 && ownsType(starterModel(uid),priorEngine(uid).parts,layout)
-        && shopStockWritten(uid,'oilStock','shop-oil')
+        && (shopPrice(sku) != 120 ? shopStockWritten(uid,'serviceStock',sku)
+        : shopStockWritten(uid,'oilStock','shop-oil')
         && shopStockWritten(uid,'serviceStock','shop-coolant')
         && shopStockWritten(uid,'serviceStock','shop-filter-' + layout)
         && shopStockWritten(uid,'serviceStock','shop-plug-' + layout)
-        && shopStockWritten(uid,'serviceStock','shop-headgasket-' + layout);
+        && shopStockWritten(uid,'serviceStock','shop-headgasket-' + layout));
     }
     function shopProductName(kind) {
       let names = {'oil':'Budget engine oil','coolant':'Budget green coolant','filter':'Stock air filter','plug':'Stock spark plug set','headgasket':'Stock head gasket'};
       return names.get(kind,'');
     }
-    function shopProductFields(collection,d,kind,layout) {
+    function shopProductFields(collection,d,kind,layout,price) {
       return d.quantity is int && d.quantity >= 1 && d.quantity <= 1000000
-        && d.name == shopProductName(kind) && d.condition == 100
+        && d.name == (price == 85 ? 'Iridium spark plug set' : shopProductName(kind)) && d.condition == 100
         && d.purchasedAt == request.time
         && ((collection == 'oilStock' && kind == 'oil'
           && d.keys().hasAll(['name','quantity','condition','volumeLitres','purchasedAt'])
@@ -563,7 +567,9 @@ service cloud.firestore {
       let price = shopPrice(after.shopPurchase);
       return price > 0 && after.shopPurchaseAt == request.time
         && after.cash == before.cash - price && after.cash >= 0
-        && shopProductFields(collection,request.resource.data,kind,layout);
+        && (price == 120 ? sku in ['shop-oil','shop-coolant','shop-filter-'+layout,'shop-headgasket-'+layout,'shop-plug-'+layout]
+          : sku == after.shopPurchase)
+        && shopProductFields(collection,request.resource.data,kind,layout,price);
     }
     function shopStockCreate(uid,collection,sku) {
       return request.resource.data.quantity == 1 && shopPaid(uid,collection,sku);
@@ -667,7 +673,7 @@ service cloud.firestore {
         return kind == 'plug' && resource.data.installed
           && resource.data.appearance in ['carbon-fouled','oil-fouled','ash-fouled']
           && d.action == 'clean' && d.installed && d.condition == resource.data.condition
-          && d.appearance == 'normal' && d.stockId == '';
+          && d.appearance == 'normal' && (d.stockId == '' || d.stockId == resource.data.stockId);
       }
       allow update: if ownsOilVehicle(plate) && validComponent() && newService(plate,kind,request.resource.data);
       allow get: if ownsOilVehicle(plate) && serviceKind(kind);
@@ -892,9 +898,11 @@ service cloud.firestore {
     }
     function conversionOrder(plate,d,trans) {
       let path = buildSlot(plate,'coupler');
+      let box = buildSlot(plate,'gearbox');
       return ((trans == 'automatic' && d.work.swap == 'manual' && d.paid == 6500)
         || (trans == 'manual' && d.work.swap == 'automatic' && d.paid == 8500))
         && !d.work.keys().hasAny(['manualRatios','autoRatios'])
+        && (!existsAfter(box) || getAfter(box).data.instanceId == '')
         && (!existsAfter(path) || getAfter(path).data.instanceId == '');
     }
     function validFabrication(plate,old,d) {
@@ -960,6 +968,34 @@ service cloud.firestore {
     function performancePart(id) {
       return /databases/$(database)/documents/partsCatalog/$(id);
     }
+    // Immutable V1.13.7 workshop items share the upgrade ledger. All
+    // prices, slots and fitments are resolved here from the SKU itself.
+    function workshopEntry(id) {
+      let fields = id.split('_');
+      let supplier = fields[1];
+      let model = fields[2];
+      let key = fields[3];
+      let standard = {'auto':2500,'manual':2500,'converter':750,'clutch':750,'diff':1200,'intake':160,'exhaust':200,'tyres':500,'front-brake':250,'rear-brake':200};
+      let tuned = {'block':1200,'crankshaft':650,'pistons':480,'rods':540,'bearings':95,'cylinder-head':1150,'cam':320,
+        'valve-springs':165,'valvetrain':385,'radiator':240,'engine-cooling':210,'headGasket':110,'auto':4200,'manual':4200,
+        'converter':1150,'clutch':980,'diff':1550,'intake':280,'exhaust':340,'tyres':760,'front-brake':415,'rear-brake':330};
+      let amount = supplier == 'ripco' ? standard.get(key,0) : tuned.get(key,0);
+      let slot = key in ['auto','manual'] ? 'gearbox' : key in ['converter','clutch'] ? 'coupler' : key;
+      let boxes = key in ['auto','converter'] ? ['automatic'] : key in ['manual','clutch'] ? ['manual'] : ['automatic','manual'];
+      return {'enabled':amount > 0,'price':amount,'initialCondition':100,'slot':slot,'fitmentModelIds':[model],'fitmentTransmissions':boxes};
+    }
+    function catalogueEntry(id) {
+      return id.matches('^mm7_(ripco|rookline|vanta|overpass|raceworks)_0[123]_[A-Za-z-]+$')
+        ? workshopEntry(id) : get(performancePart(id)).data;
+    }
+    function vacantAfter(plate,slot) {
+      let path = buildSlot(plate,slot);
+      return !existsAfter(path) || getAfter(path).data.instanceId == '';
+    }
+    function brakeFit(plate,slot) {
+      return slot == 'brake-pads' ? vacantAfter(plate,'front-brake') && vacantAfter(plate,'rear-brake')
+        : !(slot in ['front-brake','rear-brake']) || vacantAfter(plate,'brake-pads');
+    }
     function performanceStock(uid,id) {
       return /databases/$(database)/documents/upgradeStock/$(uid)/items/$(id);
     }
@@ -982,7 +1018,7 @@ service cloud.firestore {
       let id = d.upgradePurchaseId;
       let stock = performanceStock(uid,id);
       let item = getAfter(stock).data;
-      let c = get(performancePart(item.catalogId)).data;
+      let c = catalogueEntry(item.catalogId);
       return d.diff(resource.data).affectedKeys().hasOnly(['cash','upgradePurchaseId','upgradePurchaseAt'])
         && performanceId(id) && !exists(stock) && d.upgradePurchaseAt == request.time
         && validOffer(uid,c) && item.purchasedAt == request.time
@@ -1028,7 +1064,7 @@ service cloud.firestore {
       function owner() { return verifiedGoogle() && request.auth.uid == uid; }
       function purchase() {
         let d = request.resource.data;
-        let c = get(performancePart(d.catalogId)).data;
+        let c = catalogueEntry(d.catalogId);
         let before = get(performanceProfile(uid)).data;
         let after = getAfter(performanceProfile(uid)).data;
         return performanceId(id) && catalogIdValid(d.catalogId)
@@ -1040,10 +1076,10 @@ service cloud.firestore {
       }
       function fit() {
         let d = request.resource.data;
-        let c = get(performancePart(d.catalogId)).data;
+        let c = catalogueEntry(d.catalogId);
         return d.fittedPlate != '' && resource.data.fittedPlate == '' && resource.data.fittedSlot == ''
           && resource.data.condition > 0 && ownedCatalogFits(uid,c)
-          && ownsOilVehicle(d.fittedPlate) && d.fittedSlot == c.slot && slotIdValid(c.slot)
+          && ownsOilVehicle(d.fittedPlate) && brakeFit(d.fittedPlate,c.slot) && d.fittedSlot == c.slot && slotIdValid(c.slot)
           && getAfter(buildSlot(d.fittedPlate,d.fittedSlot)).data.instanceId == id;
       }
       function remove() {
@@ -1076,7 +1112,7 @@ service cloud.firestore {
             && getAfter(performanceStock(uid,oldId)).data.fittedSlot == ''))
           && (id == '' || (performanceId(id) && getAfter(performanceStock(uid,id)).data.fittedPlate == plate
             && getAfter(performanceStock(uid,id)).data.fittedSlot == slotId
-            && get(performancePart(getAfter(performanceStock(uid,id)).data.catalogId)).data.slot == slotId));
+            && catalogueEntry(getAfter(performanceStock(uid,id)).data.catalogId).slot == slotId));
       }
       allow get,list: if ownsOilVehicle(plate);
       allow create: if ownsOilVehicle(plate) && slotWrite('');
@@ -1115,7 +1151,7 @@ service cloud.firestore {
     function newUpgrade(uid,id,d) {
       let plate = plateOf(uid);
       let job = getAfter(wearDoc(plate)).data;
-      let c = get(performancePart(d.catalogId)).data;
+      let c = catalogueEntry(d.catalogId);
       return job.job == 'supply' && job.at == request.time && job.source in ['upgrade','pit']
         && job.output == id && performanceId(id) && job.key == c.slot && d.fittedSlot == c.slot && d.fittedPlate == plate
         && d.keys().hasOnly(['catalogId','condition','paidPrice','purchasedAt','fittedPlate','fittedSlot'])
@@ -1125,7 +1161,7 @@ service cloud.firestore {
     function supplyUpgrade(uid,plate,d) {
       let prev = get(performanceStock(uid,d.input)).data;
       let next = performanceStock(uid,d.output);
-      let c = get(performancePart(prev.catalogId)).data;
+      let c = catalogueEntry(prev.catalogId);
       let amount = c.price*(d.source == 'pit' ? 11 : 12);
       return prev.fittedPlate == plate && prev.fittedSlot == d.key && d.key == c.slot
         && (d.source == 'pit' ? prev.condition == 0 : prev.get('health',prev.condition*1000000) < 100000000)
@@ -1184,7 +1220,8 @@ service cloud.firestore {
       let part = get(performanceStock(uid,d.input)).data;
       let slot = part.fittedSlot;
       let pair = slot == 'brake-pads';
-      let key = slot == 'cam' ? activeMotor(uid)+'/cams' : pair ? 'front-brake' : slot;
+      let key = slot == 'cam' ? activeMotor(uid)+'/cams' : pair ? 'front-brake'
+        : ('ls/'+slot in lsKit() || slot == 'headGasket') ? activeMotor(uid)+'/'+slot : slot;
       let empty = 'vacant-'+key;
       let bad = old.health.get(key,100000000) == 0 || (pair && old.health.get('rear-brake',100000000) == 0);
       return part.fittedPlate == plate && d.key == key && !(empty in old.removed)
