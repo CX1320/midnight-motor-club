@@ -201,3 +201,36 @@ workers.at(-1).onmessage({data:{type:'frame',frame:success}});
 assert.ok(byText(lr.host,'Practical test passed','h2'));assert.equal(passed,1);assert.equal(stored,0);assert.equal(dq,0);
 click(byClass(lr.host,'offline-overlay'),'Return to VicRoads');assert.equal(licenceExit,'map');
 console.log('Licence race UI: coach, real guest worker, failed/abandoned retry, clean result callback and no account/record writes passed.');
+
+// Updating on a paid Cash Days result resumes the same bracket and event.
+const before=fixture();globalThis.document=before.doc;
+let paidEntries=0,settledRounds=[],walletCash=500;
+const updateWallet={makeId:()=> 'update-event-000001',enter:async()=>{paidEntries++;walletCash-=100;return {profile:{cash:walletCash}}},result:async(id,round,won)=>{assert.equal(id,'update-event-000001');settledRounds.push([round,won]);if(round===2&&won)walletCash+=800;return {payout:round===2&&won?800:0}}};
+const initial=await openOfflineTrack(before.host,{player,mode:'driver',venue:'cash-days',cashDaysWallet:updateWallet});
+assert.equal(initial.isRaceActive(),false);click(byClass(before.host,'offline-overlay'),'Enter $100');await flush();
+assert.equal(initial.isRaceActive(),true);assert.throws(()=>initial.getUpdateResume());
+const wonFrame={phase:'results',myLane:'left',lanes:[],result:{slips:[],winnerLaneId:'left',cancelled:false}};
+workers.at(-1).onmessage({data:{type:'frame',frame:wonFrame}});await flush();
+assert.equal(initial.isRaceActive(),false);assert.equal(initial.isUpdateBusy(),false);
+const snapshot=JSON.parse(JSON.stringify(initial.getUpdateResume()));assert.equal(snapshot.tournament.round,1);assert.equal(snapshot.paid,true);assert.equal(paidEntries,1);
+initial.close('map');const after=fixture();globalThis.document=after.doc;
+const restored=await openOfflineTrack(after.host,{player,mode:'driver',venue:'cash-days',cashDaysWallet:updateWallet,updateResume:snapshot});
+assert.ok(byText(after.host,'Cash Days — entry paid','h2'));click(byClass(after.host,'offline-overlay'),'Continue Semi-final');await flush();
+assert.equal(paidEntries,1);assert.equal(workers.at(-1).messages[0].config.opponentId,snapshot.tournament.entrants[1].id);
+workers.at(-1).onmessage({data:{type:'frame',frame:wonFrame}});await flush();
+click(byClass(after.host,'offline-overlay'),'Next: Final');await flush();workers.at(-1).onmessage({data:{type:'frame',frame:wonFrame}});await flush();
+assert.equal(walletCash,1200);assert.deepEqual(settledRounds,[[0,true],[1,true],[2,true]]);assert.equal(restored.getUpdateResume().paid,undefined);
+restored.close('map');
+
+// A failed result receipt can refresh and retry the identical event without a new debit.
+const failReceipt=fixture();globalThis.document=failReceipt.doc;let receiptCalls=0,receiptEntries=0;
+const receiptWallet={makeId:()=> 'receipt-event-00001',enter:async()=>{receiptEntries++;return {profile:{cash:400}}},result:async(id,round,won)=>{assert.equal(id,'receipt-event-00001');assert.equal(round,0);assert.equal(won,true);if(++receiptCalls===1)throw Error('Connection lost');return {payout:0}}};
+const failedUI=await openOfflineTrack(failReceipt.host,{player,mode:'driver',venue:'cash-days',cashDaysWallet:receiptWallet});
+click(byClass(failReceipt.host,'offline-overlay'),'Enter $100');await flush();workers.at(-1).onmessage({data:{type:'frame',frame:wonFrame}});await flush();
+assert.ok(byText(failReceipt.host,'Result not confirmed','h2'));assert.equal(failedUI.isUpdateBusy(),false);
+const retrySnapshot=failedUI.getUpdateResume();assert.equal(retrySnapshot.pendingWin,true);failedUI.close('map');
+const retried=fixture();globalThis.document=retried.doc;
+const retryUI=await openOfflineTrack(retried.host,{player,mode:'driver',venue:'cash-days',cashDaysWallet:receiptWallet,updateResume:retrySnapshot});await flush();
+assert.ok(byText(retried.host,'WIN','h2'));assert.equal(receiptCalls,2);assert.equal(receiptEntries,1);assert.equal(retryUI.getUpdateResume().tournament.round,1);
+retryUI.close('map');
+console.log('Mid-tournament update resume, exact bracket/event, no double fee, final payout, failed receipt replay and active race protection passed.');
