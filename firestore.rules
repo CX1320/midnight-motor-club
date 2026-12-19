@@ -1513,7 +1513,7 @@ service cloud.firestore {
       function validChange(old, d) {
         let keys = d.diff(old).affectedKeys();
         return (keys.hasOnly(['spares','spareRevision','spareGrades']) && installingSpare(uid,old,d))
-          || (keys.hasOnly(['search','startedAt','claimed','duplicate']) && old.search != d.search && beginSearch(d))
+          || (keys.hasOnly(['search','startedAt','claimed','duplicate']) && old.get('search','') != d.search && beginSearch(d))
           || (keys.hasOnly(['installed']) && canFit(d.installed, old.parts))
           || (keys.hasOnly(['claimed','duplicate','spares','spareRevision'])
               && !old.claimed && d.claimed && request.time >= old.startedAt + duration.value(30,'s')
