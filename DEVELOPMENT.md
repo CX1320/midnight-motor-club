@@ -484,3 +484,9 @@ This release includes the staged V1.12.1 safety and chassis pricing. All work us
 - Offline driver results reuse street-cred.mjs, including driving deductions. The strip, Macca’s and each Cash Days heat have separate receipt keys. The matching profile change and any purse settle in one transaction. The rules check the account, arithmetic and paired street result. Race outcomes and driving events are still simulated locally. Solo runs and training are exempt. Online SC is separate.
 - Rebuild both rule tables with node graphics-overhaul/physics/price-maccas-v1.13.4.mjs after qualifying changes. Run the V1.13.4 REP, Macca’s, Cash Days, garage, map, offline UI, handbrake, staging and shutdown tests.
 - Each lane latches its handbrake when the post-finish rest test first passes. A static contact constraint prevents tyre rebound at zero speed during the existing stop dwell. New lanes start released. Paired races that end on the second finish still use that finish policy.
+
+### V1.13.5 Dyno torque correction
+
+- Raceworks and the garage clipboard plot torque calculated from measured wheel power at engine rpm. Each saved point contains total hub torque, hub rpm and engine rpm. Multiply hub torque by hub rpm and divide by engine rpm before selecting the peak or converting to lb-ft. This retains converter slip and drivetrain losses and removes the torque multiplication due to gearing. WHP still uses hub speed.
+- Recalculate on display for every sheet, including the previous three saved runs. No history rewrite, new charge, physics change or rules migration is required.
+- Run the V1.13.5 dyno, map and garage staging tests and the V1.13.3 dyno store tests. The VX 3.8 auto fixture with the filter removed produces 182.4 WHP at 5,200 rpm and 251.7 Nm at 4,650 rpm. With a fresh filter the baseline is 178.5 WHP and 246.6 Nm.
