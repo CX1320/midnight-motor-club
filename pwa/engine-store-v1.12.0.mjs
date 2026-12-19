@@ -1,0 +1,128 @@
+import {ALL,complete,drawPart,COMPONENTS,MOTORS,PART_LABELS} from '../graphics-overhaul/physics/engine-projects-v1.11.0.mjs';
+import {classifyInventoryPart} from '../graphics-overhaul/physics/part-catalog.mjs';
+import {STARTER_SPECS} from '../graphics-overhaul/physics/starter-specs.mjs';
+export const SALE_PRICE=10;
+export const engineDrive=Object.freeze({ls:'RWD',coyote:'RWD',barra:'RWD',k24:'FWD'});
+export function compatibleDrive(car,engine){
+ return ['FWD','RWD','AWD'].includes(car)&&['FWD','RWD','AWD'].includes(engine)
+  &&(car!=='FWD'||engine==='FWD');
+}
+export function canSwap(model,id){
+ return id==='stock'||compatibleDrive(STARTER_SPECS[model]?.drive,engineDrive[id]);
+}
+export function effectiveEngine(model,id){
+ return canSwap(model,id)?id:'stock';
+}
+export const TYPES=Object.freeze({block:'Blocks',crankshaft:'Crankshafts',pistons:'Pistons',rods:'Connecting rods',
+ bearings:'Bearings','cylinder-head':'Cylinder heads',cams:'Camshafts','valve-springs':'Valve springs',
+ valvetrain:'Valvetrain',radiator:'Radiators','engine-cooling':'Cooling systems'});
+export const PRICES=Object.freeze({block:120,crankshaft:80,pistons:60,rods:50,bearings:20,
+ 'cylinder-head':100,cams:75,'valve-springs':25,valvetrain:45,radiator:40,'engine-cooling':35});
+export const tabs=COMPONENTS.map(k=>PART_LABELS[k]);
+export function shopTab(item){
+ const key=classifyInventoryPart(item)?.componentType;
+ return COMPONENTS.includes(key)?PART_LABELS[key]:item.type;
+}
+export const STOCK=Object.freeze({i4:'4 cylinder',i6:'Straight six',v6:'V6',v8:'V8'});
+const swapFamily={ls:'v8',coyote:'v8',barra:'i6',k24:'i4'};
+export function engineFamily(model,id){
+ const motor=effectiveEngine(model,id);
+ if(motor==='stock')return model==='01'?'v6':'i4';
+ return swapFamily[motor];
+}
+const retail=Object.keys(STOCK).flatMap(id=>COMPONENTS.map(key=>id+'/'+key));
+function spare(part,revision){
+ const [id,key]=part.split('/');
+ return {id:'salvage:'+part,part,revision,source:'engineSpare',category:'Engine',
+  type:TYPES[key],componentType:key,name:(STOCK[id]??MOTORS[id].name)+' · '+PART_LABELS[key],price:PRICES[key]};
+}
+// The discovery list is permanent. Spare counts and current swaps can change.
+export function unlocked(model,project,layout,component){
+ if(!Object.hasOwn(STARTER_SPECS,model)||!Object.hasOwn(STOCK,layout))return false;
+ if(engineFamily(model,'stock')===layout)return true;
+ return Object.keys(MOTORS).some(id=>swapFamily[id]===layout&&
+  (component?project.parts.includes(id+'/'+component):complete(project.parts,id)));
+}
+export function offers(project,model){
+ return retail.filter(part=>unlocked(model,project,...part.split('/'))).map(part=>{
+  const [id,key]=part.split('/');
+  const type=['radiator','engine-cooling'].includes(key)?'Cooling':
+   ['cams','cylinder-head','valve-springs','valvetrain'].includes(key)?'Cylinder head':'Short block';
+  return {...spare(part,project.spareRevision??0),group:STOCK[id]+' parts',type,
+   description:'New stock spare for '+STOCK[id]+' engines. Stores in the Engine tote.'};
+ });
+}
+function check(ok,message){if(!ok)throw Error(message)}
+// Give unfinished builds a steady supply of new parts, even on the last one.
+export function drawFind(parts,roll){
+ if(parts.length===0)return drawPart(parts,()=>roll);
+ if(parts.length===ALL.length)return parts[Math.floor(parts.length*roll)];
+ if(roll<.25)return parts[Math.floor(parts.length*roll*4)];
+ return drawPart(parts,()=>(roll-.25)/.75);
+}
+export function toteSpares(project){
+ return Object.entries(project.spares??{}).filter(([,n])=>n>0).map(([part,quantity])=>({
+  ...spare(part,project.spareRevision),quantity,canSell:true
+ }));
+}
+export function createEngineStore({sdk,db,auth,modelId,random=Math.random}){
+ const owner=uid=>check(uid&&auth.currentUser?.uid===uid,'Account changed. Reopen the stand.');
+ function decode(s,plate){
+  if(!s.exists())return {plate,parts:[],installed:'stock'};
+  const d=s.data();
+  check(d.plate===plate&&Array.isArray(d.parts)&&d.parts.every(p=>ALL.includes(p))&&new Set(d.parts).size===d.parts.length&&
+   (d.installed==='stock'||complete(d.parts,d.installed)),'Engine inventory unavailable for this car.');
+  check(Number.isSafeInteger(d.spareRevision??0)&&Object.entries(d.spares??{}).every(([p,n])=>(d.parts.includes(p)||retail.includes(p))&&Number.isSafeInteger(n)&&n>=0),'Spare inventory unavailable.');
+  // A pre-restriction swap stays collected. Never discard a saved build.
+  return {...d,installed:effectiveEngine(modelId,d.installed)};
+ }
+ return async function action(uid,plate,method='load',id,previous){
+  owner(uid);
+  const ref=sdk.doc(db,'engineProjects',uid);
+  if(method==='load'){
+   const doc=await sdk.getDocFromServer(ref);owner(uid);return decode(doc,plate);
+  }
+  const roll=method==='claim'?random():0;
+  const result=await sdk.runTransaction(db,async tx=>{
+   owner(uid);const snap=await tx.get(ref),d=decode(snap,plate);owner(uid);
+   if(method==='begin'){
+    check(id!==d.search,'Start a fresh search.');
+    const search={search:id,startedAt:sdk.serverTimestamp(),claimed:false};
+    if(snap.exists())tx.update(ref,{...search,...(d.duplicate?{duplicate:''}:{})});
+    else tx.set(ref,{...d,...search});
+    return;
+   }
+   const revision=d.spareRevision??0;
+   if(method==='claim'){
+    check(id===d.search,'Search replaced. Hold again to start a new one.');
+    if(d.claimed)return d;
+    const part=drawFind(d.parts,roll);
+    const change=d.parts.includes(part)?
+     {duplicate:part,spares:{...d.spares,[part]:(d.spares?.[part]??0)+1},spareRevision:revision+1}:
+     {parts:[...d.parts,part]};
+    tx.update(ref,{...change,claimed:true});
+    return {...d,...change,claimed:true};
+   }
+   if(method==='sell'||method==='buy'){
+    const buying=method==='buy',qty=d.spares?.[id]??0;
+    check((buying?retail.includes(id)&&unlocked(modelId,d,...id.split('/')):(d.parts.includes(id)||retail.includes(id))&&qty>0)&&revision===previous,'Spare inventory changed.');
+    const profile=sdk.doc(db,'profiles',uid),player=await tx.get(profile);
+    owner(uid);check(player.exists()&&Number.isFinite(player.data().cash),'Balance unavailable.');
+    const cash=player.data().cash+(buying?-PRICES[id.split('/')[1]]:SALE_PRICE);
+    check(cash>=0,'Not enough cash.');
+    const change={spares:{...d.spares,[id]:qty+(buying?1:-1)},tradedPart:id,spareRevision:revision+1};
+    if(snap.exists())tx.update(ref,change);
+    else tx.set(ref,{...d,search:'',claimed:true,...change});
+    tx.update(profile,{cash});
+    return {...d,...change,cash};
+   }
+   check(method==='fit'&&(id==='stock'||complete(d.parts,id)),'Collect all the parts before swapping.');
+   check(canSwap(modelId,id),'This engine does not fit the car’s drivetrain.');
+   if(id===d.installed)return d;
+   check(d.installed===previous,'Engine changed on another device. Reopen the stand.');
+   tx.update(ref,{installed:id});
+   return {...d,installed:id};
+  });
+  owner(uid);return result;
+ };
+}
