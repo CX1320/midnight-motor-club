@@ -86,12 +86,9 @@ service cloud.firestore {
           && d.diff(resource.data).affectedKeys().hasOnly(['cash','maccasRace','maccasAction','maccasAt'])
           && d.maccasAt == request.time && d.cash >= 0 && d.cash <= 1000000000000
           && next.updatedAt == request.time
-          && ((d.maccasAction == 'entry' && !exists(race)
-              && next.status == 'active' && next.entry == 10 && next.pot == 20
-              && next.createdAt == request.time && d.cash == resource.data.cash - 10)
-            || (d.maccasAction == 'win' && exists(race)
-              && get(race).data.status == 'active' && next.status == 'win'
-              && d.cash == resource.data.cash + 20));
+          && d.maccasAction == 'win' && exists(race)
+          && get(race).data.status == 'active' && next.status == 'win'
+          && next.pot == get(race).data.pot && d.cash == resource.data.cash + next.pot;
       }
       function validCashDaysBalance(uid) {
         let d = request.resource.data;
@@ -180,20 +177,61 @@ service cloud.firestore {
         return after.maccasRace == raceId && after.maccasAction == action
           && after.maccasAt == request.time && after.cash == before.cash + delta;
       }
+      function maccasPrize(id) {
+        return {
+          'mc133-stock-01': 100,
+          'mc133-stock-02': 100,
+          'mc133-stock-03': 100,
+          'mc133-4': 770,
+          'mc133-5': 764,
+          'mc133-22': 737,
+          'mc133-21': 728,
+          'mc133-6': 727,
+          'mc133-20': 708,
+          'mc133-0': 675,
+          'mc133-7': 675,
+          'mc133-1': 664,
+          'mc133-18': 637,
+          'mc133-2': 625,
+          'mc133-17': 617,
+          'mc133-8': 593,
+          'mc133-9': 591,
+          'mc133-16': 578,
+          'mc133-10': 569,
+          'mc133-26': 551,
+          'mc133-25': 530,
+          'mc133-24': 492,
+          'mc133-14': 398,
+          'mc133-34': 372,
+          'mc133-13': 348,
+          'mc133-3': 345,
+          'mc133-15': 334,
+          'mc133-23': 319,
+          'mc133-33': 315,
+          'mc133-12': 311,
+          'mc133-32': 270,
+          'mc133-30': 235,
+          'mc133-29': 188,
+          'mc133-11': 122,
+          'mc133-28': 117,
+          'mc133-19': 100,
+          'mc133-31': 100,
+          'mc133-35': 100
+        }[id];
+      }
       allow get: if owner();
       allow create: if owner()
         && request.resource.data.keys().hasAll(['entry','pot','opponentId','status','createdAt','updatedAt'])
         && request.resource.data.keys().hasOnly(['entry','pot','opponentId','status','createdAt','updatedAt'])
-        && request.resource.data.entry == 10 && request.resource.data.pot == 20
-        && request.resource.data.opponentId in ['mc-1','mc-2','mc-3']
+        && request.resource.data.entry == 0 && request.resource.data.pot is int
+        && request.resource.data.pot == maccasPrize(request.resource.data.opponentId)
         && request.resource.data.status == 'active'
-        && request.resource.data.createdAt == request.time && request.resource.data.updatedAt == request.time
-        && pairedCash('entry',-10);
+        && request.resource.data.createdAt == request.time && request.resource.data.updatedAt == request.time;
       allow update: if owner() && resource.data.status == 'active'
         && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['status','updatedAt'])
         && request.resource.data.updatedAt == request.time
         && (request.resource.data.status == 'loss'
-          || (request.resource.data.status == 'win' && pairedCash('win',20)));
+          || (request.resource.data.status == 'win' && pairedCash('win',resource.data.pot)));
       allow list, delete: if false;
     }
     function activeFee(event) {
