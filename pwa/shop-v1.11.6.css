@@ -69,5 +69,6 @@
  #game[data-scene=parts] #parts .parts-browser{grid-template-columns:100%;grid-template-rows:46% 54%}
  #parts .parts-column:last-child{border-top:1px solid #a2b7c44a}
 }
-#budget-shop-map .map-shop-bubble img{position:absolute;top:27%;width:116%;height:39%;border-radius:.26cqw;background:white;object-fit:contain;box-shadow:0 .13cqw .38cqw #000c}
+#budget-shop-map>img{display:block;min-width:0;width:100%;height:auto;object-fit:contain;pointer-events:none;background:white;border-radius:.22cqw;box-shadow:0 .17cqw .43cqw #000c,0 0 0 .1cqw #111a}
+#budget-shop-map:is(:hover,:focus-visible,.mmc-controller-hover,:active)>img{outline:max(1px,.18cqw) solid #f6cb5a;box-shadow:0 0 1.2cqw #f9d25b,0 .17cqw .43cqw #000c}
 #shop #shop-title.ripco{height:clamp(31px,7cqh,66px);aspect-ratio:3.96;padding:0;border:none;border-radius:3px;overflow:hidden;white-space:nowrap;text-indent:-9999px;background:#fff url('ripco-v1.11.6.webp') center/contain no-repeat}

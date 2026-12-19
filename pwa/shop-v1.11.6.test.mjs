@@ -230,3 +230,10 @@ const fittedTyres=await store.fit(uid,plate,order.instanceId);
 assert.equal(fittedTyres.fitted[0].catalogId,offer.id);
 assert.equal((await store.fit(uid,plate,order.instanceId,true)).fitted.length,0);
 console.log('PASS: Ripco purchase, price verification, retry, inventory, fit and remove with simulated persistence.');
+
+const mapButton=html.match(/<button id="budget-shop-map"[^>]*>([\s\S]*?)<\/button>/)[1];
+assert.match(mapButton,/^<img src="pwa\/ripco-v1\.11\.6\.webp"[^>]*>$/);
+assert.match(html,/id="budget-shop-map"[^>]*aria-label="Ripco — Torino"/);
+assert.match(read('shop-v1.11.6.css'),/#budget-shop-map:is\([^)]*:focus-visible[^)]*mmc-controller-hover[^)]*\)>img/);
+assert.match(game,/\$\('budget-shop-map'\)\.addEventListener\('click'.*show\('shop'\)/);
+console.log('PASS: Ripco logo is the whole store button, with keyboard and controller focus.');
