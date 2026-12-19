@@ -17,13 +17,26 @@ function canStoreCars(ownedCount,incoming=1,garageId=STARTER_GARAGE){
  const storage=garageStorageStatus(ownedCount,garageId);
  return incoming<=storage.available;
 }
-function requireGarageSpace(ownedCount,incoming=1,garageId=STARTER_GARAGE){
- if(!canStoreCars(ownedCount,incoming,garageId))throw Error('Garage full — no free parking space.');
+// Queries are silent. Every actual attempt goes through this guard.
+function requestGarageSpace(ownedCount,incoming=1,garageId=STARTER_GARAGE){
+ if(canStoreCars(ownedCount,incoming,garageId))return true;
+ const storage=garageStorageStatus(ownedCount,garageId);
+ if(storage.full&&garageId===STARTER_GARAGE&&storage.capacity===2){
+  const phone=$('mum-phone');
+  $('mum-time').textContent=new Date().toLocaleTimeString('en-AU',{hour:'2-digit',minute:'2-digit',hour12:false});
+  if(!phone.open)phone.showModal();
+  $('phone-close').focus({preventScroll:true});
+ }
+ return false;
 }
+function requireGarageSpace(ownedCount,incoming=1,garageId=STARTER_GARAGE){
+ if(!requestGarageSpace(ownedCount,incoming,garageId))throw Error('Garage full — no free parking space.');
+}
+$('phone-close').addEventListener('click',()=>$('mum-phone').close());
 function ownedStarterCount(){return state?.id?1:0;}
 window.MMCGarage=Object.freeze({
  getStatus:()=>garageStorageStatus(ownedStarterCount()),
- canStoreCars,requireGarageSpace
+ canStoreCars,requestGarageSpace,requireGarageSpace
 });
 function loadImage(url){return new Promise((resolve,reject)=>{const im=new Image();im.onload=()=>resolve(im);im.onerror=()=>reject(Error('Missing artwork: '+url));im.src=url;});}
 function crop(im,x,y,w,h,checker){const c=document.createElement('canvas');c.width=w;c.height=h;const ctx=c.getContext('2d',{willReadFrequently:true});ctx.drawImage(im,x,y,w,h,0,0,w,h);if(checker){const d=ctx.getImageData(0,0,w,h),p=d.data,seen=new Uint8Array(w*h),q=new Int32Array(w*h);let tail=0,head=0;function push(i){if(seen[i])return;seen[i]=1;let j=i*4,r=p[j],g=p[j+1],b=p[j+2];if(Math.min(r,g,b)>=220&&Math.max(r,g,b)-Math.min(r,g,b)<=15)q[tail++]=i;}for(let i=0;i<w;i++){push(i);push((h-1)*w+i)}for(let i=0;i<h;i++){push(i*w);push(i*w+w-1)}while(head<tail){let i=q[head++],x=i%w,y=(i/w)|0;p[i*4+3]=0;if(x>0)push(i-1);if(x<w-1)push(i+1);if(y>0)push(i-w);if(y<h-1)push(i+w)}ctx.putImageData(d,0,0)}return c;}
@@ -1388,7 +1401,7 @@ async function enterMechanicShop(){
  busy=true;
  try{
   if(!mechanicUI){
-   const {mountMechanicWorkshop}=await import('../pwa/mechanic-ui-v1.11.2.mjs');
+   const {mountMechanicWorkshop}=await import('../pwa/mechanic-ui-v1.11.3.mjs');
    mechanicUI=mountMechanicWorkshop({root:$('mechanic'),account:window.MMCAccount,uid:window.MMC_ACCOUNT_UID,
      onBack:()=>show('map'),onProfile:profile=>{if(!validSave(profile))throw Error('Invalid workshop profile');state=profile;write();hud();}});
   }
@@ -1629,7 +1642,7 @@ function onUpdateSceneChanged(){
  if(updateStarted){lastUpdateCheck=-Infinity;queueMicrotask(checkForUpdate);}
 }
 function canPoll(){return !document.hidden&&navigator.onLine!==false&&!activeRace();}
-function safeToUpdate(){return canPoll()&&!busy&&!licenceLoading&&!licenceIssueBusy&&!window.MMCTrack?.isBusy?.()&&!offlineTrackUI?.isUpdateBusy?.()&&!mechanicUI?.isBusy()&&!engineUI?.isBusy();}
+function safeToUpdate(){return canPoll()&&!$('mum-phone').open&&!busy&&!licenceLoading&&!licenceIssueBusy&&!window.MMCTrack?.isBusy?.()&&!offlineTrackUI?.isUpdateBusy?.()&&!mechanicUI?.isBusy()&&!engineUI?.isBusy();}
 function makeUpdateUrl(version){const url=new URL('index.html',location.href);url.searchParams.set('v',version);url.searchParams.set('_reload',String(Date.now()));return url;}
 function saveForUpdate(){
  if(state){try{localStorage.setItem(SAVE,JSON.stringify(state));}catch{return false;}}

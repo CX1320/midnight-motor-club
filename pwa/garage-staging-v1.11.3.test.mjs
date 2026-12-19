@@ -9,7 +9,7 @@ const read=p=>readFileSync(new URL('../'+p,import.meta.url),'utf8');
 const game=read('graphics-overhaul/game-v1.11.3.js'),html=read('index.html');
 assert.equal(JSON.parse(read('release.json')).version,'1.11.3');
 for(const name of ['game','account'])assert(html.includes(name+'-v1.11.3.js'));
-assert(html.includes('input-v1.11.1.js')&&html.includes('sound-v1.11.2.js'));
+assert(html.includes('input-v1.11.3.js')&&html.includes('sound-v1.11.2.js'));
 assert(game.includes("VERSION='1.11.3'"));
 assert.equal(game.split("import('./physics/offline-track-ui-v1.11.0.mjs')").length,3);
 assert.match(html,/#tote-slots\{[^}]*pointer-events:none;z-index:1/);

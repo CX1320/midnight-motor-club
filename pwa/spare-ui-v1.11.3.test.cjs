@@ -31,7 +31,7 @@ async function test(browser){
   document.getElementById('account-gate').hidden=true;
   document.getElementById('game').hidden=false;
  });
- await page.addScriptTag({url:'pwa/input-v1.11.1.js'});
+ await page.addScriptTag({url:'pwa/input-v1.11.3.js'});
  await page.addScriptTag({url:'pwa/sound-v1.11.2.js'});
  await page.evaluate(async()=>{
   const {createEngineStore,toteSpares}=await import('/pwa/engine-store-v1.11.3.mjs');

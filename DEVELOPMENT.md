@@ -384,3 +384,9 @@ Run the versioned salvage and viewport browser fixtures and the garage-staging t
 ### Engine fitment
 
 The K24 is FWD-based in this catalogue. The LS, Coyote and Barra are RWD-based. RWD and AWD cars accept any supported engine. FWD cars accept only FWD-based swaps. Discovery, stores and spares remain open. For an incompatible swap saved before this change the car uses its original engine, retaining the completed build. The stand, account transaction, database rules and race entry all enforce fitment. Update the Firestore starter model list when adding cars. Run the V1.11.3 swap-fitment test with the browser and emulator suites.
+
+### Hoist and parking limit
+
+The hoist uses the same cancellable 30-second interaction as the parts pile. During this patch the hoist only shows “Nothing found”. No writes, rolls, vehicle grants or starter models. For the future separate junk catalogue, include the whole matching stock engine as one required find alongside non-engine parts. A completed vehicle should arrive running.
+
+Use MMCGarage.requestGarageSpace with the actual owned count before any vehicle admission. It returns false and opens Mum’s message for a full, two-space home garage. The throwing requireGarageSpace wrapper uses the same check. Keep canStoreCars silent for UI previews. Enforce capacity in the eventual acquisition transaction too. There is currently only one starter per profile. The hoist fixture simulates a full garage without altering any profile.

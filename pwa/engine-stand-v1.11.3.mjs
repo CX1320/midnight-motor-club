@@ -5,7 +5,7 @@ const motorName=id=>MOTORS[id]?.name??'Original engine';
 const wait=ms=>new Promise(resolve=>setTimeout(resolve,ms));
 export function mountEngineStand({account,garage,carName,mechanic,onTrade,modelId}){
  const fits=id=>canSwap(modelId(),id);
- const pile=$('scrap-pile'),result=$('scrap-result');
+ const pile=$('scrap-pile'),hoist=$('hoist-car'),result=$('scrap-result');
  const feedback=mountRummage(pile,result);
  const stand=$('engine-stand'),dialog=$('engine-dialog'),close=$('eng-close'),body=$('eng-body'),notice=$('eng-notice');
  let hold=null,awarding=false,fitting=false,data=null,selected=null,loadToken=0,lastFind=null;
@@ -66,7 +66,7 @@ export function mountEngineStand({account,garage,carName,mechanic,onTrade,modelI
  function showReceipt(title,message,saved){
   feedback.clear();
   offer=null;sell.hidden=true;ok.textContent='Got it';$('find-bars').hidden=false;
-  receipt.dataset.saved=String(saved);
+  delete receipt.dataset.empty;receipt.dataset.saved=String(saved);
   $('find-mark').textContent=saved?'✓':'!';
   $('find-status').textContent=saved?'Saved to garage':'Connection issue';
   $('find-heading').textContent=title;
@@ -77,8 +77,8 @@ export function mountEngineStand({account,garage,carName,mechanic,onTrade,modelI
  }
  const available=()=>mechanic()&&!document.hidden&&!document.querySelector('dialog[open]')&&!window.MMCMenu?.isOpen()&&$('mechanic').dataset.working!=='true';
  function reset(){
-  if(hold)clearInterval(hold.timer);
-  hold=null;delete pile.dataset.searching;
+  if(hold){clearInterval(hold.timer);delete hold.target.dataset.searching}
+  hold=null;
  }
  function cancel(){
   const interrupted=hold&&performance.now()-hold.start>=600;
@@ -110,7 +110,15 @@ export function mountEngineStand({account,garage,carName,mechanic,onTrade,modelI
   $('find-status').textContent='Saved to garage · Available in shops';
  }
  async function collect(h){
-  reset();awarding=true;feedback.saving();
+  reset();
+  // No junk models are published yet. This never starts a salvage transaction.
+  if(h.target===hoist){
+   showReceipt('Nothing found','',false);
+   receipt.dataset.empty='true';delete receipt.dataset.saved;
+   $('find-mark').textContent='–';$('find-status').textContent='Search complete';
+   return;
+  }
+  awarding=true;feedback.saving();
   try{
    // Let go at 30 seconds, even on a slow link. Start the claim only after
    // the server has had the full interval since acknowledging the start.
@@ -134,39 +142,42 @@ export function mountEngineStand({account,garage,carName,mechanic,onTrade,modelI
   if(elapsed>=HOLD_MS){void collect(hold);return}
   if(elapsed>=250)feedback.update(elapsed,!hold.connected&&elapsed>1800);
  }
- function start(source){
-  if(hold||awarding||!available()||pile.disabled)return;
-  const h={source,start:performance.now(),id:crypto.randomUUID()};
-  feedback.clear();hold=h;pile.dataset.searching='true';
-  h.ack=account.engineProject('begin',h.id).then(()=>{
-   h.connected=true;return {time:performance.now()};
-  }).catch(error=>{
-   h.failed=true;
-
-   return null;
-  });
+ function start(source,target){
+  if(hold||awarding||!available()||target.disabled)return;
+  const h={source,target,start:performance.now(),connected:target===hoist};
+  feedback.clear();feedback.anchor(target);hold=h;target.dataset.searching='true';
+  if(target===pile){
+   h.id=crypto.randomUUID();
+   h.ack=account.engineProject('begin',h.id).then(()=>{
+    h.connected=true;return {time:performance.now()};
+   }).catch(()=>{h.failed=true;return null});
+  }
   h.timer=setInterval(tick,50);tick();
  }
- function release(source){
-  if(hold?.source!==source)return;
+ function release(source,target){
+  if(hold?.source!==source||hold.target!==target)return;
   tick();if(hold)cancel();
  }
- pile.addEventListener('pointerdown',e=>{
-  if(!e.isPrimary||e.button!==0||hold||awarding)return;
-  e.preventDefault();pile.focus({preventScroll:true});try{pile.setPointerCapture(e.pointerId)}catch{return}
-  start(e.pointerId);
- });
- pile.addEventListener('pointerup',e=>release(e.pointerId));
- for(const evt of ['lostpointercapture','pointercancel'])pile.addEventListener(evt,e=>{if(hold?.source===e.pointerId)cancel()});
- pile.addEventListener('contextmenu',e=>e.preventDefault());
- pile.addEventListener('keydown',e=>{
-  if(e.key==='Enter'||e.key===' '){e.preventDefault();if(!e.repeat)start(e.key)}
- });
- pile.addEventListener('keyup',e=>release(e.key));
- pile.addEventListener('mmc-hold-start',()=>start('pad'));
- pile.addEventListener('mmc-hold-end',()=>release('pad'));
- // A captured touch or mouse is owned by the pointer, even if focus moves.
- pile.addEventListener('blur',()=>{if(hold&&typeof hold.source!=='number')cancel()});
+ for(const target of [pile,hoist]){
+  target.addEventListener('pointerdown',e=>{
+   if(!e.isPrimary||e.button!==0||hold||awarding)return;
+   e.preventDefault();target.focus({preventScroll:true});
+   try{target.setPointerCapture(e.pointerId)}catch{return}
+   start(e.pointerId,target);
+  });
+  target.addEventListener('pointerup',e=>release(e.pointerId,target));
+  for(const event of ['lostpointercapture','pointercancel'])target.addEventListener(event,e=>{
+   if(hold?.target===target&&hold.source===e.pointerId)cancel();
+  });
+  target.addEventListener('contextmenu',e=>e.preventDefault());
+  target.addEventListener('keydown',e=>{
+   if(e.key==='Enter'||e.key===' '){e.preventDefault();if(!e.repeat)start(e.key,target)}
+  });
+  target.addEventListener('keyup',e=>release(e.key,target));
+  target.addEventListener('mmc-hold-start',()=>start('pad',target));
+  target.addEventListener('mmc-hold-end',()=>release('pad',target));
+  target.addEventListener('blur',()=>{if(hold?.target===target&&typeof hold.source!=='number')cancel()});
+ }
  window.addEventListener('blur',cancel);
  window.addEventListener('pagehide',cancel);
  document.addEventListener('visibilitychange',()=>{if(document.hidden)cancel()});
@@ -265,11 +276,13 @@ function mountRummage(pile,card){
  meter.append(fill);card.replaceChildren(line,time,meter);
  const fx=document.createElement('span');
  fx.className='dig-fx';fx.setAttribute('aria-hidden','true');
- pile.append(fx);
+ let prop=pile;
+ function anchor(target){prop=target;prop.append(fx)}
+ anchor(pile);
  let endTimer,nextClink=0,lastSecond=-1,turn=0;
  function position(){
   if(card.hidden)return;
-  const b=pile.getBoundingClientRect(),w=card.offsetWidth,h=card.offsetHeight;
+  const b=prop.getBoundingClientRect(),w=card.offsetWidth,h=card.offsetHeight;
   const x=Math.max(8,Math.min(innerWidth-w-8,b.left+(b.width-w)/2));
   const y=Math.min(innerHeight-h-8,Math.max(8,b.top-h-14));
   card.style.left=x+'px';card.style.top=y+'px';
@@ -309,7 +322,7 @@ function mountRummage(pile,card){
  function update(elapsed,connecting){
   const seconds=Math.ceil((HOLD_MS-elapsed)/1000);
   if(seconds!==lastSecond){time.textContent=seconds+'s';lastSecond=seconds}
-  show(connecting?'connecting':'searching',connecting?'Connecting…':'Rummaging…');
+  show(connecting?'connecting':'searching',connecting?'Connecting…':prop===pile?'Rummaging…':'Searching…');
   fill.style.transform='scaleX('+Math.min(1,elapsed/HOLD_MS)+')';
   if(elapsed>=nextClink){nextClink=elapsed+820+Math.random()*490;scatter()}
  }
@@ -321,5 +334,5 @@ function mountRummage(pile,card){
   clear();show('stopped','Search stopped');
   endTimer=setTimeout(clear,1400);
  }
- return {clear,update,saving,interrupted};
+ return {anchor,clear,update,saving,interrupted};
 }
