@@ -425,6 +425,7 @@ function ownedSpareParts(){
  const records=window.MMCAccount.getOwnedSpareParts?.();
  return indexOwnedParts([DADS_OLD_OIL,...(Array.isArray(records)?records:[])]);
 }
+let toteExpanded=null;
 let partsStock=[],partCategory='',partType='',partSelection=null;
 function partRow(label,count,pressed,action,part=null){
  const row=document.createElement('button');row.type='button';row.className='parts-row';row.setAttribute('aria-pressed',String(pressed));
@@ -506,17 +507,22 @@ function renderTote(focusId){
  left.replaceChildren();right.replaceChildren();
  for(const type of types)left.append(partRow(type,storedCount(filterOwnedParts(partsStock,partCategory,type)),partType===type,()=>{
   if(busy)return;
-  partType=type;partSelection=null;$('part-fit-status').textContent='';
+  partType=type;partSelection=null;toteExpanded=null;$('part-fit-status').textContent='';
   renderTote('part-types');
  }));
  for(const part of shown){
   const amount=Number.isInteger(part.quantity)?part.quantity:null;
   const count=Number.isFinite(part.volumeLitres)?part.volumeLitres+' L'+(amount?' × '+amount:''):amount;
-  right.append(partRow(part.name,count,part.id===partSelection,()=>{
+  const select=expand=>{
    if(busy)return;
+   toteExpanded=expand&&toteExpanded!==part.id?part.id:null;
    partSelection=part.id;$('part-fit-status').textContent='';
    renderTote('part-items');
-  },part));
+  };
+  const expanded=toteExpanded===part.id&&partSelection===part.id;
+  const row=partRow(part.name,count,part.id===partSelection,()=>select(true),expanded?part:null);
+  row.setAttribute('aria-expanded',String(expanded));row.pageSelect=()=>select(false);
+  right.append(row);
  }
  renderPartDetails();
  layoutShopColumn(left);layoutShopColumn(right);
@@ -527,7 +533,7 @@ function openParts(){
  const tote=requestedPartCategory?visible.find(t=>t.category===requestedPartCategory):visible[0];
  requestedPartCategory='';
  if(!tote){show('garage');return;}
- partCategory=tote.category;partType='';partSelection=null;
+ partCategory=tote.category;toteExpanded=null;partType='';partSelection=null;
  partsStock=filterOwnedParts(inventory,partCategory,'');
  $('part-fit-status').textContent='';
  $('parts-title').textContent=partCategory;
@@ -535,9 +541,9 @@ function openParts(){
 }
 
 // Shops use the selected vehicle and account inventory.
-// The shop sells a universal service pack for every model. All
+// Service packs are grouped together by unlocked engine layout. All
 // purchase prices and balances are revalidated by the Firestore transaction.
-let shopItems=[],shopType='',shopSelected='',shopReady=false,shopMessage='';
+let shopItems=[],shopExpanded=null,shopType='',shopSelected='',shopReady=false,shopMessage='';
 let serviceOrigin='garage',shopOrigin='map',performanceShop='';
 let worksPlate='',worksConfirm='';
 const isRaceworks=()=>performanceShop==='raceworks'&&shopOrigin==='map';
@@ -610,42 +616,28 @@ function layoutShopColumn(list){
  const rows=Array.from(list.children),nav=list.parentElement.querySelector('.shop-pages');
  const h=list.clientHeight;
  if(!h||!rows.length){nav.hidden=true;return;}
- // Use actual wrapped text heights for illustrated items. Keep each
- // name, picture and description together on one page on rotation.
- if(rows[0].hasAttribute?.('data-illustration')){
-  for(const row of rows)row.hidden=false;
-  const pages=[[]];let used=0,current=0;
-  for(const row of rows){
-   const size=Math.ceil(row.getBoundingClientRect().height);
-   if(used&&used+size>h){pages.push([]);used=0}
-   pages.at(-1).push(row);used+=size;
-   if(row.getAttribute('aria-pressed')==='true')current=pages.length-1;
-  }
-  pages.forEach((page,i)=>page.forEach(row=>row.hidden=i!==current));
-  nav.hidden=pages.length===1;
-  const [prev,label,next]=nav.children;
-  label.textContent=(current+1)+'/'+pages.length;
-  prev.disabled=current===0;next.disabled=current===pages.length-1;
-  prev.onclick=()=>pages[current-1]?.[0].click();
-  next.onclick=()=>pages[current+1]?.[0].click();
-  return;
- }
  const pitch=Math.min(40,Math.max(22,Math.floor(h/Math.min(13,Math.max(9,rows.length)))));
- const limit=Math.max(1,Math.floor(h/pitch));
  const active=Math.max(0,rows.findIndex(r=>r.getAttribute('aria-pressed')==='true'));
- const pages=Math.ceil(rows.length/limit),page=Math.floor(active/limit);
- const first=page*limit,last=first+limit;
- rows.forEach((row,i)=>row.hidden=i<first||i>=last);
- const height=Math.min(40,Math.floor(h/Math.min(rows.length,limit)),Math.max(pitch,Math.round($('shop').clientHeight*.08)));
+ const height=Math.max(1,Math.min(pitch,h));
  list.style.setProperty('--row-height',height+'px');
+ const detail=rows[active].hasAttribute?.('data-illustration')?rows[active]:null;
+ if(detail)detail.hidden=false;
+ const extra=detail?Math.max(0,Math.ceil(detail.getBoundingClientRect().height)-height):0;
+ const limit=Math.max(1,Math.floor((h-extra)/height));
+ const pages=Math.ceil(rows.length/limit),page=Math.floor(active/limit);
+ const first=page*limit;
+ rows.forEach((row,i)=>row.hidden=i<first||i>=first+limit);
  nav.hidden=pages===1;
  if(!nav.hidden){
   const [prev,label,next]=nav.children;
   label.textContent=(page+1)+'/'+pages;
   prev.disabled=page===0;next.disabled=page===pages-1;
-  // Keep the highlight, dependent lists and price in sync when paging.
-  const turn=offset=>{if(!busy)rows[first+offset*limit]?.click();};
-  prev.onclick=()=>turn(-1);next.onclick=()=>turn(1);
+  const turn=index=>{
+   const row=rows[index];if(busy||!row)return;
+   if(row.pageSelect)row.pageSelect();else row.click();
+  };
+  prev.onclick=()=>turn(first-1);
+  next.onclick=()=>turn(first+limit);
  }
 }
 const shopListIds=['shop-groups','shop-types','shop-items'];
@@ -666,11 +658,12 @@ function renderShopList(focusId){
  if(!stock.some(p=>p.id===shopSelected))shopSelected=stock[0]?.id||'';
  $('shop-type-heading').textContent=shopGroup||'Part type';
  $('shop-item-heading').textContent=shopType||'Parts';
- const choose=(level,value)=>{
+ const choose=(level,value,expand=true)=>{
   if(busy||!shopReady)return;
   worksConfirm='';
   if(level===0){shopGroup=value;shopType='';}
   if(level===1)shopType=value;
+  shopExpanded=level===2&&expand&&shopExpanded!==value?value:null;
   shopSelected=level===2?value:'';
   shopMessage='';renderShopList(shopListIds[level]);
  };
@@ -681,7 +674,12 @@ function renderShopList(focusId){
   if(!count)row.classList.add('no-stock');
   types.append(row);
  }
- for(const item of stock)items.append(partRow(item.name,item.inTote?'In tote':item.installed?'Fitted':formatMoney(item.price),item.id===shopSelected,()=>choose(2,item.id),item));
+ for(const item of stock){
+  const expanded=shopExpanded===item.id&&shopSelected===item.id;
+  const row=partRow(item.name,item.inTote?'In tote':item.installed?'Fitted':formatMoney(item.price),item.id===shopSelected,()=>choose(2,item.id),expanded?item:null);
+  row.setAttribute('aria-expanded',String(expanded));row.pageSelect=()=>choose(2,item.id,false);
+  items.append(row);
+ }
  if(shopReady&&!stock.length){
   const empty=document.createElement('p');empty.className='shop-empty';
   empty.textContent=shopVenue()==='pits'?'No parts need replacing.':'No compatible stock available.';
@@ -699,7 +697,7 @@ function focusList(focusId,next){
 async function loadShop(){
  if(scene!=='shop'||busy||!state||!selected)return;
  worksConfirm='';worksPlate='';
- shopItems=[];shopType='';shopSelected='';shopReady=false;shopMessage='Loading shop…';shopGroup='';busy=true;
+ shopItems=[];shopExpanded=null;shopType='';shopSelected='';shopReady=false;shopMessage='Loading shop…';shopGroup='';busy=true;
  drawFrontPreview($('shop-preview'),selected);
  $('shop').classList.toggle('raceworks',isRaceworks());
  $('shop-title').classList.toggle('ripco',shopVenue()==='town'&&!performanceShop);
@@ -1545,7 +1543,7 @@ function acknowledgeLicenceReminder(){
 }
 const LICENCE_PASS_KEY='mmc-licence-pass-v2:'+window.MMC_ACCOUNT_UID;
 try{practicalPassed=sessionStorage.getItem(LICENCE_PASS_KEY)==='passed';}catch{}
-const licenceDestinations=['budget-shop-map','racetrack-map','cash-days-map','maccas-map','mechanic-map',...Object.keys(performanceShops).map(id=>'shop-map-'+id)];
+const licenceDestinations=['budget-shop-map','yard-map','racetrack-map','cash-days-map','maccas-map','mechanic-map',...Object.keys(performanceShops).map(id=>'shop-map-'+id)];
 function applyLicenceGate(){
  const locked=!!state&&!licenceLicensed;
  game.dataset.licence=locked?'locked':'issued';
@@ -1720,6 +1718,8 @@ async function enterMechanicShop(){
  if(mechanicUI&&scene==='map')show('mechanic');
 }
 function show(name){
+ if($('yard').open&&name!==scene){if(busy)return;$('yard').close()}
+ $('yard-map').hidden=name!=='map';
  if(exchange.open&&name!==scene){
   if(busy)return;
   exchange.close();
@@ -1816,6 +1816,19 @@ $('oil-choice-dialog').addEventListener('close',()=>{if(!busy&&scene==='service'
 for(const key of Object.keys(SERVICE_INSPECTION_TARGETS))$('inspect-'+key).addEventListener('click',()=>selectServiceTarget(key));
 $('service-back').addEventListener('click',()=>{if(scene==='service'&&!busy&&state)show(serviceOrigin==='track-map'?'track-map':'garage');});
 $('pit-parts').addEventListener('click',()=>{if(scene==='service'&&serviceOrigin==='track-map'&&!busy&&state){performanceShop='';shopOrigin='service';show('shop');}});
+let yardUI;
+$('yard-map').onclick=async()=>{
+ if(!licenceLicensed||scene!=='map'||busy||!state||buttonTimer)return;
+ busy=true;
+ try{
+  if(!yardUI){
+   const {mountYard}=await import('../pwa/yard-v1.13.2.mjs');
+   yardUI=mountYard(window.MMCAccount,profile=>{state=profile;write();hud()},saving=>{busy=saving});
+  }
+  if(scene==='map')yardUI.open();
+ }catch{status('Scrapyard unavailable. Try again.')}
+ finally{busy=false}
+};
 $('budget-shop-map').addEventListener('click',()=>{if(licenceLicensed&&scene==='map'&&!busy&&state&&!buttonTimer){performanceShop='';shopOrigin='map';show('shop');}});
 for(const id of Object.keys(performanceShops))$('shop-map-'+id).addEventListener('click',()=>{if(licenceLicensed&&scene==='map'&&!busy&&state&&!buttonTimer){performanceShop=id;shopOrigin='map';show('shop');}});
 $('part-fit').addEventListener('click',()=>void fitFromTote());
@@ -1861,7 +1874,7 @@ async function enterOfflineTrack(venue='strip',updateResume=null){
   if(street){const latest=window.MMCAccount.getProfile();if(validSave(latest)&&latest.id===state.id){state=latest;write();hud();}}
   const {openOfflineTrack}=await import('./physics/offline-track-ui-v1.13.1.mjs');
   // The race worker gets plain data. Only the owner session can commit wear.
-  scene='offline-track';syncGarageLife();closeWalkthrough();game.dataset.scene='offline-track';$('track-map-layer').hidden=true;bg.hidden=true;$('vic-roads-map').hidden=true;$('licence-garage-guide').hidden=true; if(street){for(const id of ['home','budget-shop-map','racetrack-map','cash-days-map','maccas-map','mechanic-map',...Object.keys(performanceShops).map(id=>'shop-map-'+id)])$(id).hidden=true;}
+  scene='offline-track';syncGarageLife();closeWalkthrough();game.dataset.scene='offline-track';$('track-map-layer').hidden=true;bg.hidden=true;$('vic-roads-map').hidden=true;$('licence-garage-guide').hidden=true; if(street){for(const id of ['home','budget-shop-map','yard-map','racetrack-map','cash-days-map','maccas-map','mechanic-map',...Object.keys(performanceShops).map(id=>'shop-map-'+id)])$(id).hidden=true;}
   game.style.setProperty('--aspect','1.65');onUpdateSceneChanged();
   offlineTrackUI=await openOfflineTrack(game,{player,mode:admission.mode,venue,updateResume,accountKey:window.MMC_ACCOUNT_UID,
    onPhase:phase=>{window.MMCMenu.setScene(phase);onUpdateSceneChanged();},
@@ -1976,7 +1989,7 @@ function onUpdateSceneChanged(){
  if(updateStarted){lastUpdateCheck=-Infinity;queueMicrotask(checkForUpdate);}
 }
 function canPoll(){return !document.hidden&&navigator.onLine!==false&&!activeRace();}
-function safeToUpdate(){return canPoll()&&!$('exchange').open&&!$('mum-phone').open&&!busy&&!licenceLoading&&!licenceIssueBusy&&!window.MMCTrack?.isBusy?.()&&!offlineTrackUI?.isUpdateBusy?.()&&!mechanicUI?.isBusy()&&!engineUI?.isBusy();}
+function safeToUpdate(){return canPoll()&&!$('yard').open&&!$('exchange').open&&!$('mum-phone').open&&!busy&&!licenceLoading&&!licenceIssueBusy&&!window.MMCTrack?.isBusy?.()&&!offlineTrackUI?.isUpdateBusy?.()&&!mechanicUI?.isBusy()&&!engineUI?.isBusy();}
 function makeUpdateUrl(version){const url=new URL('index.html',location.href);url.searchParams.set('v',version);url.searchParams.set('_reload',String(Date.now()));return url;}
 function saveForUpdate(){
  if(state){try{localStorage.setItem(SAVE,JSON.stringify(state));}catch{return false;}}

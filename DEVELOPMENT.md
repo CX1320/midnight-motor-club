@@ -452,3 +452,11 @@ This release includes the staged V1.12.1 safety and chassis pricing. All work us
 
 - Controller B, Escape and the header Back action close the current parts dialog before the underlying screen can handle navigation. Back during a pending replacement leaves the dialog open until the transaction settles. An independent scene transition dismisses an idle exchange dialog.
 - The map regression uses simulated controller input through the browser polling loop. It covers garage, service, totes, mechanic, a rapid reopen, delayed account replies and dialog cancellation. Run with Playwright and CHROMIUM_PATH. No profile or rules migration.
+
+### V1.13.2 compact lists and scrapyard
+
+- Ripco groups all unlocked service packs under Service consumables. Engine layout categories contain stock engine parts. In shops and totes the name and price or count remain compact until an item is pressed. A second press collapses the illustrated note. Paging does not auto-expand descriptions.
+- Open Scrapyard from the town map. Sell Scrap redeems previously stockpiled, failed pieces at $5 each. The preview shows total mass. The server pairs each profile credit with removal of up to four distinct records in one transaction.
+- Sell Worn defaults to 1% minimum wear and remembers an inclusive 1–99% threshold per player in yardPreferences. Select individual spare copies or every qualifying spare across pages. Fitted, unused and failed parts are excluded. The existing $10 sale price applies. Items are committed separately. Recheck the refreshed balance and remaining inventory after any interruption.
+- Import Front Cuts supplies one used donor engine to the engine stand, subject to existing drivetrain compatibility. The K24 costs $1,800, LS $2,800, Barra $3,200 and Coyote $6,500 in game cash. Duplicate components go to spares. The current engine, transmission and ratios are retained. A complete collection disables a second import for that motor.
+- Run the V1.13.2 yard, shop, garage and map checks alongside the V1.13.1 wear, replacement, tournament and physics tests. Use the Firestore release workflow before publishing the game. Local tests simulate account transactions and controller input.

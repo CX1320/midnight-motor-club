@@ -2,7 +2,7 @@
 // content height, allowing paging and resizing without a browser or an account.
 import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
-import {shopCatalog,createShopStore} from './ripco-v1.12.0.mjs';
+import {shopCatalog,createShopStore} from './ripco-v1.13.2.mjs';
 import {createServiceStore} from './service-v1.13.1.mjs';
 import * as catalog from './engine-store-v1.13.1.mjs';
 import {ALL} from '../graphics-overhaul/physics/engine-projects-v1.11.0.mjs';
@@ -63,8 +63,8 @@ const shop=new Function('document','window','engineCatalog','profile',`
   buy:buyShopItem,resize:layoutShopColumn};
 `)(document,{MMCAccount:account},catalog,profile);
 await shop.open('');
-assert.deepEqual(labels(groups),['4 cylinder parts']);
-tap(types,'Service');assert.equal(buy.textContent,'Buy $120');
+assert.deepEqual(labels(groups),['Service consumables','4 cylinder parts']);
+assert(!labels(types).includes('Service packs'));tap(groups,'Service consumables');tap(types,'Service packs');assert.equal(buy.textContent,'Buy $120');
 assert.deepEqual(sales,[]);await shop.buy();assert.deepEqual(sales.pop(),['town','shop-pack-i4']);
 project={parts:['ls/block','coyote/block','barra/pistons'],spareRevision:7};
 await shop.open('');
@@ -142,7 +142,9 @@ assert.equal(right.children[0].children[1].textContent,'3');
 assert(!left.nav.hidden&&!right.nav.hidden);
 left.nav.children[2].onclick();right.nav.children[2].onclick();
 const current=right.querySelector().children[0].textContent;
-assert.equal(right.querySelector().children[0].textContent,current);assert(right.querySelector().children[2].textContent.length>15);
+assert.equal(right.querySelector().children[0].textContent,current);assert.equal(right.querySelector().children.length,2);
+right.querySelector().click();assert(right.querySelector().children[2].textContent.length>15);
+right.querySelector().click();assert.equal(right.querySelector().children.length,2);
 for(const list of [left,right]){
  list.clientHeight=400;tote.resize(list);
  assert(list.nav.hidden);assert.equal(list.querySelector().hidden,false);

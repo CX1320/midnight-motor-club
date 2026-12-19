@@ -41,6 +41,10 @@ service cloud.firestore {
       allow update: if isGoogleOwner() && request.resource.data.get('repairAt',null) == request.time
         && ownsOilVehicle(request.resource.data.repairPlate)
         && repairDebit(request.resource.data.repairPlate,getAfter(wearDoc(request.resource.data.repairPlate)).data,resource.data,request.resource.data);
+      allow update: if isGoogleOwner() && request.resource.data.get('yardAt',null) == request.time
+        && scrapPayment(uid,resource.data,request.resource.data);
+      allow update: if isGoogleOwner() && request.resource.data.get('frontCutAt',null) == request.time
+        && cutPayment(uid,resource.data,request.resource.data);
       allow create: if isGoogleOwner() && validProfile();
       // Existing profiles may add this field once, without changing anything else.
       allow update: if isGoogleOwner()
@@ -1007,7 +1011,57 @@ service cloud.firestore {
       return repairDebit(plate,d,get(user).data,getAfter(user).data)
         && (d.job == 'supply' ? supplies(old,d,plate) : d.job == 'dispose' && disposal(old,d,plate));
     }
+    match /yardPreferences/{uid} {
+      allow get: if verifiedGoogle() && request.auth.uid == uid;
+      allow create,update: if verifiedGoogle() && request.auth.uid == uid
+        && request.resource.data.keys().hasOnly(['minimum'])
+        && request.resource.data.minimum is int && request.resource.data.minimum >= 1 && request.resource.data.minimum <= 99;
+    }
+    function recycled(uid,id) {
+      let ref = /databases/$(database)/documents/scrapStock/$(uid)/items/$(id);
+      return performanceId(id) && exists(ref) && !existsAfter(ref);
+    }
+    function scrapPayment(uid,old,d) {
+      let ids = d.yardScrap;
+      return d.diff(old).affectedKeys().hasOnly(['cash','yardScrap','yardAt'])
+        && ids is list && ids.size() >= 1 && ids.size() <= 4 && ids.toSet().size() == ids.size()
+        && d.cash == old.cash + 5*ids.size() && d.cash <= 1000000000000
+        && recycled(uid,ids[0]) && (ids.size()<2 || recycled(uid,ids[1]))
+        && (ids.size()<3 || recycled(uid,ids[2])) && (ids.size()<4 || recycled(uid,ids[3]));
+    }
+    function donorKit(id) {
+      return id == 'k24' ? k24Kit() : id == 'ls' ? lsKit() : id == 'barra' ? barraKit() : coyoteKit();
+    }
+    function cutPayment(uid,before,after) {
+      let e = getAfter(/databases/$(database)/documents/engineProjects/$(uid)).data;
+      let prices = {'k24':1800,'ls':2800,'barra':3200,'coyote':6500};
+      return after.frontCutAt == request.time && e.frontCutAt == request.time && after.frontCut == e.frontCut
+        && after.diff(before).affectedKeys().hasOnly(['cash','frontCut','frontCutAt'])
+        && after.frontCut in prices && (before.id != '03' || after.frontCut == 'k24')
+        && after.cash == before.cash-prices[after.frontCut] && after.cash >= 0;
+    }
+    function donorQuantity(old,d,key) {
+      return d.spares.get(key,0) == old.get('spares',{}).get(key,0) + (key in old.parts ? 1 : 0);
+    }
+    function importDonor(uid,old,d) {
+      let kit = donorKit(d.frontCut);
+      let player = /databases/$(database)/documents/profiles/$(uid);
+      let seen = old.parts.toSet().union(kit.toSet());
+      return d.frontCutAt == request.time && d.plate == old.plate
+        && d.diff(old).affectedKeys().hasOnly(['parts','frontCut','frontCutAt','spares','spareRevision'])
+        && d.parts is list && !old.parts.hasAll(kit) && d.parts.size() == seen.size() && d.parts.toSet() == seen
+        && d.spareRevision == old.get('spareRevision',0)+1
+        && d.spares.diff(old.get('spares',{})).affectedKeys().hasOnly(kit)
+        && donorQuantity(old,d,kit[0]) && donorQuantity(old,d,kit[1]) && donorQuantity(old,d,kit[2])
+        && donorQuantity(old,d,kit[3]) && donorQuantity(old,d,kit[4]) && donorQuantity(old,d,kit[5])
+        && donorQuantity(old,d,kit[6]) && donorQuantity(old,d,kit[7]) && donorQuantity(old,d,kit[8])
+        && donorQuantity(old,d,kit[9]) && donorQuantity(old,d,kit[10])
+        && cutPayment(uid,get(player).data,getAfter(player).data);
+    }
     match /scrapStock/{uid}/items/{id} {
+      allow delete: if verifiedGoogle() && request.auth.uid == uid
+        && getAfter(performanceProfile(uid)).data.yardAt == request.time
+        && id in getAfter(performanceProfile(uid)).data.yardScrap;
       function fromFailure(d) {
         let job = getAfter(wearDoc(d.plate)).data;
         return ownsOilVehicle(d.plate) && d.keys().hasOnly(['plate','name','grams','at'])
@@ -1204,7 +1258,7 @@ service cloud.firestore {
           || (keys.hasOnly(['claimed','duplicate','spares','spareRevision'])
               && !old.claimed && d.claimed && request.time >= old.startedAt + duration.value(30,'s')
               && d.duplicate in old.parts && spareDelta(old,d,d.duplicate,1))
-          || (keys.hasOnly(['tradedPart','spares','spareRevision']) && spareTrade(old,d,get(/databases/$(database)/documents/profiles/$(uid)).data,
+          || (keys.hasOnly(['tradedPart','spares','spareRevision','spareGrades']) && spareTrade(old,d,get(/databases/$(database)/documents/profiles/$(uid)).data,
                              getAfter(/databases/$(database)/documents/profiles/$(uid)).data))
           || (keys.hasOnly(['parts','claimed']) && d.parts is list && d.parts.size() == old.parts.size()+1 && claim(old,d));
       }
@@ -1216,6 +1270,8 @@ service cloud.firestore {
         && request.resource.data.plate == get(/databases/$(database)/documents/starterVehicles/$(uid)).data.plate
         && request.resource.data.installed == 'stock' && request.resource.data.parts == []
         && beginSearch(request.resource.data);
+      allow create,update: if owner() && request.resource.data.get('frontCutAt',null) == request.time
+        && importDonor(uid,priorEngine(uid),request.resource.data);
       allow update: if owner() && validChange(resource.data,request.resource.data);
       allow list, delete: if false;
     }

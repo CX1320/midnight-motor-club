@@ -5,7 +5,7 @@ import { firebaseConfig } from './firebase-config.js';
 import { createProfileStore, validTransmission } from './profile-v1.3.29.mjs';
 import { createPlateStore } from './plates-v1.3.29.mjs';
 import { createOilStore } from './oil-v1.3.29.mjs';
-import { createShopStore } from './ripco-v1.12.0.mjs';
+import { createShopStore } from './ripco-v1.13.2.mjs';
 import { createServiceStore } from './service-v1.13.1.mjs';
 import { createTrackStore, cleanDriverName, declaredPerformance, inspectTrackVehicle, inspectTrackVehicleAutomatic, evaluateTrackRun } from './scrutineering-v1.13.0.mjs';
 const $ = id => document.getElementById(id);
@@ -325,6 +325,33 @@ window.MMCAccount={
    }catch(e){throw Error(completed+' confirmed'+(spent?' · $'+spent:'')+'. '+e.message+' Reopen to check saved parts.')}
    finally{await Promise.all([window.MMCAccount.inspectWear(),loadServiceComponents()]);}
    return {completed,profile:{...accountProfile},spent};
+  });
+ },
+ async yardStock(){
+  const [o,api,ctx]=await Promise.all([exchangeSession(),import('./yard-store-v1.13.2.mjs'),window.MMCAccount.inspectWear(),loadServiceComponents()]);
+  const listing=await api.inventory(o,ctx,window.MMCAccount.getOwnedSpareParts());
+  return {...listing,profile:{...accountProfile},owner:o.uid,plate:o.plate};
+ },
+ async yardMinimum(owner,n){
+  const api=await import('./yard-store-v1.13.2.mjs');
+  if(owner!==window.MMC_ACCOUNT_UID)throw Error('Player account changed');
+  await api.setMinimum({uid:owner,sdk,db,auth},n);
+ },
+ async yardTrade(listing,action,ids,minimum){
+  return exclusiveExchange(async o=>{
+   if(o.uid!==listing.owner||o.plate!==listing.plate)throw Error('Account changed. Reopen the yard.');
+   const api=await import('./yard-store-v1.13.2.mjs');
+   let result;
+   if(action==='scrap')result=await api.sellScrap(o,listing.scrap);
+   else if(action==='worn'){
+    const chosen=listing.worn.filter(r=>ids.includes(r.id));
+    if(ids.length!==chosen.length)throw Error('Check your selection.');
+    result=await api.sellWorn(o,chosen,minimum);
+   }else if(action==='cuts')result=await api.importCut(o,ids[0]);
+   else throw Error('Choose a yard service.');
+   if(auth.currentUser?.uid!==o.uid)throw Error('Account changed.');
+   accountProfile=result;
+   return {...result};
   });
  },
  async scrapSummary(){

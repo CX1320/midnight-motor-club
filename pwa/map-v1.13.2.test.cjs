@@ -35,7 +35,7 @@ async function test(browser){
  await page.addScriptTag({url:'pwa/input-v1.13.2.js'});
  await page.addScriptTag({url:'pwa/sound-v1.11.2.js'});
  await page.evaluate(async()=>{
-  const {shopCatalog}=await import('/pwa/ripco-v1.12.0.mjs');
+  const {shopCatalog}=await import('/pwa/ripco-v1.13.2.mjs');
   const {createEngineStore,toteSpares}=await import('/pwa/engine-store-v1.13.1.mjs');
   const uid='fixture',plate='TST-001',auth={currentUser:{uid}};
   const db={profiles:window.MMCAccount.getProfile()};
@@ -86,7 +86,12 @@ async function test(browser){
   await page.waitForFunction(()=>shopReady);
   await page.evaluate(()=>closeWalkthrough());
   assert.equal(await $('#shop-title').textContent(),'Ripco');
-  assert.deepEqual(await $('#shop-groups button').allTextContents(),width===390?['V6 parts']:['V6 parts','V8 parts']);
+  assert.deepEqual(await $('#shop-groups button').allTextContents(),width===390?['Service consumables','V6 parts']:['Service consumables','V6 parts','V8 parts']);
+  assert(!/Service/.test(await $('#shop-types').textContent()));
+  await group('Service consumables');
+  assert.equal(await $('#shop-items .part-copy').count(),0);
+  await chooseItem('V6 service pack');assert.equal(await $('#shop-items .part-copy').count(),1);
+  await group('V6 parts');
   if(width===390){
    await $('#shop-types button').filter({hasText:'Short block'}).click();
    await shot('ripco'+width);
@@ -159,6 +164,7 @@ async function test(browser){
   await page.setViewportSize({width,height});
   await page.evaluate(()=>{closeWalkthrough();requestedPartCategory='Engine';show('parts')});
   await $('#part-fit').waitFor();assert.equal(await $('#part-fit').textContent(),'Install');
+  assert.equal(await $('#part-items .part-copy').count(),0);await $('#part-items button').first().click();
   assert.match(await $('#part-info').textContent(),/wear/i);assert.match(await $('#part-items .part-copy').first().textContent(),/cylinder/i);
   await shot('tote'+width);
   assert(await $('#parts-details').evaluate(n=>n.scrollWidth<=n.clientWidth+1&&n.getBoundingClientRect().bottom<=innerHeight+1));
@@ -191,16 +197,22 @@ async function test(browser){
   const next=$('#parts .parts-column:last-child .shop-pages button:last-child');
   let seen=0;
   for(let i=0;i<12;i++){
-   await page.waitForTimeout(80);
-   if(!i)await shot('bearing'+width);
-   const items=await $('#part-items button:visible').evaluateAll(arr=>arr.map(row=>{
-    const box=row.getBoundingClientRect(),end=row.parentElement.getBoundingClientRect().bottom;
-    const text=row.querySelector('.part-copy');
-    return box.bottom<=end+1&&text.getBoundingClientRect().top>=row.firstChild.getBoundingClientRect().bottom-1&&
-      parseFloat(getComputedStyle(text).fontSize)>=14&&getComputedStyle(row,'::before').backgroundImage.startsWith('url(')&&!!row.querySelector('.part-kg');
-   }));
-   assert(items.length&&items.every(Boolean),'wrapped part coverage '+width);seen+=items.length;
-   if(await next.isDisabled())break;await next.click();
+   const rows=$('#part-items button:visible');
+   assert.equal(await $('#part-items .part-copy').count(),0);
+   assert(await rows.count()>1||seen>0);
+   seen+=await rows.count();
+   if(!i){
+    await rows.nth(1).click();
+    const copy=$('#part-items .part-copy');
+    assert.equal(await copy.count(),1);
+    assert(await copy.evaluate(n=>n.getBoundingClientRect().top>=n.parentElement.firstChild.getBoundingClientRect().bottom-1&&
+     n.parentElement.getBoundingClientRect().bottom<=n.parentElement.parentElement.getBoundingClientRect().bottom+1&&
+     parseFloat(getComputedStyle(n).fontSize)>=14&&getComputedStyle(n.parentElement,'::before').backgroundImage.startsWith('url(')));
+    assert(await $('#parts').evaluate(n=>n.getBoundingClientRect().left>=-1&&n.getBoundingClientRect().right<=innerWidth+1),'Tote shifted outside screen');
+    await shot('bearing'+width);
+    await $('#part-items [aria-expanded=true]').click();
+   }
+   if(!await next.isVisible()||await next.isDisabled())break;await next.click();
   }
   assert.equal(seen,11);
   await $('#part-items button').last().click();assert.equal(await $('#part-sell').textContent(),'Scrap');assert(await $('#part-fit').isDisabled());
@@ -275,6 +287,41 @@ async function test(browser){
  await page.evaluate(()=>window.finishSwap());await page.waitForFunction(()=>!busy);
  await pressB();await expectScene('garage');
  console.log('Back closes only the current menu. Busy swaps and scene transitions passed.');
+ await page.evaluate(()=>{
+  window.ySales=[];window.yLimit=1;
+  window.MMCAccount.yardStock=async()=>({profile:window.MMCAccount.getProfile(),minimum:window.yLimit,
+   scrap:[{id:'sx',grams:34500},{id:'sy',grams:10000}],
+   worn:[1,12,20,45,73,86,97].map(n=>({item:{name:'Original · Tyres'},id:'p'+n,score:(100-n)*1e6})),
+   cuts:[{id:'ls',name:'LS 5.3',price:2800,duplicates:2},{id:'k24',name:'K24 2.4',price:1800,owned:true}]});
+  window.MMCAccount.yardMinimum=async(_,n)=>{window.yLimit=n};
+  window.MMCAccount.yardTrade=async(_,action,ids,min)=>{
+   window.ySales.push([action,ids,min]);return window.MMCAccount.getProfile()
+  }
+ });
+ for(const [width,height] of [[390,844],[844,390],[1280,800]]){
+  await page.setViewportSize({width,height});
+  await page.evaluate(()=>{closeWalkthrough();show('map');window.yLimit=1;window.ySales=[]});
+  await $('#yard-map').click({timeout:3500});await $('#yard-go').waitFor();
+  assert.match(await $('#yard-quote').textContent(),/2 pieces · \$10/);
+  await shot('scrap'+width);
+  await $('#yard-go').click();assert.equal(await page.evaluate(()=>window.ySales.length),0);
+  await $('#yard-go').click();await $('#yard-go').waitFor();
+  await $('[data-yard=worn]').click();await $('#yard-min').fill('45');
+  await $('#yard-all').click();assert.match(await $('#yard-quote').textContent(),/4 selected · \$40/);
+  await shot('yard'+width);
+  assert(await $('#yard').evaluate(el=>el.scrollWidth<=el.clientWidth+1&&el.scrollHeight<=el.clientHeight+1));
+  await page.keyboard.press('Escape');await expectScene('map');assert(!await $('#yard').isVisible());
+  await $('#yard-map').click();await $('#yard-go').waitFor();await $('[data-yard=worn]').click();
+  assert.equal(await $('#yard-min').inputValue(),'45');
+  await $('#yard-list button').first().click();await $('#yard-go').click();await $('#yard-go').click();
+  await $('#yard-list button').first().waitFor();
+  await $('[data-yard=cuts]').click();await $('#yard-list button').first().click();
+  await $('#yard-go').click();await $('#yard-go').click();
+  await $('#yard-list button').first().waitFor();
+  assert.deepEqual(await page.evaluate(()=>window.ySales),[['scrap',[],1],['worn',['p45'],45],['cuts',['ls'],45]]);
+  await pressB();assert(!await $('#yard').isVisible());await expectScene('map');
+ }
+ console.log('Scrapyard tabs, remembered wear, confirmation, correct payment requests, portrait, landscape and Deck passed.');
  assert.deepEqual(errors,[]);
  console.log('Ripco stays inside the circle and Raceworks orders pass on portrait, landscape and Steam Deck.');
 
