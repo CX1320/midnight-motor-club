@@ -1,0 +1,163 @@
+// Local-only practice / NPC challenge coordinator. It has no account, cash,
+// SC, public journal, network or multiplayer settlement methods.
+import {buildOfflineStarter,offlineTiming,OFFLINE_TRACK,CASH_DAYS_TRACK,MACCAS_TRACK,OFFLINE_CALIBRATION_NOTICE} from './offline-starter-build-v1.12.0.mjs';
+import {initialDragMeeting,advanceDragMeeting,dragMeetingResult,meetingLaneView} from './drag-meeting-v1.11.6.mjs';
+import {MACCAS_NPCS,isStreetVenue} from './maccas.mjs';
+import {CASH_DAYS_NPCS} from './cash-days-v1.6.3.mjs';
+import {omegaToRpm} from './engine.mjs';
+export const OFFLINE_NPCS=Object.freeze([
+ {id:'01',name:'Mitch',model:'Holden VX Commodore Executive',plate:'NPC-101',paint:'#a9b5c7'},
+ {id:'02',name:'Dylan',model:'Toyota KE70 Corolla',plate:'NPC-102',paint:'#c2a969'},
+ {id:'03',name:'Jess',model:'Hyundai Excel X3',plate:'NPC-103',paint:'#b94e56'}
+]);
+export const neutral=()=>({throttle:0,clutchPedal:1,footBrake:1,handbrake:0,heldDirections:{}});
+const clamp=(n,a,b)=>Math.max(a,Math.min(b,n));
+export function normalizeLocalControls(input){
+ const c=neutral();
+ for(const k of ['throttle','clutchPedal','footBrake','handbrake'])if(Number.isFinite(input?.[k]))c[k]=clamp(input[k],0,1);
+ for(const k of ['upshift','downshift','selectReverse','selectForward','selectNeutral','starter','manualDeploy','autoArmed','diffLock','bump','transbrake'])c[k]=input?.[k]===true;
+ // A digital brake is a held pedal request, not an instant 100% pressure.
+ // Analog trigger pressure stays under the driver’s control.
+ c.digitalBrake=input?.digitalBrake===true||(input?.digitalBrake!==false&&c.footBrake===1);
+ c.starterTorqueNm=c.starter?110:0;
+ for(const k of ['left','right','up','down'])c.heldDirections[k]=input?.heldDirections?.[k]===true;
+ return c;
+}
+// Model the driver's progressive application of a binary brake input.
+// Common pedal pressure (not independent wheel ABS) is reduced if a tyre
+// approaches lock-up. Full pressure is available near rest to hold the car.
+export function progressiveLocalBrake(lane,controls,previousPressure,elapsedS){
+ if(!controls.digitalBrake||controls.footBrake<=0)return {controls,pressure:controls.footBrake};
+ const car=lane.car,speed=car.launch.planar.forwardSpeedMps,absSpeed=Math.abs(speed);
+ let target=controls.footBrake;
+ if(absSpeed>.3){
+  const worst=Math.max(...Object.entries(car.launch.wheel).map(([k,w])=>{
+   const radius=lane.spec.tyreDefinitions[k].referenceUnloadedRadiusM*(car.tyreStates[k].condition===0?.75:.97);
+   return Math.max(0,1-w.rimOmega*radius/speed);
+  }));
+  // Recover towards the ordinary rolling-brake range only after slip clears.
+  // Scale the allowed pressure towards full hold as the vehicle comes to rest.
+  const ordinary=.55+.45*clamp((.9-absSpeed)/.6,0,1);
+  target=Math.min(target,ordinary);
+  if(worst>.17&&absSpeed>.9)target=Math.min(target,Math.max(0,previousPressure-(worst-.15)*4*elapsedS));
+ }
+ const pressure=clamp(target,Math.max(0,previousPressure-10*elapsedS),Math.min(1,previousPressure+3*elapsedS));
+ return {controls:{...controls,footBrake:pressure},pressure};
+}
+// The AI only uses the same pedals / gears as the player, never sets car
+// pose, speed, staging beams or race result. All distances are observations.
+export function npcControls(meeting,id,reactionS){
+ const l=meeting.lanes[id],car=l.car,t=meeting.timing.lanes[id];
+ if(car.phase!=='running'||t.finish||t.stagingInactive||t.fouls.some(f=>f.reason==='staging-timeout'))return neutral();
+ const v=car.launch.planar.forwardSpeedMps,tree=meetingLaneView(meeting,id).tree;
+ if(t.departedAtS===null){
+  if(t.staged&&car.powertrain.gear===-1)return {...neutral(),selectForward:true};
+  if(t.staged&&(!tree.green||meeting.clockS<(t.greenAtS??Infinity)+reactionS))return neutral();
+  if(tree.green&&t.staged)return {...neutral(),throttle:.5,footBrake:0,clutchPedal:0};
+  // Creep towards the beam at ~0.25 m/s; braking is feedback from the
+  // actual speed, not an artificial position clamp. Stop on stage make.
+  if(t.overshotStage&&meeting.timing.armedAtS===null){
+   if(car.powertrain.gear!==-1)return {...neutral(),selectReverse:true};
+   return {...neutral(),throttle:v>-.18?.05:0,clutchPedal:0,footBrake:v<-.24?.20:0};
+  }
+  if(car.powertrain.gear===-1)return {...neutral(),selectForward:true};
+  return {...neutral(),clutchPedal:0,throttle:v<.27?.09:0,footBrake:clamp((v-.24)*.75,0,.35)};
+ }
+ // A completed or retired lane brakes physically rather than teleporting.
+ return {...neutral(),throttle:clamp(.5+Math.max(0,v)/12,.5,1),footBrake:0,clutchPedal:0,
+  heldDirections:car.stability.cue&&Math.abs(meeting.clockS-car.stability.cue.targetS)<.03?{[car.stability.cue.direction]:true}:{}};
+}
+export function createOfflineRace({player,opponentId=null,laneChoice='left',coinBit=0,randomUnit=.5,mode='driver',venue='strip',licenceTraining=false}){
+ if(licenceTraining&&(mode!=='guest'||venue!=='strip'))throw new RangeError('Licence training must be solo guest practice');
+ const street=isStreetVenue(venue),track=venue==='maccas'?MACCAS_TRACK:street?CASH_DAYS_TRACK:OFFLINE_TRACK,roster=venue==='maccas'?MACCAS_NPCS:street?CASH_DAYS_NPCS:OFFLINE_NPCS;
+ if(street&&mode!=='driver')throw new RangeError('Street racing needs two entrants');
+ if(!['strip','cash-days','maccas'].includes(venue)||!['driver','guest'].includes(mode)||!['left','right','coin'].includes(laneChoice)||![0,1].includes(coinBit)||!player)throw new RangeError('Invalid offline race');
+ if(mode==='driver'&&!roster.some(x=>x.id===opponentId))throw new RangeError('Choose an offline opponent');
+ if(mode==='guest'&&opponentId!==null)throw new RangeError('Guest runs are solo');
+ const myLane=laneChoice==='coin'?(coinBit?'right':'left'):laneChoice,otherLane=myLane==='left'?'right':'left';
+ const npc=roster.find(x=>x.id===opponentId)??null;
+ const inspected=player.admission?.inspectedSafety;
+ const p=buildOfflineStarter({...player,cage:player.cage??inspected?.cage,parachutes:player.parachutes??inspected?.parachutes,laneId:myLane,mode,track});
+ p.admission.driverName=mode==='guest'?'Guest':player.driverName;
+ if(mode==='driver'&&!street){
+  if(!player.admission||player.admission.mode!=='driver'||player.admission.plate!==player.plate)throw new RangeError('Driver is not checked in');
+  if(inspected?.parachutes!=null&&inspected.parachutes!==p.admission.safety.parachutes||inspected?.cage!=null&&inspected.cage!==p.admission.safety.cage)throw Error('Safety equipment changed. Recheck at the track.');
+  p.admission.safety={...p.admission.safety,flag:player.admission.inspectedSafety?.flag??null};
+ }
+ const pSafety=p.admission.safety,participants=[p];
+ if(npc){const n=buildOfflineStarter({modelId:npc.modelId??npc.id,transmission:'automatic',plate:npc.plate,laneId:otherLane,mode,seed:2,track});n.admission.driverName=npc.name;participants.push(n);}
+ const timing=offlineTiming(randomUnit,track);
+ let meeting=initialDragMeeting(timing,{mode,participants}),phase='racing',paused=false,reason=null;
+ const completion={pairedFinish:mode==='driver'&&npc!==null};
+ const brakePressure=Object.fromEntries(Object.keys(meeting.lanes).map(id=>[id,0]));
+ // A tap requests a direction while lining up. Keep applying normal brake
+ // pressure and clutch until the transmission's own speed and shaft checks
+ // accept the shift. A fresh throttle input cancels any unaccepted request.
+ let pending=null;
+ function stageDirection(input){
+  const t=meeting.timing.lanes[myLane],p=meeting.lanes[myLane].car.powertrain;
+  const open=(meeting.timing.armedAtS===null||p.gear===-1&&(input.selectForward||pending?.key==='selectForward'))&&t.departedAtS===null&&!t.fouls.length&&!t.stagingInactive;
+  if(!open||input.throttle>.05||input.selectNeutral||input.upshift||input.downshift||
+     input.selectReverse&&input.selectForward){
+   pending=null;
+   return open?{...input,selectReverse:false,selectForward:false}:input;
+  }
+  const key=input.selectReverse?'selectReverse':input.selectForward?'selectForward':null;
+  if(key)pending={key,until:meeting.clockS+3};
+  if(!pending)return input;
+  const reverse=pending.key==='selectReverse';
+  const selected=reverse?p.gear===-1:p.gear>0;
+  if((selected&&p.targetGear===null)||meeting.clockS>=pending.until){
+   pending=null;
+   return {...input,selectReverse:false,selectForward:false};
+  }
+  // Manual range commands are edge-triggered. Retry only while waiting for
+  // the physical interlock, never by writing the current or target gear.
+  const retry=p.targetGear===null&&!p.heldShift[pending.key];
+  return {...input,footBrake:1,digitalBrake:true,clutchPedal:1,
+   selectReverse:retry&&reverse,selectForward:retry&&!reverse};
+ }
+ function view(){
+  const result=dragMeetingResult(meeting,completion),lanes=Object.entries(meeting.lanes).map(([id,l])=>{
+   const t=meetingLaneView(meeting,id),car=l.car,p=car.launch.planar,v=car.launch.vertical;
+   const cos=Math.cos(p.yawRad),sin=Math.sin(p.yawRad);
+   const wheelContacts=Object.fromEntries(Object.entries(l.spec.launch.chassis.corners).map(([k,c])=>{
+    const tyre=car.lastTelemetry?.tyres[k],sus=l.spec.launch.suspension.corners[k],def=l.spec.tyreDefinitions[k];
+    const liftM=car.launch.loadN[k]<=1?Math.max(0,v.wheels[k].hubM-sus.staticNormalN/sus.verticalTyreRateNPerM):0;
+    return [k,{distanceM:p.distanceM+c.xM*cos-c.yM*sin,lateralM:p.lateralM+c.xM*sin+c.yM*cos,liftM,
+     treadPattern:def.tyreSpec.treadPattern??'street',slipSpeedMps:tyre?.slipSpeedMps??0,
+     slipping:tyre?.pastPeak===true&&Math.abs(tyre.slipSpeedMps)>.35&&car.launch.loadN[k]>10,loadN:car.launch.loadN[k]}];
+   }));
+   return {pendingRange:id===myLane?pending?.key??null:null,canToggleDirection:(meeting.timing.armedAtS===null||car.powertrain.gear===-1)&&meeting.timing.lanes[id].departedAtS===null&&!t.slip.fouls.length,cutRpm:l.spec.engine.limiter?.cutRpm,swapped:id===myLane&&!!player.engineId&&player.engineId!=="stock",laneId:id,driverName:meeting.timing.lanes[id].driverName,plate:l.spec.plate,modelId:l.spec.build.vehicleId,paint:id===myLane?player.paint:npc?.paint,
+    distanceM:p.distanceM,lateralM:p.lateralM,yawRad:p.yawRad,pitchRad:v.pitchRad,rollRad:v.rollRad,heaveM:v.heaveM,
+    speedMps:p.forwardSpeedMps,rpm:omegaToRpm(car.powertrain.engine.omega),gear:car.powertrain.gear,targetGear:car.powertrain.targetGear,engineRunning:car.powertrain.engine.running,clutch:car.powertrain.coupler,
+    phase:car.phase,stationaryS:l.stationaryS,tree:t.tree,geometry:t.geometry,stageM:t.stageM,preStageM:t.preStageM,stagingPopup:t.stagingPopup,
+    finishOverlay:t.finishOverlay,slip:t.slip,winLight:t.winLight,qte:id===myLane?car.stability.cue:null,
+    cage:id===myLane?pSafety.cage:'none',canopies:Object.values(car.launch.parachutes?.canopies??{}).map(c=>({phase:c.phase,airTravelM:c.airTravelM})),
+    wheelContacts,tractionLoss:Object.values(wheelContacts).some(w=>w.slipping),
+    wheelAngularSpeed:Object.fromEntries(Object.entries(car.launch.wheel).map(([k,w])=>[k,w.rimOmega])),
+    wheelRotation:Object.fromEntries(Object.entries(car.launch.wheel).map(([k,w])=>[k,w.rimRotationRad]))};
+  });
+  const own=lanes.find(l=>l.laneId===myLane),other=lanes.find(l=>l.laneId!==myLane);
+  const followLaneId=(own.phase==='stopped'||own.phase==='impact'||own.stationaryS>=.3&&result.decided)&&other&&other.phase==='running'?other.laneId:myLane;
+  return {phase,paused,reason,myLane,clockS:meeting.clockS,mode,licenceTraining:licenceTraining===true,notice:OFFLINE_CALIBRATION_NOTICE,track,lanes,followLaneId,result:{...result,driverOutcomes:Object.fromEntries(Object.entries(result.driverOutcomes).map(([id,outcome])=>[id,outcome?{...outcome,rewardsCandidate:false,revokeMultiplayer:false}:null])),rewardsAllowed:false,rewardCandidate:false},offline:true};
+ }
+ function advance(controls,elapsedS){
+  if(phase!=='racing'||paused)return view();
+  if(!Number.isFinite(elapsedS)||elapsedS<0||elapsedS>.25)throw new RangeError('Invalid race frame elapsed');
+  const raw={[myLane]:stageDirection(normalizeLocalControls(controls)),...(npc?{[otherLane]:normalizeLocalControls(npcControls(meeting,otherLane,.14+randomUnit*.16))}:{})};
+  const inputs=Object.fromEntries(Object.entries(raw).map(([id,input])=>{
+   const applied=progressiveLocalBrake(meeting.lanes[id],input,brakePressure[id],elapsedS);
+   brakePressure[id]=applied.pressure;return [id,applied.controls];
+  }));
+  meeting=advanceDragMeeting(meeting,inputs,elapsedS,completion);
+  const status=dragMeetingResult(meeting,completion);
+  if(status.finalSlipReady){phase='results';reason=status.cancelled?'Staging cancelled':null;}
+  // A first-impact state is not a physical stop. Never award a result or
+  // claim a completed pass based on one; allow the local race to exit.
+  if(Object.values(meeting.lanes).some(l=>l.car.phase==='impact')){phase='aborted';reason='Crash — recovery required. Return to pits.';}
+  if(meeting.clockS>=(licenceTraining?180:90)&&phase==='racing'){phase='aborted';reason='Run timed out — DNF.';}
+  return view();
+ }
+ return {view,advance,pause(value){pending=null;paused=value===true&&phase==='racing';return view();},abort(){if(phase==='racing'){phase='aborted';reason='Run abandoned — no result.';}return view();}};
+}
