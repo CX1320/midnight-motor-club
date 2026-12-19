@@ -2,7 +2,13 @@
 
 [Play Midnight Motor Club](https://cx1320.github.io/midnight-motor-club/)
 
-## V1.15.1 device testing
+## V1.15.2 device testing
+
+In **Cut & Shut Raceworks**, open **Gearbox & diff** for gearbox parts and ratios, conversions, diffs and final drive. Automatics show converters and stall adjustment together. Manuals show clutches. Look under **Cylinder head → Head assemblies** for ported or billet heads. Billet blocks stay under **Short block → Blocks**.
+
+The **Complete engines** category is reserved for future stock.
+
+Open **C&S → Nitrous → Jets & kits** to see the six-piece checklist for each compatible kit. Bottles, feed lines, solenoids, nozzles and wiring each have a separate shelf under Nitrous. Refills appear when a working fitted bottle needs a top-up.
 
 Motor Exchange now groups cars by make. See the [vehicle review](development/vehicle-review-v1.15.1.webp) for the three starters and thirteen other cars in the showroom, garage, both lanes and Macca’s.
 

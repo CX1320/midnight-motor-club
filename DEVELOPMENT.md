@@ -577,3 +577,7 @@ Use `allCars` in the showroom module for common artwork and NPC coverage. Only p
 Run `node pwa/build-test-files-v1.15.1.cjs` to qualify newly added setups and rebuild the offline list. The generator enumerates the current model, motor, fitment, transmission and Raceworks options using a sample of legal builds. Each clean pass is keyed by its complete build. Failed passes are cached separately and excluded. For changes to physics or part effects that retain the same IDs, run `node graphics-overhaul/physics/qualify-cash-days-v1.15.1.mjs --full` first. Preserve the historical challenge positions and IDs.
 
 Run `node pwa/build-test-files-v1.15.1.cjs --check` and `node graphics-overhaul/physics/npc-roster-v1.15.1.test.mjs` for coverage. Run the full versioned suites and the device and Google identity checks described above.
+
+## V1.15.2 Cut & Shut Raceworks
+
+Use the shop-specific mappings in `raceworksStock` and `raceworksPart` to place work orders and compatible retail parts on the same shelf. Preserve checkout IDs and leave shared catalogue and tote records unchanged. Route every nitrous kit piece and refill through the Nitrous category, including partial shop refreshes after purchases. When adding parts, check both transmissions and C&S block swaps. Use the V1.15.2 map and cache tests and rebuild with `node pwa/build-test-files-v1.15.2.cjs`. Unchanged modules, vehicle art and the qualifier retain their V1.15.1 paths.
