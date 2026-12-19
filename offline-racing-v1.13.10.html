@@ -1,0 +1,123 @@
+<!doctype html>
+<html lang="en-AU">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#111923">
+<title>Offline racing | Midnight Motor Club V1.13.10</title>
+<link rel="stylesheet" href="pwa/account-v1.7.0.css">
+<link rel="stylesheet" href="pwa/club-race-v1.10.4.css">
+<link rel="stylesheet" href="pwa/viewport-v1.10.7.css">
+<link rel="stylesheet" href="graphics-overhaul/physics/offline-track-v1.13.4.css" data-mmc-offline>
+<style>
+*{box-sizing:border-box}
+body{margin:0;background:#080b10;color:#f4f6fa;font:16px Arial,sans-serif}
+button,a{font:inherit;color:inherit;cursor:pointer;touch-action:manipulation}
+:focus-visible{outline:3px solid #ffca42;outline-offset:2px}
+[hidden]{display:none!important}
+#game{position:relative;container-type:inline-size}
+#race-menu{
+ position:absolute;inset:0;isolation:isolate;display:grid;grid-template-columns:minmax(260px,39%) 1fr;
+ grid-template-rows:1fr auto;align-items:center;gap:1.5vmin 4vw;padding:4vmin 6vw;overflow:auto;
+ background:linear-gradient(90deg,#07111df5,#09131ed6 32%,#0c131c32 75%),linear-gradient(0deg,#080e16e8,transparent 60%),
+ url('graphics-overhaul/assets/locations/maccas/parking-v1.10.7.webp') center/cover no-repeat;
+}
+#race-menu h1{margin:0 0 2.5vmin;font:900 italic clamp(24px,5.3vmin,56px)/1 'Arial Narrow',Arial,sans-serif;text-transform:uppercase}
+#race-menu h1::before{content:'';display:inline-block;width:.16em;height:.77em;margin-right:.22em;background:#ec4145;transform:skew(-13deg)}
+#venues{display:grid;gap:1.35vmin}
+#venues button,#return-online,#retry{
+ display:block;padding:1.65vmin 1.15em;min-height:42px;border-radius:6px;border:1px solid #9faeb9a8;
+ background:linear-gradient(105deg,#303f4feb,#111d28e8);box-shadow:0 6px 16px #070d1588;
+ text-align:left;font-size:clamp(14px,2.6vmin,25px);font-weight:700;text-decoration:none
+}
+#venues button small{display:block;color:#c7d4e0;margin-top:.38em;font-size:clamp(12px,1.7vmin,17px);font-weight:400}
+#venues button:is(:hover,:focus-visible,.mmc-controller-focus),#return-online:hover,#retry:hover{border-color:#ffca42;background:linear-gradient(105deg,#5e452aeb,#191f29ef)}
+#car-card{text-align:center;align-self:end;margin:0;pointer-events:none}
+#preview{display:block;width:100%;max-height:45dvh;object-fit:contain;object-position:center bottom}
+#car-card figcaption{font-size:clamp(14px,2.5vmin,24px);font-weight:bold;text-shadow:0 2px 4px black}
+#car-plate{display:inline-block;padding:.16em .42em;margin-right:.7em;letter-spacing:.06em;color:#172c47;background:#f0f0e7;border:2px solid #203450;border-radius:4px;text-shadow:none}
+#car-details{display:block;font-size:clamp(12px,1.9vmin,18px);margin-top:.4em;color:#c7d8e5}
+#notice{margin:.8em 0 0;font-size:clamp(13px,2vmin,18px);line-height:1.35;color:#ffe0a3}
+#notice:empty{display:none}
+#menu-footer{grid-column:1/-1;border-top:1px solid #b9cbdb63;display:flex;gap:1em;align-items:center;justify-content:space-between;padding-top:2.2vmin}
+#save-note{margin:0;line-height:1.4;font-size:clamp(12px,2vmin,18px);color:#d9e2ed}
+#return-online,#retry{padding:.7em 1em;font-size:clamp(13px,2vmin,18px);white-space:nowrap;text-align:center}
+#return-online{background:linear-gradient(#c23537,#761519);border-color:#e26e70}
+#retry{margin-top:1em}
+@media (max-aspect-ratio:1/1){
+ #race-menu{grid-template-columns:1fr;grid-template-rows:1fr auto auto;gap:3vmin;background-position:46% center;padding:5vmin}
+ #race-menu h1{font-size:clamp(23px,6.5vmin,38px)}
+ #car-card{grid-row:2}
+ #preview{max-height:27dvh}
+ #venues{gap:2vmin}
+ #venues button{padding:2.7vmin 1em;font-size:clamp(16px,3.3vmin,24px)}
+ #menu-footer{flex-wrap:wrap;gap:2vmin}
+ #return-online{width:100%}
+}
+@media (max-height:425px) and (orientation:landscape){
+ #race-menu{padding:2vmin 4vw;gap:1vmin 3vw}
+ #venues button{padding:1.1vmin 1em}
+ #venues button small{margin-top:.18em}
+ #race-menu h1{margin-bottom:1.3vmin}
+ #menu-footer{padding-top:1.3vmin}
+ #preview{max-height:37dvh}
+}
+</style>
+</head>
+<body>
+<div id="mmc-shell" data-scene="race-menu">
+ <header id="app-bar" aria-label="Midnight Motor Club status bar">
+  <div id="hud" aria-label="Player funds and reputation"><span id="money">$ —</span><span id="rep">REP —</span></div>
+  <span id="version">V1.13.10</span>
+  <button id="universal-back" aria-label="Back" hidden></button>
+  <button id="options-toggle" aria-label="Options" aria-expanded="false" aria-controls="options-panel">⚙︎</button>
+  <section id="options-panel" aria-label="Options" hidden>
+   <span id="account-status">Offline racing</span>
+   <button id="controls-toggle">Controls</button>
+   <button id="menu-sound-toggle" aria-pressed="true">Menu sound</button>
+   <div id="volume-control"><label for="volume-slider">Volume</label><output id="volume-value" for="volume-slider">100%</output><input id="volume-slider" type="range" min="0" max="100" step="1" value="100"></div>
+   <button id="graphics-toggle" aria-haspopup="dialog">Graphics</button>
+  </section>
+ </header>
+ <main id="scene-frame"><div id="scene-mat"><div id="game">
+  <section id="race-menu" aria-labelledby="menu-title">
+   <div>
+    <h1 id="menu-title">Offline racing</h1>
+    <nav id="venues" aria-label="Choose a venue" hidden>
+     <button class="choice" data-venue="maccas">Macca’s<small>Free entry. Pick a rival and race for cash.</small></button>
+     <button data-venue="cash-days">Cash Days<small>Eight drivers. Winner takes the pot.</small></button>
+     <button data-venue="solo">Solo practice<small>Quarter-mile pass. No rewards.</small></button>
+    </nav>
+    <p id="notice" role="status">Checking this device for your car…</p>
+    <button id="retry" hidden>Check again</button>
+   </div>
+   <figure id="car-card" hidden>
+    <canvas id="preview" width="550" height="310" aria-hidden="true"></canvas>
+    <figcaption><span id="car-plate"></span><span id="car-name"></span><span id="car-details"></span></figcaption>
+   </figure>
+   <footer id="menu-footer">
+    <p id="save-note" role="status">Return online to sync your racing progress.</p>
+    <a id="return-online" href="./index.html">Return online</a>
+   </footer>
+  </section>
+ </div></div></main>
+</div>
+<dialog id="controls-dialog" aria-labelledby="controls-title">
+ <h2 id="controls-title">Controls</h2>
+ <p>Tap the pedals and gear controls on screen or use your saved controller layout.</p>
+ <p id="controller-controls-summary" style="white-space:pre-line"></p>
+ <dl><dt>W / S</dt><dd>Throttle / brake</dd><dt>H</dt><dd>Handbrake</dd><dt>Space</dt><dd>Clutch</dd><dt>E / Q</dt><dd>Shift up / down</dd><dt>R / N / D</dt><dd>Reverse, neutral, drive</dd><dt>F</dt><dd>Forward</dd><dt>I / P</dt><dd>Starter / parachute</dd><dt>Arrows</dt><dd>Correct wheelspin</dd><dt>Esc</dt><dd>Pause or back</dd></dl>
+ <div class="major-update-actions"><button id="controls-close">Close</button></div>
+</dialog>
+<dialog id="graphics-dialog" aria-labelledby="graphics-title">
+ <header class="install-heading"><h2 id="graphics-title">Graphics</h2><button id="graphics-close" aria-label="Close graphics options">×</button></header>
+ <label class="graphics-mode" for="fullscreen-toggle"><span><strong>Remember fullscreen</strong><output id="graphics-mode-status" role="status"></output></span><input id="fullscreen-toggle" type="checkbox" aria-describedby="graphics-mode-status"></label>
+ <p id="graphics-error" role="status" hidden></p>
+</dialog>
+<div id="mmc-virtual-pointer" aria-hidden="true" hidden></div>
+<script src="pwa/top-bar-v1.7.0.js"></script>
+<script src="pwa/sound-v1.11.2.js"></script>
+<script src="pwa/input-v1.13.2.js"></script>
+<script type="module" src="pwa/offline-racing-v1.13.10.mjs"></script>
+</body>
+</html>
