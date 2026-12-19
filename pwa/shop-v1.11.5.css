@@ -1,0 +1,49 @@
+/* Compact three-step parts catalogue. The status bar stays outside this scene. */
+#shop{position:absolute;inset:0;container-type:size;display:grid;grid-template-rows:auto minmax(0,1fr) auto;overflow:hidden;color:#eef2f5}
+#shop [hidden]{display:none!important}
+#shop .shop-header{display:flex;align-items:center;justify-content:space-between;gap:10px;padding:clamp(5px,1.65cqh,16px) 2.3cqw;background:linear-gradient(115deg,#161f27,#27323caa);border-bottom:1px solid #ffffff32}
+#shop .shop-header>div{display:flex;flex-wrap:wrap;align-items:baseline;column-gap:1.8cqw;row-gap:3px}
+#shop h1{margin:0;font:italic 700 clamp(17px,min(3.4cqw,6cqh),36px)/1 var(--club-display);text-transform:uppercase}
+#shop-car{color:#bdc7cf;font-size:clamp(11px,1.4cqw,15px);margin:0}
+#shop #shop-back{flex:none;width:clamp(30px,6cqh,44px);height:clamp(30px,6cqh,44px);font:24px/1 Arial;padding:0}
+#game[data-scene=shop] #shop .shop-browser{display:grid;position:relative;isolation:isolate;grid-template-columns:24% 27% minmax(0,1fr);grid-template-rows:minmax(0,1fr);border:0;border-radius:0;background:radial-gradient(ellipse at 72% 90%,#354550,#121c24 63%,#101820);overflow:hidden}
+#shop-preview{pointer-events:none;position:absolute;bottom:0;right:0;width:70%;height:96%;object-position:right bottom;object-fit:contain;opacity:.39;z-index:-2}
+#shop .shop-browser::before{content:'';pointer-events:none;position:absolute;inset:0;z-index:-1;background:linear-gradient(90deg,#081017de 0%,#0810179e 48%,#0810170a),linear-gradient(#050c14bc,#050c1473 40%,transparent 90%)}
+#shop .shop-column{display:grid;grid-template-rows:auto minmax(0,1fr);min-width:0;min-height:0;overflow:hidden;border-right:1px solid #becad337}
+#shop .shop-column:last-child{border:0}
+#shop .shop-caption{display:flex;align-items:center;justify-content:space-between;gap:2px;padding:0 1cqw;height:clamp(27px,5.8cqh,43px);background:#17212bd9;border-bottom:1px solid #afc1cb4f}
+#shop .shop-caption h2{margin:0;color:var(--club-amber);font:italic 700 clamp(13px,1.9cqw,19px)/1 var(--club-display);letter-spacing:.05em;text-transform:uppercase;min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+#shop .shop-pages{display:flex;align-items:center;gap:2px;font:11px/1 var(--club-sans);font-variant-numeric:tabular-nums}
+#shop .shop-pages button{padding:0;background:#283640;border:1px solid #b3bec442;border-radius:3px;width:clamp(24px,3.5cqw,33px);height:clamp(23px,4.7cqh,32px);font:700 20px/1 Arial}
+#shop .shop-pages button:disabled{opacity:.35}
+#shop .shop-list{min-height:0;overflow:hidden}
+#shop .parts-row{font:500 clamp(12px,min(1.72cqw,3.9cqh),16px)/1.12 var(--club-sans);margin:0;min-height:0;height:var(--row-height,30px);width:100%;gap:5px;padding:0 1cqw;background:transparent;border:none;border-left:3px solid transparent;border-bottom:1px solid #bbd4e210;border-radius:0;text-shadow:0 1px 3px #02060b}
+#shop .parts-row span:first-child{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+#shop .parts-count{color:#e9d2b4;font:600 .94em/1 var(--club-sans);font-variant-numeric:tabular-nums;white-space:nowrap}
+#shop .parts-row.no-stock:not([aria-pressed=true]){color:#9ba9b4}
+#shop :is(#shop-groups,#shop-types) .parts-row::after{content:'›';flex:none;font:700 1.15em/1 Arial;color:#a1b2bc}
+#shop .parts-row:is(:hover,:focus-visible,.mmc-controller-hover){background:#50617480;color:white}
+#shop .parts-row[aria-pressed=true]{background:linear-gradient(98deg,#fff7ea,#e7dccd);border-left-color:#f49b35;color:#141d24;font-weight:700;text-shadow:none}
+#shop .parts-row[aria-pressed=true] .parts-count,#shop :is(#shop-groups,#shop-types) .parts-row[aria-pressed=true]::after{color:#653906}
+#shop button:is(:focus-visible,.mmc-controller-hover){outline:2px solid #fbb75f;outline-offset:-2px}
+#shop .shop-empty{margin:1.2cqw;font-size:clamp(12px,1.55cqw,16px);color:#e3e8eb;text-shadow:0 1px 4px black}
+#game[data-scene=shop] #shop .shop-footer{display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:center;gap:2cqw;padding:clamp(6px,1.9cqh,19px) 2.3cqw;background:linear-gradient(115deg,#29353e,#121c24);border:0;border-radius:0;border-top:1px solid #f7c88865;min-height:clamp(56px,13cqh,108px)}
+#shop .shop-footer h2{margin:0;font:italic 700 clamp(16px,min(2.45cqw,5.5cqh),28px)/1.06 var(--club-display);color:#fff}
+#shop .shop-footer p{font-size:clamp(11px,1.4cqw,15px);line-height:1.22;margin:3px 0 0;color:#c6d2da}
+#shop .shop-footer p:empty{display:none}
+#shop .shop-footer #shop-status{color:#ffce8b}
+#shop #shop-buy{min-width:clamp(94px,16cqw,190px);min-height:clamp(35px,8cqh,58px);padding:4px 1.6cqw;font-size:clamp(13px,1.75cqw,19px);font-variant-numeric:tabular-nums}
+#shop #shop-buy:disabled{background:#303940;border:1px solid #8394a250;border-radius:4px;color:#a3afb5}
+@container (max-aspect-ratio: 21/20) or (max-width: 510px){
+ #game[data-scene=shop] #shop .shop-browser{grid-template-columns:44% 56%;grid-template-rows:56% 44%}
+ #shop .shop-column:last-child{grid-column:1/-1;border-top:1px solid #a2b7c44a}
+ #shop .shop-caption{height:clamp(28px,4.9cqh,39px);padding:0 2cqw}
+ #shop .shop-header>div{display:grid}
+ #shop .parts-row{font-size:clamp(12px,3.4cqw,15px);padding:0 2cqw}
+ #shop-preview{height:50%;width:95%}
+ #shop .shop-empty{margin:3cqw}
+}
+@container (max-width: 650px) and (min-aspect-ratio: 21/20){
+ #shop .parts-row{padding:0 .6cqw;gap:3px}
+ #shop #shop-types .parts-row::after{display:none}
+}
