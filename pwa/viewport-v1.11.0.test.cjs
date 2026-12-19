@@ -24,6 +24,7 @@ async function test(browser){
   window.MMC_ACCOUNT_UID='fixture';
   window.MMCAccount={
    getProfile:()=>({id:'01',cash:500,rep:2,transmission:'automatic'}),
+   engineProject:async()=>({plate:'TST-001',parts:['k24/rods'],installed:'stock'}),
    loadLicence:async()=>({licensed:true}),
    ensureStarterVehicle:async()=>({modelId:'01',plate:'TST-001'}),
    getOwnedSpareParts:()=>[],loadMechanic:async()=>({job:null}),
@@ -66,6 +67,7 @@ async function test(browser){
      const ratio=name==='map'?1448/973:1.5;
      if(Math.abs(mat.width/mat.height-ratio)>.001||Math.abs(mat.left+mat.right-innerWidth)>1)issues.push('reference rectangle');
     }
+    if(name==='garage'&&document.getElementById('engine-stand').hidden)issues.push('saved build missing');
     if(name==='garage'&&game.querySelectorAll('.shelf-tote').length!==9)issues.push('missing totes');
     for(const b of document.querySelectorAll('#game button,#options-toggle')){
      const r=b.getBoundingClientRect();

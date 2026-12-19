@@ -32,8 +32,6 @@ async function test(browser){
   document.getElementById('game').hidden=false;
  });
  await page.addScriptTag({url:'pwa/input-v1.11.0.js'});
- await page.addScriptTag({url:'graphics-overhaul/game-v1.11.0.js'});
- await page.waitForSelector('#game[data-scene=garage]');
  await page.evaluate(async()=>{
   const {SETS}=await import('/graphics-overhaul/physics/engine-projects-v1.11.0.mjs');
   window.fixture={plate:'TST-001',parts:[],installed:'stock'};
@@ -51,8 +49,10 @@ async function test(browser){
    return structuredClone(window.fixture);
   };
   window.fill=()=>window.fixture.parts=Object.values(SETS).flat();
-  closeWalkthrough();
  });
+ await page.addScriptTag({url:'graphics-overhaul/game-v1.11.0.js'});
+ await page.waitForSelector('#game[data-scene=garage]');
+ await page.evaluate(()=>closeWalkthrough());
  const snap=async name=>{
   if(process.env.SHOTS)await page.screenshot({path:process.env.SHOTS+'/'+name+'.png'});
  };
@@ -68,12 +68,10 @@ async function test(browser){
    await snap(name+width);
   }
  };
- await shotSizes('garage');
- await $('#engine-stand').click();
- await $('#eng-body h3').waitFor();
- assert.equal(await $('.engine-tabs button').count(),0);
- assert.doesNotMatch(await $('#engine-dialog').innerText(),/hold\b|mechanic|scrap|collect|unlock|seconds/i);
- await snap('empty');await $('#eng-close').click();
+ assert.equal(await $('#engine-stand').isVisible(),false);
+ await page.evaluate(()=>document.getElementById('engine-stand').click());
+ assert.equal(await $('#engine-dialog').isVisible(),false);
+ await snap('empty');
  await page.evaluate(async()=>{show('map');closeWalkthrough();await enterMechanicShop();closeWalkthrough()});
  await shotSizes('shop');
  await page.setViewportSize({width:1280,height:800});
@@ -110,6 +108,10 @@ async function test(browser){
  await cdp.send('Emulation.setTouchEmulationEnabled',{enabled:false});
  await cdp.detach();
  assert.equal(await page.evaluate(()=>window.claims),0);
+ await page.evaluate(()=>{show('garage');closeWalkthrough()});
+ await page.waitForTimeout(100);
+ assert.equal(await $('#engine-stand').isVisible(),false);
+ await page.evaluate(async()=>{show('map');closeWalkthrough();await enterMechanicShop();closeWalkthrough()});
  await pile.hover();
  await page.mouse.down();await page.waitForTimeout(250);
  assert.equal(await page.evaluate(()=>window.begins),5);
@@ -122,6 +124,8 @@ async function test(browser){
  assert.match(await $('#scrap-result').innerText(),/LS 5.3.*Engine block/);
  await snap('reward');
  await page.evaluate(()=>{show('garage');closeWalkthrough()});
+ await shotSizes('garage');
+ await page.setViewportSize({width:1280,height:800});
  await $('#engine-stand').click();
  await $('.engine-tabs button').first().waitFor();
  assert.equal(await $('.engine-tabs button').count(),1);

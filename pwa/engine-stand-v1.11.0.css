@@ -52,9 +52,7 @@
 .engine-list li.collected{color:#acf0c7;background:#22554560}
 .engine-list b{font-size:1.1em;line-height:1}
 .engine-actions{color:#debf8e;justify-content:flex-end;flex-wrap:wrap}
-.engine-empty,.engine-confirm{padding:24px 4px 12px}
-.engine-empty:before{content:"";float:right;width:22%;height:118px;background:url('../graphics-overhaul/assets/locations/mum-and-dads-garage/empty-stand-v1.11.0.webp') center/contain no-repeat;margin-left:14px}
-.engine-empty{display:flow-root}
+.engine-confirm{padding:24px 4px 12px}
 #eng-notice:not(:empty){padding:10px 18px;background:#10212b;color:#ffdaa0}
 @media(max-width:520px){
  #eng-body{padding:12px}

@@ -6,7 +6,23 @@ export function mountEngineStand({account,garage,carName,mechanic}){
  const pile=$('scrap-pile'),result=$('scrap-result');
  const stand=$('engine-stand'),dialog=$('engine-dialog'),close=$('eng-close'),body=$('eng-body'),notice=$('eng-notice');
  let hold=null,awarding=false,fitting=false,data=null,selected=null,loadToken=0,lastFind=null;
- let noticeTimer;
+ let noticeTimer,unlocked=false,checking=false;
+ function reveal(d){
+  if(!d?.parts?.length)return;
+  unlocked=true;
+  stand.hidden=!garage();
+  if(d.parts.length===ALL.length)pile.disabled=true;
+ }
+ async function syncStand(){
+  stand.hidden=!garage()||!unlocked;
+  if(unlocked||checking||!garage())return;
+  checking=true;
+  try{reveal(await account.engineProject())}
+  catch{} // Keep the prop hidden until a saved discovery is confirmed.
+  finally{checking=false}
+ }
+ window.addEventListener('online',syncStand);
+ document.addEventListener('visibilitychange',()=>{if(!document.hidden)void syncStand()});
  function say(msg){
   clearTimeout(noticeTimer);
   result.textContent=msg;
@@ -23,9 +39,8 @@ export function mountEngineStand({account,garage,carName,mechanic}){
  }
  function reward(d){
   const [id,key]=d.parts.at(-1).split('/');
-  lastFind=id;
+  lastFind=id;reveal(d);
   say('Found · '+motorName(id)+' · '+PART_LABELS[key]);
-  if(d.parts.length===ALL.length)pile.disabled=true;
  }
  async function collect(h){
   reset();awarding=true;
@@ -118,11 +133,7 @@ export function mountEngineStand({account,garage,carName,mechanic}){
   el(car,'small',plate+' · '+carName());
   el(car,'strong','Fitted · '+motorName(installed));
   if(installed!=='stock')button(summary,'Refit original',()=>confirmSwap('stock'));
-  if(!ids.length){
-   const empty=el(body,'div',undefined,'engine-empty');
-   el(empty,'h3','Your stand is empty');
-   return;
-  }
+  if(!ids.length){unlocked=false;stand.hidden=true;dialog.close();return}
   if(!ids.includes(selected))selected=ids[0];
   const tabs=el(body,'div',undefined,'engine-tabs');
   for(const id of ids){
@@ -147,7 +158,7 @@ export function mountEngineStand({account,garage,carName,mechanic}){
   else if(complete(parts,selected))button(footer,'Swap into '+plate,()=>confirmSwap(selected),'engine-gold');
  }
  async function open(){
-  if(!garage()||dialog.open)return;
+  if(!unlocked||!garage()||dialog.open)return;
   const token=++loadToken;
   body.replaceChildren();notice.textContent='Checking your parts…';dialog.showModal();close.focus();
   try{
@@ -164,5 +175,5 @@ export function mountEngineStand({account,garage,carName,mechanic}){
  close.addEventListener('click',()=>{if(!fitting)dialog.close()});
  dialog.addEventListener('cancel',e=>{if(fitting)e.preventDefault()});
  dialog.addEventListener('close',()=>{loadToken++;if(garage())stand.focus({preventScroll:true})});
- return {cancel,isBusy:()=>!!hold||awarding||fitting||dialog.open};
+ return {cancel,syncStand,isBusy:()=>!!hold||awarding||fitting||dialog.open};
 }

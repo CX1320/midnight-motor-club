@@ -194,7 +194,7 @@ let engineUI=null;
 function renderGarageHub(){
  const visible=scene==='garage'&&!!state&&!!selected&&licenceLicensed;
  $('garage-hub').hidden=!visible;
- $('engine-stand').hidden=!visible||busy||!!buttonTimer;
+ engineUI?.syncStand();
  if(!visible)return;
  $('garage-active-name').textContent=selected.name;
  $('garage-active-meta').textContent=(state.transmission==='manual'?'Manual':'Automatic')+' · '+ownedStarterCount()+'/'+GARAGE_CAPACITIES[STARTER_GARAGE]+' garage spaces';
