@@ -447,3 +447,8 @@ This release includes the staged V1.12.1 safety and chassis pricing. All work us
 - Run `node graphics-overhaul/physics/qualify-cash-days-v1.13.1.mjs` after catalogue, tune or physics changes. Review the resulting measured grid and matching tier list in firestore.rules together. A class needs a qualifying car and a seven-car field. Slower cars may fill it out. The 36 sampled builds produced 35 clean passes, with the quickest at 12.303 s. This sample does not establish a theoretical best time.
 - Player heats run the race simulation. Other bracket heats use measured results with reaction and incident draws. Wallet tests exercise payment sequencing, not server-authoritative race verification. The custom stake tests use a temporary qualifying fixture in memory.
 - Run the V1.13.1 Node test files in pwa and graphics-overhaul/physics, plus the map test with Playwright and CHROMIUM_PATH set. Tests use local account fixtures. Follow .github/FIRESTORE-RELEASE.md for Firebase verification and release before deploying the client.
+
+### V1.13.2 menu Back
+
+- Controller B, Escape and the header Back action close the current parts dialog before the underlying screen can handle navigation. Back during a pending replacement leaves the dialog open until the transaction settles. An independent scene transition dismisses an idle exchange dialog.
+- The map regression uses simulated controller input through the browser polling loop. It covers garage, service, totes, mechanic, a rapid reopen, delayed account replies and dialog cancellation. Run with Playwright and CHROMIUM_PATH. No profile or rules migration.
