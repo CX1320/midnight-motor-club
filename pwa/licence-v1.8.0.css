@@ -17,22 +17,22 @@
 #mmc-walkthrough #walkthrough-dismiss{background:none;color:#e0e0d7;border:0;padding:0 4px;min-height:22px;font-size:20px}
 #walkthrough-next{display:block;margin:8px 0 0 auto}
 #game .mmc-guide-target{outline:2px solid #ffc978!important;outline-offset:-2px;box-shadow:0 0 13px #ffc97866}
-#licence-dialog{width:min(92vw,610px);max-height:88dvh;overflow:auto;overscroll-behavior:contain;color:#f5f0e6;background:linear-gradient(135deg,#263033f7,#11191ef5);border:1px solid #b9b6a67a;border-top:2px solid #e8bc79;border-radius:10px;padding:clamp(12px,2vw,24px);box-shadow:0 12px 40px #000a;font:500 clamp(12px,1.65vw,16px)/1.4 Arial,sans-serif}
-#licence-dialog::backdrop{background:#080d14a0}
+:is(#licence-dialog,#licence-reminder){width:min(92vw,610px);max-height:88dvh;overflow:auto;overscroll-behavior:contain;color:#f5f0e6;background:linear-gradient(135deg,#263033f7,#11191ef5);border:1px solid #b9b6a67a;border-top:2px solid #e8bc79;border-radius:10px;padding:clamp(12px,2vw,24px);box-shadow:0 12px 40px #000a;font:500 clamp(12px,1.65vw,16px)/1.4 Arial,sans-serif}
+:is(#licence-dialog,#licence-reminder)::backdrop{background:#080d14a0}
 .licence-heading{display:flex;align-items:flex-start;justify-content:space-between;gap:12px;border-bottom:1px solid #a59a864d;padding-bottom:10px}
 .licence-heading h2{font-size:clamp(20px,3vw,30px);margin:0;color:#ffe5c0}
 .licence-heading p{margin:2px 0 0;color:#bfc7c7;font-size:.83em}
-#licence-dialog h3{margin:9px 0;font-size:1.13em;color:#ffd28e}
-#licence-dialog p{margin:7px 0}
-#licence-dialog ol,#licence-dialog ul{padding-left:1.5em;margin:7px 0}
-#licence-dialog li{margin:.2em 0}
-#licence-dialog button{min-height:40px;padding:.5em .85em;background:linear-gradient(#455052,#242c2e);border:1px solid #a8ad9e79;color:#f5efe3;border-radius:6px;font-weight:700}
-#licence-dialog button:disabled{opacity:.5;cursor:default}
-#licence-dialog #licence-close{flex:none;width:34px;min-height:32px;padding:0;font-size:24px;line-height:1;background:#151c20;border-radius:50%}
-#licence-dialog :is(#licence-start,#licence-claim,#licence-return-home):not(:disabled){background:linear-gradient(#f7d698,#c48c48);border-color:#ffe3a9;color:#171b1e}
-#licence-dialog #licence-start,#licence-dialog #licence-claim{display:block;margin:9px 0 0 auto}
-#licence-dialog #licence-status{color:#ffcf8f;min-height:0}
-#licence-dialog #licence-status:empty{display:none}
+:is(#licence-dialog,#licence-reminder) h3{margin:9px 0;font-size:1.13em;color:#ffd28e}
+:is(#licence-dialog,#licence-reminder) p{margin:7px 0}
+:is(#licence-dialog,#licence-reminder) ol,:is(#licence-dialog,#licence-reminder) ul{padding-left:1.5em;margin:7px 0}
+:is(#licence-dialog,#licence-reminder) li{margin:.2em 0}
+:is(#licence-dialog,#licence-reminder) button{min-height:40px;padding:.5em .85em;background:linear-gradient(#455052,#242c2e);border:1px solid #a8ad9e79;color:#f5efe3;border-radius:6px;font-weight:700}
+:is(#licence-dialog,#licence-reminder) button:disabled{opacity:.5;cursor:default}
+:is(#licence-dialog,#licence-reminder) #licence-close{flex:none;width:34px;min-height:32px;padding:0;font-size:24px;line-height:1;background:#151c20;border-radius:50%}
+:is(#licence-dialog,#licence-reminder) :is(#licence-start,#licence-claim,#licence-return-home):not(:disabled){background:linear-gradient(#f7d698,#c48c48);border-color:#ffe3a9;color:#171b1e}
+:is(#licence-dialog,#licence-reminder) #licence-start,:is(#licence-dialog,#licence-reminder) #licence-claim{display:block;margin:9px 0 0 auto}
+:is(#licence-dialog,#licence-reminder) #licence-status{color:#ffcf8f;min-height:0}
+:is(#licence-dialog,#licence-reminder) #licence-status:empty{display:none}
 #licence-driver-name{display:block;width:100%;padding:8px 10px;color:#ffefd5;background:#121b1f;border:1px solid #8e9994;border-radius:5px;font:inherit;margin:3px 0 8px}
 #licence-issue details{border:1px solid #9f9f8e52;border-radius:5px;padding:6px 10px;margin:7px 0;background:#172024}
 #licence-issue details summary{cursor:pointer;font-weight:700}
@@ -41,4 +41,7 @@
 .licence-confirm input{width:18px;height:18px;accent-color:#e7b266;flex:none}
 .licence-actions{display:flex;flex-wrap:wrap;gap:8px;margin-top:10px}
 @media(max-width:480px){#licence-garage-guide{gap:6px}#licence-garage-guide button{font-size:10px;white-space:normal}#mmc-walkthrough{width:min(75%,330px)}}
-@media(max-height:420px) and (orientation:landscape){#licence-dialog{padding:10px 14px;max-height:92dvh}#licence-dialog li{margin:0}#licence-dialog button{min-height:34px}#mmc-walkthrough{padding:7px;font-size:11px}}
+@media(max-height:420px) and (orientation:landscape){:is(#licence-dialog,#licence-reminder){padding:10px 14px;max-height:92dvh}:is(#licence-dialog,#licence-reminder) li{margin:0}:is(#licence-dialog,#licence-reminder) button{min-height:34px}#mmc-walkthrough{padding:7px;font-size:11px}}
+
+#game[data-scene="vic-roads"]{background:radial-gradient(ellipse at 48% 32%,#354348,#10171c 72%)}
+#licence-reminder #licence-reminder-ok{background:linear-gradient(#f7d698,#c48c48);color:#171b1e;border-color:#ffe3a9;margin-left:auto}
