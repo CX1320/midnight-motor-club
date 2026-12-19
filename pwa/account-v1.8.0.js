@@ -317,18 +317,7 @@ window.MMCAccount={
     if(auth.currentUser?.uid!==uid||starterVehicle?.plate!==vehicle.plate)throw Error('Player account changed');
     return {vehicle,safety,driver,rulesAccepted};
   },
-  async createDriverName(name){
-    await ensureVehicle();
-    const uid=auth.currentUser?.uid;
-    if(!uid||uid!==window.MMC_ACCOUNT_UID)throw Error('Player account changed');
-    return trackStore.createDriver(uid,name);
-  },
   trackRulesVersion:TRACK_RULES_VERSION,trackRules:TRACK_RULES,
-  async acceptTrackRules(version){
-    const uid=auth.currentUser?.uid;
-    if(!uid||uid!==window.MMC_ACCOUNT_UID)throw Error('Player account changed');
-    return trackStore.acceptRules(uid,version);
-  },
   cleanDriverName,declaredPerformance,inspectTrackVehicle,inspectTrackVehicleAutomatic,evaluateTrackRun,
   loadOilService,
   performOilService,
