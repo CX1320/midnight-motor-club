@@ -369,3 +369,24 @@ Run the versioned salvage and viewport browser fixtures and the garage-staging t
 - Keep idle artwork unmarked. Active interactions provide visible progress, motion with reduced-motion support, and short metal sounds through the menu volume control. The workshop job list preserves focus for an active input. A captured pointer remains active until release, cancellation or loss of the window.
 - Keep successful confirmations behind the account transaction. Connection failures have a separate status. No changes to inventory, rewards, race physics or Firestore rules.
 - Run the V1.11.2 salvage and viewport Playwright fixtures, V1.11.2 garage-staging checks and V1.11.0 engine-projects tests. The salvage suite exercises an in-flight job list, input cancellation, connection failure, and all item confirmations.
+
+## V1.11.3 — Garage engine stand
+
+- Place the unlocked stand ahead of the front bumper. Leave the artwork at its garage scale when the portrait frame crops it. Keep the accessible button name and omit the visible nameplate.
+- The V1.11.3 viewport test checks the position, size and click target at eight resolutions. The salvage test covers discovery and engine swaps.
+
+### V1.11.3 — Engine spares and shop catalogue
+
+- The first part is new. While collecting, each later draw has a 25% chance to return an owned component. Completed sets stay intact, and after all 44 discoveries every find is a spare. Existing finds immediately qualify for shop listings.
+- Store the spare in the claim transaction before showing Keep or Sell. A sale pays $10. The Engine tote and the four town stores trade one component at a time. The document revision protects against repeated taps, transaction retries and stale stock. Prices are checked against the same eleven categories in Firestore. Pit stock remains replacement-only.
+- Run the spare UI, salvage, garage-staging and viewport V1.11.3 tests. Run spare-sales V1.11.3 and engine-rules V1.11.3 against the local demo-mmc emulator. Publish the verified rules before the client under the existing SHIP procedure.
+
+### Engine fitment
+
+The K24 is FWD-based in this catalogue. The LS, Coyote and Barra are RWD-based. RWD and AWD cars accept any supported engine. FWD cars accept only FWD-based swaps. Discovery, stores and spares remain open. For an incompatible swap saved before this change the car uses its original engine, retaining the completed build. The stand, account transaction, database rules and race entry all enforce fitment. Update the Firestore starter model list when adding cars. Run the V1.11.3 swap-fitment test with the browser and emulator suites.
+
+### Hoist and parking limit
+
+The hoist uses the same cancellable 30-second interaction as the parts pile. During this patch the hoist only shows “Nothing found”. No writes, rolls, vehicle grants or starter models. For the future separate junk catalogue, include the whole matching stock engine as one required find alongside non-engine parts. A completed vehicle should arrive running.
+
+Use MMCGarage.requestGarageSpace with the actual owned count before any vehicle admission. It returns false and opens Mum’s message for a full, two-space home garage. The throwing requireGarageSpace wrapper uses the same check. Keep canStoreCars silent for UI previews. Enforce capacity in the eventual acquisition transaction too. There is currently only one starter per profile. The hoist fixture simulates a full garage without altering any profile.
