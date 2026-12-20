@@ -768,3 +768,9 @@ The HUD reports the highest live component stress, rounded down. Pistons, rods, 
 Buy stores the selected part. Buy & Install charges the displayed total in one transaction, including 10% labour rounded up to whole dollars. Fabrication and services keep their quoted prices. Only orders that displace parts need a full wear inspection. Run shop-audit, shop-fit, kit-ready and map tests for purchases and kit completion.
 
 Found engine stand jobs use eleven interactive lessons. Drag the tool into position and release, or adjust with the keyboard. Completing a job applies its damage-based cost. Run restoration, engine-stress, stock-pass and offline-track-ui tests alongside the cache checks.
+
+## V1.16.14
+
+Raceworks checks nitrous readiness against work orders. Supplier listings such as spark plugs may omit a slot. Keep the dry kit fuel check safe for mixed listings. Run pwa/tubs-v1.16.14.test.cjs for the automatic VX, Pro Line 588 Hemi with all nine matching internals, dry nitrous and big rear tubs. Verify the $2,950 charge and fitment across reload.
+
+Engine stand repairs accept drags on the drawing or the slider rail. Keep the capture target stable when replacing SVG children. Ignore taps, restore the prior value on cancellation and respect the visible Release cue. Run pwa/restoration-v1.16.14.test.cjs twice, once with SLIDER=1. Browser tests use CHROMIUM_PATH.
