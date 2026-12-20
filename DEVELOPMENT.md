@@ -818,3 +818,35 @@ Vanta, Overpass, Rookline and C&S carry at least two calibrations per compatible
 The default launch binding is A. In first at stage, hold A for transbrake on equipped automatics or LT plus A for manual two-step. Transbrake replaces the handbrake control on equipped automatics. Manuals use L3 for the foot brake before the finish. Use LT to brake after the finish. Y toggles direction before staging. The race controls and selected menu button show live controller bindings.
 
 Run the versioned physics and PWA tests including ranges, clipboard-shop, pad-launch and pro-suppliers. Set CHROMIUM_PATH to the test browser. Rebuild the offline files with node pwa/build-test-files-v1.16.19.cjs and verify with --check.
+
+## V1.16.20 automatic transmission cooling
+
+A 302 Windsor Cortina with the Vanta automatic, Vanta converter, 4,500 RPM stall and a five-second transbrake hold is the cooling regression case. Run cooler-v1.16.20.test.mjs alongside the other release tests. The assembly heat capacities and cooling rates are game calibrations. Preserve slip energy, gearbox overload limits and hot wear. The converter and gearbox each have a failure lamp.
+
+All four performance shops offer the same automatic cooler upgrades under Gearbox & diff. The plate cooler costs $450 and the fan-assisted version costs $950 including credit for the plate cooler on upgrade. Levels are saved per plate. On manual conversions the cooler stays stored and inactive. Rebuild the offline files with node pwa/build-test-files-v1.16.20.cjs and verify with --check.
+
+### Stress warning and catalogue checks
+
+Show the most stressed component under STRESS at 80% and turn the warning red at 95%. Respect reduced motion. Engine stress uses the damage model. Gearbox load uses the higher of torque relative to the ultimate rating and temperature rise relative to the hot threshold. Coupler heat uses the converter hot threshold or clutch fade threshold. A hot warning is distinct from a failed part.
+
+Run catalog-audit-v1.16.20.test.mjs in its own Node process. It changes individual numeric fields in memory, restores the catalogue and checks whether the race build responds. Sidewall compliance needs tuned suspension on the driven axle. For mechanical changes, also run a representative driver pass and compare the actual outcome. stress-parts-v1.16.20.test.mjs exercises distinct race valve body targets on a 302W Cortina, including two measured upshifts.
+
+### Vehicle condition and linked failures
+
+Start each paid or owned run from the selected registration and engine. Read the condition again on a rematch. Apply snapshots once per run and ignore obsolete repairs and coolant fills. Loan practice and licence runs must not change the garage. Keep service quantity, service quality, permanent wear and current stress separate. Never round a part up to failure for display.
+
+The stress meter reports the greatest current load and includes a separate chassis reading. Worn assemblies build stress faster and take longer to recover. A measured 100% retires the car in damage-enabled racing, including on the starting line. Preserve simultaneous failures, the initiating component and secondary damage. A broken part can transmit one shock to each linked neighbour. A healthy neighbour may absorb it. The garage repairs the shell in place for a maximum of $2,500 and preserves existing frame work.
+
+Oil film, compression, plug condition, intake restriction and cooling affect the actual powertrain. Dust damages induction hardware and engine internals. Battery charge delivery depends on alternator condition. A weak fuel pump leans the mixture under throttle. A blocked thermostat or weak water pump reduces cooling. Boost hoses and blower belts reduce available boost as they deteriorate. FWD builds omit the tailshaft. The prices and service intervals are game calibrations. Avoid publishing stress limits or ranking suppliers in sales copy.
+
+Run service-inspection, service-faults, linked-failures, checkout-audit, stress-parts, chassis-matrix and fitment-matrix alongside the release tests. The fitment matrix covers fit, staging and release. The chassis matrix drives high-output combinations through a timed pass or retirement, including failed attempts. Inspect the reason for each retirement. Verify both cases where a stronger part carries the load and cases where the next part in the chain fails.
+
+## Vehicle systems and workshop (V1.16.20)
+
+Open Systems in Service & Repairs for condition, test equipment, supplies, adjustments and service history. The four performance shops offer street and competition packages for the applicable groups. Each competition package credits the corresponding street package. The sale quote credits packages on the current motor and chassis at the fitted-parts rate. Performance suppliers keep their own power adders.
+
+The 233 service channels cover 18 groups. They share load, temperature and contamination calculations. Each applicable channel tracks its own stress and condition and can fail at 100% stress. The game uses simulated weather. Workshop readings come from the fitted state and recorded passes. They do not represent independent physical sensor simulations. Rotary engines use the common powertrain model plus rotary-specific faults. Individual kit fasteners and every possible real-world failure are outside this model.
+
+Device saves use vehicleSystems by plate. Motor-specific conditions and packages are keyed by engine. Commit service history and the corresponding work together. Reject stale race results after service. Keep the free regular fuel option for a stranded car.
+
+Run vehicle-systems, systems-store and systems-ui in addition to the matrix and shop tests. Exercise healthy and damaged vehicles, repeat-pass heat, the stop threshold, service replay, viewport changes and reload. Regenerate Cash Days qualification after changing its physics dependencies, then regenerate and check the offline file list.

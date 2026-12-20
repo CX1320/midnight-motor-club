@@ -1,0 +1,28 @@
+#shop-systems,#service-systems{font:inherit;font-weight:800;border:1px solid #8d9aa7;border-radius:5px;color:#fff;background:linear-gradient(#43505d,#24303b);padding:.55em .8em}
+#shop-systems[hidden]{display:none!important}
+dialog.sys-panel{box-sizing:border-box;width:min(900px,97vw);height:min(700px,94dvh);padding:0;color:#eef3f6;border:1px solid #72838d;background:#101820;border-radius:10px;font:600 clamp(12px,1.55vw,16px)/1.35 system-ui;box-shadow:0 25px 60px #0009;color-scheme:dark}
+.sys-panel[open]{display:grid;grid-template-rows:auto auto minmax(0,1fr) auto}
+.sys-panel::backdrop{background:#020609c9;backdrop-filter:blur(6px)}
+.sys-panel header,.sys-panel footer,.sys-row{display:flex;align-items:center;gap:.75em;padding:.72em 1em}
+.sys-panel header{background:linear-gradient(#354653,#20303b);border-top:3px solid #fc4838}
+.sys-panel header strong{font-size:1.2em;font-style:italic;text-transform:uppercase;flex:1}
+.sys-panel header span,.sys-row strong{font-variant-numeric:tabular-nums;color:#92efce}
+.sys-panel button,.sys-panel select{font:inherit;padding:.58em .86em;background:#293c49;color:#fff;border:1px solid #506171;border-radius:5px;cursor:pointer}
+.sys-panel button:hover,.sys-panel button:focus-visible,.sys-panel select:focus-visible{outline:2px solid #ffc767;outline-offset:-2px}
+.sys-panel button.sys-close{background:#9f3029;padding:0 .48em;font-size:1.6em}
+.sys-gauges{display:flex;gap:1em;justify-content:space-between;padding:.6em 1em;background:#0c131a;border-bottom:1px solid #3b4954}
+.sys-panel small{display:block;color:#a8bac8;font-size:.81em;font-weight:500}
+.sys-gauges small{font-size:.69em;text-transform:uppercase;letter-spacing:.07em}
+.sys-gauges b{font-size:1.16em;font-variant-numeric:tabular-nums}
+.sys-main{display:grid;grid-template-columns:26% 1fr;min-height:0}
+.sys-main nav,.sys-main section{min-height:0;overflow:auto;overscroll-behavior:contain;scrollbar-width:thin;scrollbar-color:#607583 transparent}
+.sys-main nav{background:#0c131a;padding:.4em}
+.sys-main nav button{background:transparent;border:0;text-align:left;width:100%;padding:.78em .7em}
+.sys-main nav [aria-current=true]{background:#344654;box-shadow:inset 3px 0 #ff5747}
+.sys-main h2{font-size:1.1em;margin:0;padding:.74em 1em;position:sticky;top:0;background:#263542}
+.sys-row{justify-content:space-between;border-bottom:1px solid #293945;min-height:2.4em}
+.sys-row button{color:#9ff5d9;flex-shrink:0}
+.sys-panel footer{background:#172530;color:#bcd0df;font-size:.9em}
+.sys-panel .sys-fault{color:#ff9887}
+@media(max-width:580px){.sys-panel header strong{font-size:1em}.sys-main{grid-template-columns:34% 1fr}.sys-gauges>div:nth-last-child(-n+2){display:none}.sys-row{flex-wrap:wrap;gap:.4em}.sys-row button{padding:.5em}.sys-panel header{gap:.45em}.sys-main nav button{padding:.8em .4em}}
+@media(max-height:440px){.sys-panel header,.sys-panel footer,.sys-gauges{padding:.35em .8em}.sys-main nav button{padding:.6em}.sys-row{padding:.55em .85em}}
