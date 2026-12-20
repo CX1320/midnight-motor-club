@@ -884,3 +884,8 @@ Run pwa/containment-v1.16.23.test.mjs, development/failures-v1.16.23.cjs and the
 ### Exposed induction
 
 Aftermarket induction kits add a bonnet-mounted blower, single turbo or twin housings. The visible-build adapter uses the fitted receipt in garage and preview views. Racing uses the same turbo count and live power-adder state. Factory cars retain the original bonnet. The three-quarter view shows the inlet side, while the low camera sees the back of the equipment through the normal body occlusion. The bonnet-review script exercises three hardware types with and without bonnet exhaust on the 17 bodies in four views.
+
+### V1.16.24 Bonnet fit and Smash Repairs
+The shell-specific bonnet planes use cowl, nose and transverse measurements. Both low lanes clip the hardware behind the guard. A factory scoop is blanked in the three-quarter preview only while exposed induction is fitted and shown. Bonnet exhaust position stays independent of the visibility switch.
+
+Smash Repairs previews Show and Hide for fitted turbo and blower kits. Apply free saves one hidden catalogue ID alongside the device paint and tint for that account, vehicle and plate. A different kit shows by default. Reinstalling the same hidden catalogue item retains the choice. The race UI applies it to the player's render data only. Run development/bonnet-toggle-v1.16.24.test.cjs and development/bonnet-review-v1.16.24.cjs with the vehicle, exhaust, failure and offline checks.
