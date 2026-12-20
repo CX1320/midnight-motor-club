@@ -66,7 +66,16 @@ async function dealer(browser){
  assert.notEqual(plate,startPlate);assert.match(plate,/^[A-Z]{3}-[0-9]{3}$/);
  await click('#lot-list [data-car="07"]');await click('#lot-buy');await page.waitForSelector('#mum-phone[open]');
  await click('#phone-close');assert.deepEqual(await read(),ledger);await click('#lot-exit');
- await page.evaluate(()=>show('collection'));await click('#owned-cars [data-car="05"]');await click('#collection-select');
+ await page.evaluate(()=>{garageBuilds.clear();show('collection')});
+ await page.waitForFunction(()=>fleet.length===2&&fleet.every(c=>garageBuilds.has(c.plate)));
+ await click('#owned-cars [data-car="05"]');
+ assert(await page.evaluate(plate=>{
+  const cv=document.getElementById('selected-preview'),copy=cv.cloneNode();
+  vehicleArt.preview(copy,{id:'05',plate,appearance:garageBuilds.get(plate)});
+  return cv.toDataURL()===copy.toDataURL();
+ },plate),'The parked VF preview uses its own registration and fitted equipment');
+ assert.deepEqual((await read()).active,ledger.active);
+ await click('#collection-select');
  await page.waitForSelector('#game[data-scene=garage]');
  await resume(page);
  assert.deepEqual((await read()).active,{modelId:'05',plate});

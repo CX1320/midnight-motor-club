@@ -15,7 +15,7 @@ for(const model of modelIds){
  const stock=stockFit(model);
  const {spec}=buildOfflineStarter({...vehicle,modelId:model});
  assert(Math.abs(spec.tyreDefinitions.frontLeft.referenceUnloadedRadiusM-stock.radius/1000)<1e-6);
- for(const axle of ['front','rear'])for(let view=0;view<5;view++)assert(Math.abs(trimAt(model,view,axle))<=.12);
+ for(const axle of ['front','rear'])for(let view=0;view<4;view++)assert(Math.abs(trimAt(model,view,axle))<=.12);
  const products=range.filter(p=>p.slot==='tyres'&&p.shopId==='raceworks'&&fits(p,model,'automatic'));
  assert.equal(products.length,33);
  const drive=drivetrain(model);

@@ -603,3 +603,13 @@ New C&S tyre records use inch designations, independent radial and slick classes
 The garage, parked opponents and race scenes share the visible fitment mapping. Keep the stock and modified review sheets up to date by running `node development/vehicle-review-v1.16.1.cjs` with and without `--stock`. The full build still goes to the simulation. Only exterior information belongs in the opponent UI. A new custom automatic order retains a separate marker so matching the ratios of a fixed box does not remove tuning access. Existing unmarked preset ratios retain their fixed-box interpretation.
 
 Run `node graphics-overhaul/physics/stance-v1.16.1.test.mjs` for fitment, staging, bar contact, tuning gates and the chute coast-down comparison. Run `node pwa/map-v1.16.1.test.cjs` for shop, clipboard, dyno, update and viewport checks. Rebuild the offline list with `node pwa/build-test-files-v1.16.1.cjs` and verify with `--check`.
+
+### Four vehicle views
+
+Use the right-facing Macca’s artwork as the standard preview. Load it through `loadPreviews` and call `preview(canvas,{id,plate,appearance})` in `vehicle-art` for every preview. Pass the exterior fitment from the matching car. The other three views are the garage profile and the independently drawn left and right racing perspectives. Check both review sheets when adding a car.
+
+In the lot, `parking-scale` projects each vehicle's length and width onto the bay grid and corrects for transparent padding. Record new shell edges in native pixels. The angle and framing are visual estimates. Use the showroom dimensions by default. The X3 hatch uses [CarsGuide dimensions](https://www.carsguide.com.au/hyundai/excel/1998) and the FG XR6 Turbo sedan uses [Carsales dimensions](https://www.carsales.com.au/cars/details/2009-ford-falcon-xr6-turbo-fg-auto/SSE-AD-18829271/). Run `node graphics-overhaul/physics/parking-scale-v1.16.1.test.mjs` to check every bay.
+
+### Planned exterior customisation
+
+Exhaust tip styles and selectable exhaust exit locations are planned for a future release. Keep the tip and exit choices separate. Use real fitment references for each model and check visible outlets in all four views, including clearance around the body, suspension, tyres, parachutes and wheelie bars.

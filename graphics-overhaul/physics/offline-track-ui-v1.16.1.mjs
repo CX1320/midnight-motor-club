@@ -1,5 +1,4 @@
-import {parking as carMounts} from './vehicle-mounts-v1.16.0.mjs';
-import {allCars} from './showroom-v1.16.1.mjs';
+import {lot as plan,bayPosition,boundaryX} from './parking-scale-v1.16.1.mjs';
 import {rating,offer,classify,seeds} from './offline-rep-v1.16.1.mjs';
 const lastLots=new Map();
 // Only interpret these errors at a known account operation. A storage
@@ -224,12 +223,11 @@ export async function openOfflineTrack(host,{player,mode,onExit,onPhase,readServ
   const lot=make(doc,'div','maccas-lot');bays.append(lot);
   const image=make(doc,'img','maccas-scene');image.alt='';image.src=new URL('../assets/locations/maccas/parking-v1.15.1.webp',import.meta.url).href;lot.append(image);
   // Align the painted boundaries and the cars on the same ground plane.
-  const stripes=make(doc,'canvas','maccas-scene');stripes.width=2172;stripes.height=724;
+  const stripes=make(doc,'canvas','maccas-scene');stripes.width=plan.width;stripes.height=plan.height;
   const asphalt=stripes.getContext('2d');
   asphalt.lineWidth=6;asphalt.strokeStyle='rgba(239,232,203,.71)';
   for(let j=0;j<=5;j++){
-   const x=178.5+363*j;
-   asphalt.beginPath();asphalt.moveTo(x-87*2.55,405);asphalt.lineTo(x+91*2.55,583);asphalt.stroke();
+   asphalt.beginPath();asphalt.moveTo(boundaryX(j,405),405);asphalt.lineTo(boundaryX(j,583),583);asphalt.stroke();
   }
   lot.append(stripes);
   refreshParking=(rotate=false)=>{
@@ -240,18 +238,16 @@ export async function openOfflineTrack(host,{player,mode,onExit,onPhase,readServ
    lastLots.set(accountKey,field);
    for(const [i,n] of field.entries()){
     const prize=offer(n,ratings);
-    const x=360+i*363,y=475,width=335;
-    const rear=carMounts[n.modelId][3],rearContact=(rear[1]+rear[3])/608;
-    const length=allCars.find(c=>c.id===n.modelId).chassis.dimensionsM.length;
-    const scale=Math.max(.88,Math.min(1,length/4.85));
+    const {x,y,width,contact,label}=bayPosition(n.modelId,i);
     const b=button(lot,'',()=>openMaccas(n),'maccas-car');
-    b.style.setProperty('--park-x',100*x/2172+'%');
-    b.style.setProperty('--park-y',100*y/724+'%');
-    b.style.setProperty('--park-width',100*width*scale/2172+'%');
-    b.style.setProperty('--rear-contact',100*rearContact+'%');
+    b.style.setProperty('--park-x',100*x/plan.width+'%');
+    b.style.setProperty('--park-y',100*y/plan.height+'%');
+    b.style.setProperty('--park-width',100*width/plan.width+'%');
+    b.style.setProperty('--rear-contact',100*contact+'%');
     b.setAttribute('aria-label','Challenge '+n.name+' — '+n.model+(n.stock?' · Stock':'')+' · Win '+cashLabel(prize));b.setAttribute('aria-haspopup','dialog');
     const cv=make(doc,'canvas','maccas-parked-car');cv.width=1024;cv.height=608;cv.setAttribute('aria-hidden','true');drawDriverCarPreview?.(cv,n.modelId,'maccas',n.plate,visibleBuild(n.modelId,n.build));
     const tag=make(doc,'span','maccas-driver-tag');
+    tag.style.setProperty('top',100*label+'%');
     tag.append(make(doc,'span','maccas-driver-name',n.name),make(doc,'strong','maccas-prize',cashLabel(prize)));
     b.append(cv,tag);parkedButtons.push(b);
    }
@@ -393,8 +389,7 @@ export async function openOfflineTrack(host,{player,mode,onExit,onPhase,readServ
   selected=n;renderRoster();
   modal(n.name,box=>{
    box.children[0].className='offline-driver-popup-name';box.children[0].dataset.membership=n.isMember===true?'member':'free';
-   // Render this opponent's existing Service & Repairs front pose, not the
-   // owner's selected car or the rear racing sprite.
+   // Use the same preview and opponent fitment as the car park.
    const preview=make(doc,'canvas','offline-driver-car-preview');
    preview.width=550;preview.height=310;preview.setAttribute('role','img');preview.setAttribute('aria-label',n.model+' — front three-quarter view');
    if(drawDriverCarPreview?.(preview,n.id,'strip',n.plate,visibleBuild(n.id,setup(n).build))===true)box.append(preview);

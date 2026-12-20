@@ -24,32 +24,33 @@ const {chromium}=require('playwright');
    const art=await import('/graphics-overhaul/physics/vehicle-art-v1.16.1.mjs');
    const {drawRaceHardware}=await import('/graphics-overhaul/physics/race-hardware-v1.16.0.mjs');
    function canvas(w,h){const cv=document.createElement('canvas');cv.width=w;cv.height=h;return cv}
-   await art.loadParking(loadImage);
-   const panel=canvas(1795,124+roster.length*248),ctx=panel.getContext('2d');
+   await art.loadPreviews(loadImage);
+   const panel=canvas(1440,124+roster.length*248),ctx=panel.getContext('2d');
    ctx.fillStyle='#111a27';ctx.fillRect(0,0,panel.width,panel.height);
    function text(label,x,y,font,colour){ctx.fillStyle=colour;ctx.font=font;ctx.fillText(label,x,y)}
    text('MIDNIGHT MOTOR CLUB',30,54,'italic 900 36px Arial','#f2f6ff');
    text('V1.16.1    /    VEHICLE REVIEW',1088,52,'bold 21px Arial','#ffcb64');
-   ['SHOWROOM','GARAGE',stock?'LEFT':'M/T · STREET',stock?'RIGHT':'HOOSIER · TRACK',"MACCA’S"].forEach((name,i)=>text(name,28+i*355,102,'bold 18px Arial','#9eb5cb'));
+   ['PREVIEW · MACCA’S','GARAGE',stock?'LEFT':'LEFT · M/T STREET',stock?'RIGHT':'RIGHT · HOOSIER TRACK'].forEach((name,i)=>text(name,28+i*355,102,'bold 18px Arial','#9eb5cb'));
    let count=0,rolling=0;
    for(const [i,car] of roster.entries()){
     const y=124+i*248;
     const g=ctx.createLinearGradient(0,y,0,y+248);
     g.addColorStop(0,'#1e2d3f');g.addColorStop(.56,'#334963');g.addColorStop(1,'#101924');
-    ctx.fillStyle=g;ctx.fillRect(0,y,1795,246);
+    ctx.fillStyle=g;ctx.fillRect(0,y,1440,246);
     text(car.id,28,y+33,'bold 22px Arial','#ffcb64');text(car.name,72,y+33,'bold 23px Arial','#fff');
-    text(car.starter?'STARTER':car.price===null?'HOIST':('$'+car.price.toLocaleString('en-AU')),1651,y+33,'bold 22px Arial','#ffcb64');
-    for(let j=0;j<5;j++){
-     const use=j===2||j===4&&i%2?'Street':'Track';
+    text(car.starter?'STARTER':car.price===null?'HOIST':('$'+car.price.toLocaleString('en-AU')),1296,y+33,'bold 22px Arial','#ffcb64');
+    for(let j=0;j<4;j++){
+     const use=j===2||j===0&&i%2?'Street':'Track';
      const tyre=range.find(p=>p.dragUse===use&&p.size===(use==='Street'?'26 × 9.5 R15':'32 × 14-15')&&fits(p,car.id,'automatic'));
      const appearance=art.visibleBuild(car.id,stock?{}:{fitted:[tyre],work:{tubs:1,bars:j===3||j===1?1:0}});
      const cv=canvas(1020,610),c=cv.getContext('2d',{willReadFrequently:true});
-     if(j===4)art.parked(cv,car.id,'MMC-'+car.id.padStart(3,'0'),appearance);
-     else if(j===0){
-      if(car.starter){
-       const photo=canvas(550,310);drawFrontPreview(photo,car);
-       c.drawImage(photo,0,0,1020,575);
-      }else art.preview(cv,car,true);
+     if(j===0){
+      const plate='MMC-'+car.id.padStart(3,'0');
+      art.preview(cv,{id:car.id,plate,appearance});
+      const other=canvas(cv.width,cv.height);
+      for(const venue of ['strip','maccas']){
+       if(!drawDriverCarPreview(other,car.id,venue,plate,appearance)||other.toDataURL()!==cv.toDataURL())throw Error('Mismatched preview '+car.id+' '+venue);
+      }
      }
      else if(j===1){
       const profile=canvas(635,390);garageBuilds.set(plateLabel(car),appearance);drawGarage(profile,car,0,0,stock?0:1+i%2);
@@ -77,8 +78,8 @@ const {chromium}=require('playwright');
    }
    return {count,rolling,url:panel.toDataURL('image/webp',.92)};
   },stock);
-  assert.equal(count,80);assert.equal(rolling,32);
+  assert.equal(count,64);assert.equal(rolling,32);
   fs.writeFileSync(path.join(__dirname,stock?'stock-review-v1.16.1.webp':'vehicle-review-v1.16.1.webp'),Buffer.from(url.split(',')[1],'base64'));
-  console.log('80 views rendered and 32 independent rear wheel animations verified.');
+  console.log('64 views rendered, preview parity checked and 32 independent rear wheel animations verified.');
  }finally{await browser.close()}
 })().catch(err=>{console.error(err);process.exitCode=1});

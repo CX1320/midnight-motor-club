@@ -54,7 +54,6 @@ function fenders(source,wheels,ox=0,oy=0){
   return {lip,left,top};
  });
 }
-const frontLips=new Map();
 function cover(ctx,lips){for(const {lip,left,top} of lips)ctx.drawImage(lip,left,top)}
 function shade(ctx,x,y,w,h,alpha){
  ctx.save();ctx.translate(x,y);ctx.scale(w,h);
@@ -170,25 +169,6 @@ export function garageCar(c){
  const axles=[x1,x2].map(x=>[(x-768)*s+7.5,base-r*s]);
  return {...c,body,axles,diameter:2*r*s,scale:c.chassis.dimensionsM.length/4.96};
 }
-export function preview(cv,c,lot=false){
- const {front:[a,b,outer,p]}=mounts[c.id];
- const ctx=cv.getContext('2d'),ground=a[1]+a[3],s=Math.min(cv.width/772,cv.height/435);
- ctx.clearRect(0,0,cv.width,cv.height);ctx.save();
- ctx.translate(cv.width/2-384*s,cv.height/2+(202-ground)*s);ctx.scale(s,s);
- shade(ctx,365,ground-35,370,66,.75);
- for(const [x,y,rx,ry] of [a,b,outer])shade(ctx,x-ry*.19,y+ry,rx+ry*.72,ry*.12,.97);
- // Hidden tyre and running gear sit behind the front valance.
- wheel(ctx,outer,outer[3]*.56,'frontRight',c,-1,false);
- ctx.fillStyle='#0b0b0f';ctx.beginPath();ctx.moveTo(outer[0],outer[1]);
- ctx.lineTo(b[0],b[1]);ctx.lineTo(b[0],b[1]+b[3]*.43);
- ctx.lineTo(a[0],ground-a[3]*.46);ctx.lineTo(outer[0],outer[1]+outer[3]*.48);ctx.fill();
- ctx.save();shiftShell(ctx,c,b,a,3);shell(ctx,c.id,0);ctx.restore();
- wheel(ctx,b,b[3]*.4,'rearLeft',c);wheel(ctx,a,a[3]*.43,'frontLeft',c);
- if(!frontLips.has(c.id))frontLips.set(c.id,fenders(sheets.get(c.id),[a,b]));
- shiftShell(ctx,c,b,a,3);cover(ctx,frontLips.get(c.id));
- plate(ctx,lot?'MMC '+c.id:c.plate,p);
- ctx.restore();
-}
 export function racePose(c,view,lane){
  const right=lane==='right',sign=right?-1:1,ox=right?768:0;
  const [rear,front,other,tag]=mounts[c.id][lane];
@@ -244,7 +224,7 @@ function tint(ctx,paint,glass,tag,ox){
  ctx.putImageData(frame,0,0);
 }
 const night=new Map(),parkLips=new Map();
-export async function loadParking(load){
+export async function loadPreviews(load){
  await Promise.all([...new Set(Object.values(parking).map(row=>row[0]))].map(async file=>{
   if(night.has(file))return;
   const im=await load(new URL('../assets/cars-v1.15.1/park'+file+'.webp',import.meta.url).href);
@@ -252,11 +232,15 @@ export async function loadParking(load){
   night.set(file,im);
  }));
 }
-export function parked(cv,id,registration,appearance){
+// Shared right-facing preview. The car park uses the native frame and scales
+// the whole canvas in bayPosition. Menu previews letterbox the same frame.
+export function preview(cv,{id,plate:registration,appearance}){
  const state={appearance,id};
  const [file,row,a,b,outer,p]=parking[id],source=night.get(file),y=row*512;
  const ctx=cv.getContext('2d');ctx.clearRect(0,0,cv.width,cv.height);
- ctx.save();ctx.scale(cv.width/1024,cv.height/608);
+ const scale=Math.min(cv.width/1024,cv.height/608);
+ ctx.save();ctx.translate((cv.width-scale*1024)/2,(cv.height-scale*608)/2);
+ ctx.scale(scale,scale);
  const rear=b[1]+b[3],front=a[1]+a[3];
  ctx.save();ctx.translate(485,(front+rear)/2-36);ctx.rotate(.14);
  shade(ctx,0,0,567,134,.96);shade(ctx,0,12,500,75,.94);ctx.restore();
@@ -265,7 +249,7 @@ export function parked(cv,id,registration,appearance){
  ctx.fillStyle='#08090d';ctx.beginPath();ctx.moveTo(b[0],rear-b[3]);
  ctx.lineTo(outer[0],outer[1]);ctx.lineTo(outer[0],outer[1]+outer[3]*.55);
  ctx.lineTo(a[0],front-a[3]*.4);ctx.lineTo(b[0],rear-b[3]*.6);ctx.fill();
- ctx.save();shiftShell(ctx,state,b,a,4);if(appearance?.bars)sideBars(ctx,b[0]-b[2]*1.42,rear,b[3]*1.2);ctx.drawImage(source,0,y,1024,512,0,0,1024,512);ctx.restore();
+ ctx.save();shiftShell(ctx,state,b,a,3);if(appearance?.bars)sideBars(ctx,b[0]-b[2]*1.42,rear,b[3]*1.2);ctx.drawImage(source,0,y,1024,512,0,0,1024,512);ctx.restore();
  wheel(ctx,b,b[3]*.4,'rearRight',state,-1);
  wheel(ctx,a,a[3]*.43,'frontRight',state,-1);
  if(!parkLips.has(id)){
@@ -273,5 +257,5 @@ export function parked(cv,id,registration,appearance){
   shell.getContext('2d').drawImage(source,0,-y);
   parkLips.set(id,fenders(shell,[a,b]));
  }
- shiftShell(ctx,state,b,a,4);cover(ctx,parkLips.get(id));plate(ctx,registration,p);ctx.restore();
+ shiftShell(ctx,state,b,a,3);cover(ctx,parkLips.get(id));plate(ctx,registration,p);ctx.restore();
 }

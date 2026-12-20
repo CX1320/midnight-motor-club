@@ -88,6 +88,7 @@ const MMC_TEST_FILES=Object.freeze([
  "graphics-overhaul/physics/offline-track-ui-v1.16.1.mjs",
  "graphics-overhaul/physics/offline-track-v1.15.1.css",
  "graphics-overhaul/physics/parachute.mjs",
+ "graphics-overhaul/physics/parking-scale-v1.16.1.mjs",
  "graphics-overhaul/physics/part-catalog.mjs",
  "graphics-overhaul/physics/part-mass-v1.16.1.mjs",
  "graphics-overhaul/physics/pass-condition-v1.16.0.mjs",

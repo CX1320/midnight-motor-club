@@ -347,6 +347,7 @@ function boot(){
  showGate('');
 }
 
+let previewFleet;
 window.MMCAccount={
  deviceOnly:true,
  async fleet(request){
@@ -354,6 +355,7 @@ window.MMCAccount={
   const {garageTransaction}=await import('./fleet-v1.16.1.mjs');
   const result=await garageTransaction({sdk,db,auth,vehicle,uid},request);
   if(uid!==auth.currentUser?.uid||vehicle.plate!==starterVehicle?.plate)throw Error('Driver changed');
+  previewFleet={uid,cars:result.cars.map(({plate,modelId})=>({plate,modelId}))};
   accountProfile=result.profile;
   if(vehicle.plate!==result.active.plate){
    starterVehicle=result.active;
@@ -543,6 +545,18 @@ window.MMCAccount={
   }
   if(quote){refreshTakeoffs(wear);window.dispatchEvent(new Event('mmc-upgrade-stock'))}
   return result;
+ },
+ async garagePreviews(){
+  // Read each owned car by plate without selecting it or swapping the engine stand.
+  const {uid,vehicle,store}=await raceworksSession();
+  const list=previewFleet;
+  const owned=list?.uid===uid?list.cars:[vehicle];
+  const views=await Promise.all(owned.map(async ({plate,modelId})=>{
+   const [work,{fitted}]=await Promise.all([store.read(uid,plate),performanceStore.load(uid,plate,{fittedOnly:true})]);
+   return {plate,modelId,work,fitted};
+  }));
+  if(auth.currentUser?.uid!==uid||previewFleet!==list)throw Error('Garage changed');
+  return views;
  },
  async garageChutes(){
   const {uid,vehicle,store}=await raceworksSession();

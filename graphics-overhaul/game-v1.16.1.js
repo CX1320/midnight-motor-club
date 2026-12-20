@@ -60,13 +60,12 @@ function draw(target,c,angle=0,omega=0){
 }
 function drawFrontPreview(cv,c){
  const label=plateLabel(c);
- vehicleArt.preview(cv,{...c,plate:/^[A-Z]{3}-[0-9]{3}$/.test(label)?label:''});
+ vehicleArt.preview(cv,{id:c.id,appearance:garageBuilds.get(label),plate:/^[A-Z]{3}-[0-9]{3}$/.test(label)?label:''});
 }
 function drawDriverCarPreview(cv,modelId,location,plate,appearance){
  const c=cars.find(car=>car.id===modelId);
  if(!c)return false;
- if(location==='maccas')vehicleArt.parked(cv,c.id,plate,appearance);
- else vehicleArt.preview(cv,{...c,plate,appearance});
+ vehicleArt.preview(cv,{id:c.id,plate,appearance});
  return true;
 }
 /* Garage-only composition. Use a single tyre-contact plane across car sizes,
@@ -180,7 +179,7 @@ function ownedCars(){
 function makeCarCard(c,label,action){
  const b=document.createElement('button');b.type='button';b.className='choice';
  b.dataset.car=c.id;b.setAttribute('aria-label',label+' '+c.name);
- const cv=document.createElement('canvas');cv.width=635;cv.height=310;draw(cv,c);
+ const cv=document.createElement('canvas');cv.width=635;cv.height=310;drawFrontPreview(cv,c);
  const name=document.createElement('span');name.textContent=c.name;b.append(cv,name);b.onclick=action;return b;
 }
 function renderTransmissionLabel(id,c){
@@ -233,13 +232,29 @@ async function selectOwnedCar(c){
  }catch(e){status(e.message);collectionSelect.disabled=false}
  finally{busy=false}
 }
+async function refreshCollectionPreviews(list){
+ if(!window.MMCAccount.garagePreviews)return;
+ const first=list.firstElementChild;
+ try{
+  const previews=await window.MMCAccount.garagePreviews();
+  if(scene!=='collection'||first!==list.firstElementChild)return;
+  for(const {plate,modelId,work,fitted} of previews){
+   const c=cars.find(v=>v.id===modelId);
+   if(!c||plateLabel(c)!==plate)continue;
+   garageBuilds.set(plate,vehicleArt.visibleBuild(modelId,{work,fitted}));
+   const thumb=list.querySelector('button[data-car="'+modelId+'"] canvas');
+   if(thumb)drawFrontPreview(thumb,c);
+   if(highlighted===c)drawFrontPreview($('selected-preview'),c);
+  }
+ }catch(error){console.warn('Garage preview unavailable',error.message)}
+}
 function renderCollection(){
  const owned=ownedCars(),storage=garageStorageStatus(owned.length),list=$('owned-cars');
  list.replaceChildren();
  for(const c of owned){
   const b=document.createElement('button');b.type='button';b.className='owned-card';b.dataset.car=c.id;
   b.setAttribute('aria-label','Preview '+c.name);b.setAttribute('aria-pressed','false');
-  const cv=document.createElement('canvas');cv.width=635;cv.height=310;draw(cv,c);
+  const cv=document.createElement('canvas');cv.width=635;cv.height=310;drawFrontPreview(cv,c);
   b.append(cv,makePlateLabel(c));b.onclick=()=>highlightOwnedCar(c);list.append(b);
  }
  for(let i=0;i<storage.available;i++){
@@ -248,6 +263,7 @@ function renderCollection(){
  $('garage-slots').textContent=storage.occupied+' / '+storage.capacity+' spaces';
  highlighted=null;collectionSelect.disabled=true;
  if(owned.length)highlightOwnedCar(owned.includes(selected)?selected:owned[0]);
+ if(owned.length)void refreshCollectionPreviews(list);
 }
 // Shared hierarchical parts browser: categories -> types -> owned instances.
 // No catalogue entries are granted to the player by opening the shelves.
@@ -1483,7 +1499,7 @@ function beginTransmission(c){
  transmissionCar=c;transmissionChoice=null;
  show('transmission');status('');
  $('transmission-car-name').textContent=c.name;
- draw($('transmission-preview'),c);
+ drawFrontPreview($('transmission-preview'),c);
  $('transmission-back').hidden=!!state;
  updateTransmissionControls();
  $('transmission-auto').focus({preventScroll:true});
@@ -1933,7 +1949,7 @@ $('dealer-map').onclick=async()=>{
  busy=true;
  try{
   const {mountDealer}=await import('../pwa/dealer-v1.16.1.mjs');
-  showroom??=mountDealer({account:window.MMCAccount,saving:flag=>{busy=flag},render:(cv,id)=>vehicleArt.preview(cv,cars.find(c=>c.id===id),true)});
+  showroom??=mountDealer({account:window.MMCAccount,saving:flag=>{busy=flag},render:(cv,id)=>vehicleArt.preview(cv,{id,plate:'MMC '+id})});
   await showroom.open();
  }catch(e){status(e.message)}
  finally{busy=false}
@@ -2108,7 +2124,7 @@ async function init(){try{
  engineCatalog=await import('../pwa/engine-store-v1.16.1.mjs');
  const {mountEngineStand}=await import('../pwa/engine-stand-v1.16.1.mjs');
  engineUI=mountEngineStand({account:window.MMCAccount,modelId:()=>selected.id,onTrade:refreshAfterTrade,garage:()=>scene==='garage'&&licenceLicensed&&!busy&&!buttonTimer,carName:()=>selected.name,mechanic:()=>scene==='mechanic'&&licenceLicensed&&!busy});
- await Promise.all([loadImage(L+'mum-and-dads-garage/panorama-v1.10.7.webp'),loadImage(L+'town-map/town-map.png'),...['idle','hover','pressed'].map(n=>loadImage(H+'home-'+n+'.png')),vehicleArt.loadParking(loadImage)]);if(!state)for(const c of cars.filter(c=>c.starter))$('choices').append(makeCarCard(c,'Choose',()=>beginTransmission(c)));if(state){if(state.transmission&&window.MMCAccount.fleet)await window.MMCAccount.fleet();selected=cars.find(c=>c.id===state.id);await refreshLicence();if(state.transmission)show('garage');else beginTransmission(selected)}else{show('choose');status('')}}catch(e){status(e.message+' — refresh to retry.');console.error(e)}}
+ await Promise.all([loadImage(L+'mum-and-dads-garage/panorama-v1.10.7.webp'),loadImage(L+'town-map/town-map.png'),...['idle','hover','pressed'].map(n=>loadImage(H+'home-'+n+'.png')),vehicleArt.loadPreviews(loadImage)]);if(!state)for(const c of cars.filter(c=>c.starter))$('choices').append(makeCarCard(c,'Choose',()=>beginTransmission(c)));if(state){if(state.transmission&&window.MMCAccount.fleet)await window.MMCAccount.fleet();selected=cars.find(c=>c.id===state.id);await refreshLicence();if(state.transmission)show('garage');else beginTransmission(selected)}else{show('choose');status('')}}catch(e){status(e.message+' — refresh to retry.');console.error(e)}}
 
 /* Auto-update: lightweight manifest polling in every screen. A running or
    paused race is protected; menus, settings, lobbies and settled rewards are
