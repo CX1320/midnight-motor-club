@@ -657,3 +657,9 @@ Point to a lane, drag across the centre line and release, or flick the coin up. 
 Keep tyre and rim rendering separate across all views. The rounded casing and tread projection use the same wheel space as the fitted rim. Parked tyres carry resting load. During a pass, use per-corner load, vertical rate, rotation, twist, slip and wheel speed. Unloaded wheels recover their shape. Preserve the ground plane and keep the bead and rim rigid. Let the fender cover the moving tread.
 
 The engine worklet also synthesises rolling noise, wheelspin, scrub and brake lockup from loaded wheels. Use the engine sound level and existing mute and pause paths. Check the drive-sound, wheel-set, stance, field-tasks, device-play, map and test-cache suites and both vehicle reviews when changing these paths.
+
+## V1.16.4 · Random hoist finds
+
+Keep the hoist unmarked and reveal the project only in the find receipt. Each successful lift draws once, with equal odds across eligible unfinished hoist cars. Progress stays separate for the Cortina, Datsun and RX-3. A cancelled lift awards nothing. Skip cars already owned and filter out final engine finds when there is no spare bay. When every remaining find needs a bay, show Mum’s garage message before starting the task. The fleet transaction still checks the selected step, capacity and ownership before saving.
+
+The dealer test controls the draw after the lift targets appear. Check all three outcomes, interruption, reload, seven finds per car, removal from the pool and further progress while full. Keep the V1.16.3 asset and database formats.
