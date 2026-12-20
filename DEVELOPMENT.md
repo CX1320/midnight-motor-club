@@ -685,3 +685,13 @@ All 17 cars have individual paint masks for their garage, preview and two race p
 During staging, the manual selector offers R, N and 1. Automatics use R, N and D. A tap during reverse engagement is queued. Selecting forward applies the brake until the driver lifts and the car slows enough to shift. From manual reverse, shift up requests first and shift down requests neutral. Launch and racing shifts still use the clutch.
 
 Run node pwa/build-test-files-v1.16.6.cjs --check and the versioned tests. Run node development/vehicle-review-v1.16.6.cjs with Chromium for the 68-view review, paint and tint checks, preview parity and both rolling poses.
+
+## V1.16.7
+
+The tyre liner is extracted before paint and the body is drawn over the wheels. Tread centres use the fitted width and diameter without moving the camera. Paint uses a local lighting estimate, independent of the wheel mask. The first factory swatch is the default for an unpainted car. Existing finish names and registration keys are unchanged.
+
+Run node development/vehicle-review-v1.16.7.cjs for the full roster. Run node development/xy-check-v1.16.7.cjs for the Ultra White paint regression. It changes paint in Smash Repairs, checks the door and bonnet, verifies that the tyre and stripe samples stay unchanged, applies the colour and checks the Macca’s race frame. The HUD illustration uses a staged grade and next arrow. The reaction recovery suite checks the actual grades in both lanes.
+
+Stock ignition adjustment is ±20 degrees from the original map. A C&S ECU extends it to ±40 degrees. Keep the original efficiency and knock curves through ±20 degrees. Only the outer segments use the new game balance values. The dyno and service stores enforce the same equipment check. A dyno pull uses the mapped throttle while keeping the shop out of race mode. The D-pad can select and adjust tuning rows.
+
+The reaction result is timestamped at judgement and displayed for 0.94 seconds on the player’s lane. Short inputs during a worker step are retained for the active cue only. Controller polling through a guest worker, rapid taps between worker steps and scoring are covered by separate tests. Run node pwa/build-test-files-v1.16.7.cjs --check before deploying.
