@@ -788,3 +788,11 @@ The launch model changes only intact driven tyres under power after green. Drag 
 Use qualify-cash-days-v1.16.15.mjs --full to retime the 129 current NPC packages across 17 models after physics edits. Previous drivers stay addressable for booked races and reputation. Only allow measured combinations from shops the opponent has unlocked. Reserve the cheapest builds for lower-rated Cash Days entrants before the draw. A bracket needs seven distinct legal combinations. At this calibration 122 qualify for Bandits and seven qualify for Outlaws.
 
 Run the V1.16.15 physics tests and the controller-shop, car-workshop, sale-button, test-cache and garage-staging tests. Set CHROMIUM_PATH for browser tests. Rebuild with node pwa/build-test-files-v1.16.15.cjs and verify with --check.
+
+## V1.16.16 competition 588 builds
+
+Vanta Pulse, Overpass Tempest and Rookline Apex each have a billet block, nine matching internals and six-piece twin turbo packages. Swap-compatible 588 parts share the Hemi family. Keep Ripco stock-only. Retain the existing 25, 50, 75 and 100 REP or SC access thresholds and check every purchase. Preserve previously bought parts and booked opponent IDs. The dyno shows calculated crank HP alongside hub WHP. Old sheets retain their original measurements.
+
+The strip benchmark uses a serviced VX, 32 × 14 slicks, Pro Mod chassis, bars, twin chutes, two-speed 1.55 and 1.00 gears, 3.05 diff, 3200 rpm stall, 85% coupling, lock-up at 220 km/h, 8400 rpm shift, balanced aero, 100% rear stiffness, anti-lag and full boost at 198 km/h. Select carby with low +1, main +2 and secondary +2. In D, hold the handbrake at stage with full throttle and a 24 psi transbrake setting. Release on green. Test without spray. The original C&S block benchmark uses Apex internals and twins. The street NPC configurations use radial tyres and a softer launch.
+
+Run the V1.16.16 physics and PWA tests with Node, Playwright and CHROMIUM_PATH. Use node graphics-overhaul/physics/qualify-cash-days-v1.16.16.mjs --full after physics changes. All 132 configurations use the race solver. Rebuild with node pwa/build-test-files-v1.16.16.cjs and verify with --check.
