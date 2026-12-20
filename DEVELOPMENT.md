@@ -671,3 +671,17 @@ The four top tabs share one tune draft. Ignition contains timing and installed s
 Stock ignition and Stock fuel reset only the current section of the draft. Save tune commits the engine settings together. Cancel discards draft changes. The existing driveline and wiring jobs still confirm and save separately. Keep the active category and draft across safe game updates.
 
 Run the versioned workbench and map tests with Chromium for touch input, keyboard tab navigation, equipment filters, saving, cancellation, draft restoration and portrait and landscape sizing. The offline release uses the V1.16.5 manifest and existing cache worker.
+
+## V1.16.6 · Garage, carby secondaries and Cash Days
+
+The stand keeps the motor buttons and shows fitment or missing parts. Fit and Refit original start the mount sequence. Garage repairs quote new matching parts at retail without labour and leave existing spares alone. A completed task allows the store to recheck the purchase. Removing a worn part returns it to the totes. Missing C&S internals still require a compatible purchase. Mechanic and pit pricing remain separate.
+
+The dyno Fuel tab stores secondary jet trim and opening per carby engine. The game defaults are zero trim and 65% throttle. Progressive linkage feeds the race and dyno calculations and the induction layer in the engine audio. EFI skips both controls and that sound.
+
+Cash Days now requires seven distinct completed passes within each class. The 24 new combinations use catalogue hardware and two-speed ratios. The qualifier uses the same timed wide-open-throttle nitrous rules as the race. Run the manifest builder after changing the roster. Changed build signatures need fresh passes. Use the qualifier with --full for changes to the baseline physics.
+
+All 17 cars have individual paint masks for their garage, preview and two race poses. The vehicle review checks all 71 factory choices in all four views and writes a separate paint sheet. The shared preview uses revised wheel positions for all 17 cars. The displayed size follows tyre diameter, tread width and rim diameter, with a gradual limit on oversized tyres to fit the fixed arches. Contact shadows follow tread centres.
+
+During staging, the manual selector offers R, N and 1. Automatics use R, N and D. A tap during reverse engagement is queued. Selecting forward applies the brake until the driver lifts and the car slows enough to shift. From manual reverse, shift up requests first and shift down requests neutral. Launch and racing shifts still use the clutch.
+
+Run node pwa/build-test-files-v1.16.6.cjs --check and the versioned tests. Run node development/vehicle-review-v1.16.6.cjs with Chromium for the 68-view review, paint and tint checks, preview parity and both rolling poses.
