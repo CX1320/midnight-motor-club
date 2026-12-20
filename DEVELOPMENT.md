@@ -850,3 +850,11 @@ The 233 service channels cover 18 groups. They share load, temperature and conta
 Device saves use vehicleSystems by plate. Motor-specific conditions and packages are keyed by engine. Commit service history and the corresponding work together. Reject stale race results after service. Keep the free regular fuel option for a stranded car.
 
 Run vehicle-systems, systems-store and systems-ui in addition to the matrix and shop tests. Exercise healthy and damaged vehicles, repeat-pass heat, the stop threshold, service replay, viewport changes and reload. Regenerate Cash Days qualification after changing its physics dependencies, then regenerate and check the offline file list.
+
+## Scene integration (V1.16.21)
+
+The profile hubs are centred from the median opening in the upper arch. The existing tyre contacts and travel determine compression and body motion. The garage clock uses radius-scaled strokes. Wheelie bars and chute brackets share bumper registration in the garage, and lane-specific packs clear the plates.
+
+Macca’s uses the same parking plane with separate sky and asphalt margins. Narrow screens arrange the five challenges over three rows. Street starts use short marks at the timing beams. Each night vehicle has its own headlight pool, brake pressure and lamp position. The existing camera and independent lane artwork remain in use.
+
+Run node graphics-overhaul/physics/scene-fit-v1.16.21.test.mjs for contact geometry and the lamp layout. Run development/vehicle-review-v1.16.21.cjs with Node and CHROMIUM_PATH, once normally and once with --stock. Rebuild and verify the offline list with pwa/build-test-files-v1.16.21.cjs and its --check option. Keep review sheets outside the offline manifest.
