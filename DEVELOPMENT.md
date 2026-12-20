@@ -663,3 +663,11 @@ The engine worklet also synthesises rolling noise, wheelspin, scrub and brake lo
 Keep the hoist unmarked and reveal the project only in the find receipt. Each successful lift draws once, with equal odds across eligible unfinished hoist cars. Progress stays separate for the Cortina, Datsun and RX-3. A cancelled lift awards nothing. Skip cars already owned and filter out final engine finds when there is no spare bay. When every remaining find needs a bay, show Mum’s garage message before starting the task. The fleet transaction still checks the selected step, capacity and ownership before saving.
 
 The dealer test controls the draw after the lift targets appear. Check all three outcomes, interruption, reload, seven finds per car, removal from the pool and further progress while full. Keep the V1.16.3 asset and database formats.
+
+## V1.16.5 · Dyno tuning tabs
+
+The four top tabs share one tune draft. Ignition contains timing and installed spark plugs. Fuel contains the carby mixture and main jet. Body groups the adjustable driveline, including the gearbox, converter and differential. Extras groups nitrous triggers and delay. Keep all four tabs visible on stock cars, explain unavailable equipment and expose only supported adjustments.
+
+Stock ignition and Stock fuel reset only the current section of the draft. Save tune commits the engine settings together. Cancel discards draft changes. The existing driveline and wiring jobs still confirm and save separately. Keep the active category and draft across safe game updates.
+
+Run the versioned workbench and map tests with Chromium for touch input, keyboard tab navigation, equipment filters, saving, cancellation, draft restoration and portrait and landscape sizing. The offline release uses the V1.16.5 manifest and existing cache worker.
