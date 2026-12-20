@@ -810,3 +810,11 @@ Aftermarket auto capabilities follow the installed gearbox, custom automatic rat
 In first at stage hold Y or T for TRANSBRAKE on equipped autos, or 2-STEP with the clutch down in manuals. The handbrake remains independent. L3 or M switches between automatic and driver shifting. B/E shifts up and X/Q shifts down in M. Rookline offers two-step RPM under Ignition. Overpass offers launch boost under Ignition. Vanta sells the manual clutch slipper under Gearbox & diff. Bite delay and slip duration act on clutch travel, so heat and wear follow physical slip.
 
 Engine calibration values are gameplay estimates. Keep drag, valve control, seal loss and wear consistent on the dyno and in race builds. Run the versioned engine-parts and launch-controls suites with the other physics and PWA tests. Rebuild the qualified field and offline files with node pwa/build-test-files-v1.16.18.cjs and verify with --check.
+
+## V1.16.19 shop ranges and controller prompts
+
+Vanta, Overpass, Rookline and C&S carry at least two calibrations per compatible regular part slot. Keep the specialist power adders, fabrication and shop access rules. C&S handles all custom gearbox and final drive orders. Fixed Powerglide and T400 sets stay at Overpass. Clipboard fitting uses the replacement quote and checks tote availability again at install.
+
+The default launch binding is A. In first at stage, hold A for transbrake on equipped automatics or LT plus A for manual two-step. Transbrake replaces the handbrake control on equipped automatics. Manuals use L3 for the foot brake before the finish. Use LT to brake after the finish. Y toggles direction before staging. The race controls and selected menu button show live controller bindings.
+
+Run the versioned physics and PWA tests including ranges, clipboard-shop, pad-launch and pro-suppliers. Set CHROMIUM_PATH to the test browser. Rebuild the offline files with node pwa/build-test-files-v1.16.19.cjs and verify with --check.
