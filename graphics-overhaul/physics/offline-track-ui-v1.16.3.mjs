@@ -337,8 +337,7 @@ export async function openOfflineTrack(host,{player,mode,onExit,onPhase,readServ
    box.append(reward);
    box.append(make(doc,'p','offline-notice','Launch on the flashlight. No cash lost if you lose or pull out.'));
    const a=make(doc,'div','offline-actions');box.append(a);
-   for(const [label,value] of [['Left lane','left'],['Right lane','right'],['Coin flip','coin']])
-    button(a,label,()=>{if(loading)return;laneChoice=value;void start()});
+   laneBoard(a,value=>{if(loading)return;laneChoice=value;void start()});
    button(a,'Cancel',cancel);
   },cancel);
  }
@@ -404,7 +403,63 @@ export async function openOfflineTrack(host,{player,mode,onExit,onPhase,readServ
   popupBox.style.maxWidth=Math.max(0,w-x-4)+'px';popupBox.style.maxHeight=Math.max(0,y-4)+'px';
   popupBox.style.setProperty('--driver-popup-height',popupBox.style.maxHeight);
  }
+ let flipTimer=null;
+ function laneBoard(parent,commit){
+  const board=make(doc,'div','lane-board');parent.append(board);
+  let pointing=false,committed=false,aborted=false;
+  const pick=side=>{
+   if(loading||closed||flipTimer!==null||committed)return;
+   committed=true;commit(side);
+  };
+  const lanes=['left','right'].map(side=>{
+   const b=button(board,side==='left'?'Left lane':'Right lane',e=>{if(!aborted||!e?.detail)pick(side)},'road-choice');
+   b.dataset.side=side;b.setAttribute('aria-label',side==='left'?'Left lane':'Right lane');
+   b.addEventListener('pointerenter',()=>{board.dataset.aim=side});
+   b.addEventListener('focus',()=>{board.dataset.aim=side});
+   b.addEventListener('pointerdown',e=>{
+    if(e.button!==0||!e.isPrimary)return;
+    aborted=false;pointing=true;b.setPointerCapture(e.pointerId);board.dataset.aim=side;
+   });
+   b.addEventListener('pointermove',e=>{
+    if(!pointing||!b.hasPointerCapture(e.pointerId))return;
+    const r=board.getBoundingClientRect();
+    board.dataset.aim=e.clientX<r.left+r.width*.5?'left':'right';
+   });
+   b.addEventListener('pointercancel',()=>{pointing=false;aborted=true;delete board.dataset.aim});
+   b.addEventListener('pointerup',e=>{
+    if(!pointing||!b.hasPointerCapture(e.pointerId))return;
+    pointing=false;
+    const r=board.getBoundingClientRect();
+    aborted=e.clientX<r.left||e.clientX>r.right||e.clientY<r.top||e.clientY>r.bottom;
+    if(!aborted)pick(e.clientX<r.left+r.width*.5?'left':'right');
+    else delete board.dataset.aim;
+   });
+   return b;
+  });
+  const coin=button(board,'Coin flip',flip,'lane-coin');
+  const result=make(doc,'span','lane-result');result.setAttribute('role','status');board.append(result);
+  coin.setAttribute('title','Flick up or tap to flip');
+  let y=null;
+  coin.addEventListener('pointerdown',e=>{
+   if(e.isPrimary&&e.button===0){y=e.clientY;coin.setPointerCapture(e.pointerId)}
+  });
+  coin.addEventListener('pointercancel',()=>{y=null});
+  coin.addEventListener('pointerup',e=>{if(y!==null&&y-e.clientY>=18)flip();y=null});
+  function flip(){
+   if(loading||closed||flipTimer!==null||committed)return;
+   const side=Math.random()<.5?'left':'right';
+   for(const b of [...lanes,coin])b.disabled=true;
+   delete board.dataset.aim;board.dataset.flip='true';
+   const ms=win.matchMedia?.('(prefers-reduced-motion: reduce)').matches?0:560;
+   flipTimer=win.setTimeout(()=>{
+    board.dataset.aim=side;board.dataset.flip='landed';
+    result.textContent=side==='left'?'Heads · Left lane':'Tails · Right lane';
+    flipTimer=win.setTimeout(()=>{flipTimer=null;if(!closed)commit(side)},640);
+   },ms);
+  }
+ }
  function resetOverlays(){
+  if(flipTimer!==null){win.clearTimeout(flipTimer);flipTimer=null}
   if(retryTimer!==null){win.clearTimeout(retryTimer);retryTimer=null;}
   for(const el of [overlay,driverOverlay]){el.hidden=true;el.replaceChildren();}
   popupAnchor=null;popupBox=null;
@@ -450,7 +505,7 @@ export async function openOfflineTrack(host,{player,mode,onExit,onPhase,readServ
    box.append(make(doc,'p','offline-notice',localCareer?'Race for REP. Wear counts. No wager or public records.':'Offline heads-up · no cash wager, SC or public records.'));
    box.append(make(doc,'p','','Choose your lane'));
    const a=make(doc,'div','offline-actions');box.append(a);
-   for(const [label,value] of [['Left lane','left'],['Right lane','right'],['Coin flip','coin']])button(a,label,()=>acceptChallenge(n,value));
+   laneBoard(a,value=>acceptChallenge(n,value));
    box.append(controlsHelp);
    button(box,'Cancel',()=>openDriver(n));
   },()=>openDriver(n));
@@ -942,7 +997,7 @@ export async function openOfflineTrack(host,{player,mode,onExit,onPhase,readServ
    };
    await win.MMCDriveAudio?.silent();if(closed||token!==request)return;
    if(queued)queued.state='active';setPhase('racing');dismiss();
-   worker.postMessage({type:'start',config:{player:{...player,paint:savedFinish(player.modelId,player.plate),tint:savedTint(player.modelId,player.plate),service:latest},opponentId:mode==='guest'?null:selected.id,rival:rivalFor(),laneChoice,coinBit:Math.random()<.5?0:1,randomUnit:Math.random(),mode,venue,licenceTraining:!!licenceTest}});
+   worker.postMessage({type:'start',config:{player:{...player,paint:savedFinish(player.modelId,player.plate),tint:savedTint(player.modelId,player.plate),service:latest},opponentId:mode==='guest'?null:selected.id,rival:rivalFor(),laneChoice,coinBit:laneChoice==='coin'&&Math.random()>=.5?1:0,randomUnit:Math.random(),mode,venue,licenceTraining:!!licenceTest}});
   }catch(e){
    if(closed||token!==request)return;
    clearQueue();setPhase('lobby');

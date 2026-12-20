@@ -61,6 +61,15 @@ function draw(clockS,touch,slip,lift=0){
 assert.equal(draw(0,false,false),0);assert.equal(draw(.05,true,false),2);
 assert.equal(draw(.1,false,true),3);assert.equal(draw(.15,false,true,.06),3);
 assert.equal(draw(0,false,false),0);
+const tyreState=(w,omega=0,gear={})=>tyreMotion({appearance:{rear:gear},wheelContacts:{rearRight:w},wheelAngularSpeed:{rearRight:omega}},'rearRight');
+const resting=tyreState(),loaded=tyreState({loadN:7200,staticN:3600});
+assert(resting.compression>0&&loaded.compression>resting.compression&&loaded.bulge>resting.bulge);
+const slick={drag:true,treadPattern:'slick',depth:1.8};
+const airborne=tyreState({loadN:0,twist:.12,slipSpeedMps:20},240,slick);
+assert.equal(airborne.compression,0);assert.equal(airborne.bulge,0);assert.equal(airborne.wrinkle,0);
+assert(airborne.growth>tyreState({loadN:0},240).growth);
+assert(tyreState({loadN:4000,twist:.12},12,slick).wrinkle>.5);
+assert.equal(tyreState({loadN:4000,deflectionM:.01575}).compression,.05);
 const speeds=[];
 for(const parachutes of [0,1,2]){
  const {spec,initial}=buildOfflineStarter({...vehicle,parachutes});

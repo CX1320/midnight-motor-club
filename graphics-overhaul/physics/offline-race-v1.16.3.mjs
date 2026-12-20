@@ -243,7 +243,7 @@ export function createOfflineRace({player,rival=null,opponentId=null,laneChoice=
     const tyre=car.lastTelemetry?.tyres[k],sus=l.spec.launch.suspension.corners[k],def=l.spec.tyreDefinitions[k];
     const liftM=car.launch.loadN[k]<=1?Math.max(0,v.wheels[k].hubM-sus.staticNormalN/sus.verticalTyreRateNPerM):0;
     return [k,{distanceM:p.distanceM+c.xM*cos-c.yM*sin,lateralM:p.lateralM+c.xM*sin+c.yM*cos,liftM,
-     staticN:sus.staticNormalN,twist:car.launch.wheel[k].carcassTwistRad,treadPattern:def.tyreSpec.treadPattern??'street',slipSpeedMps:tyre?.slipSpeedMps??0,
+     staticN:sus.staticNormalN,deflectionM:Math.max(0,car.launch.loadN[k])/sus.verticalTyreRateNPerM,twist:car.launch.wheel[k].carcassTwistRad,treadPattern:def.tyreSpec.treadPattern??'street',slipSpeedMps:tyre?.slipSpeedMps??0,slipAngleRad:tyre?.slipAngleRad??0,
      slipping:tyre?.pastPeak===true&&Math.abs(tyre.slipSpeedMps)>.35&&car.launch.loadN[k]>10,loadN:car.launch.loadN[k]}];
    }));
    const adders=l.spec.engine.adders;

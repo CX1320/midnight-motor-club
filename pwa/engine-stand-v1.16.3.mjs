@@ -1,14 +1,15 @@
+import {task} from './field-tasks-v1.16.3.mjs';
 import {engineKg,kgText} from '../graphics-overhaul/physics/part-mass-v1.16.3.mjs';
 import {illustrate} from './part-guide-v1.16.2.mjs';
 import {foundPercent,wearLabel} from './wear-v1.16.3.mjs';
 import {STOCK,SALE_PRICE,canSwap,engineDrive,BLOCK_NOTICE} from './engine-store-v1.16.3.mjs';
-import {MOTORS,PART_LABELS,COMPONENTS,HOLD_MS,count,complete,discoveries} from '../graphics-overhaul/physics/engine-projects-v1.16.3.mjs';
+import {MOTORS,PART_LABELS,COMPONENTS,count,complete,discoveries} from '../graphics-overhaul/physics/engine-projects-v1.16.3.mjs';
 import {classics} from '../graphics-overhaul/physics/showroom-v1.16.3.mjs';
 import {recover} from './fleet-v1.16.3.mjs';
 const $=id=>document.getElementById(id);
 const motorName=id=>STOCK[id]??MOTORS[id]?.name??'Original engine';
 
-// Read the prior search during the hold. After the full hold, persist
+// Read the prior search first. After completing the tray, persist
 // the replacement ID in the same device save before either transaction.
 // Retrying after a reload calls the same idempotent begin and claim.
 function devicePile(account){
@@ -64,27 +65,43 @@ function devicePile(account){
 }
 export function mountEngineStand({account,garage,carName,mechanic,onTrade,modelId}){
  const fits=id=>canSwap(modelId(),id);
- const pile=$('scrap-pile'),hoist=$('hoist-car'),result=$('scrap-result');
- const feedback=mountRummage(pile,result),saves=devicePile(account);
+ const pile=$('scrap-pile'),hoist=$('hoist-car');
+ const saves=devicePile(account);
  const searchIssue=e=>e?.code==='search-replaced'?'replaced':e?.code==='account-changed'?'account':'storage';
  let pendingDialog=false;
  const stand=$('engine-stand'),dialog=$('engine-dialog'),close=$('eng-close'),body=$('eng-body'),notice=$('eng-notice');
- let hold=null,awarding=false,fitting=false,data=null,selected=null,loadToken=0,lastFind=null;
+ let playing=false,awarding=false,fitting=false,data=null,selected=null,loadToken=0,lastFind=null;
  let unlocked=false,checking=false;
- let targetIndex=0,progress={},owned=[];
- const selector=$('hoist-model');
- function refreshHoist(){
-  const c=classics[targetIndex],n=progress[c.id]??0;
-  const done=owned.some(v=>v.modelId===c.id);
-  selector.textContent=['LJ XU-1','HK GTS 327','XY GT-HO'][targetIndex]+'  ·  '+(done?'Owned':n+'/'+recover.length)+'  ›';
-  selector.title='Change project · '+c.name;
-  hoist.textContent=done?'In My Cars':'Hold 30s to search';
-  hoist.disabled=done;
-  hoist.setAttribute('aria-label',c.name+' · '+hoist.textContent);
+ // Keep the hoist unmarked. Project names and counts belong to the
+ // completed search only. Closing the choice preserves one unassigned find.
+ let progress={},owned=[],unassigned=null;
+ const picker=$('recovery-choice'),choices=picker.querySelector('div');
+ const availableCars=()=>classics.filter(c=>!owned.some(v=>v.modelId===c.id));
+ window.addEventListener('mmc-fleet',({detail})=>{
+  progress=detail.progress;owned=detail.cars;
+  hoist.disabled=!availableCars().length;
+ });
+ picker.querySelector('header button').onclick=()=>picker.close();
+ picker.onclose=()=>{if(!picker.open)choices.replaceChildren()};
+ picker.onkeydown=e=>{if(e.repeat&&(e.key==='Enter'||e.key===' '))e.preventDefault()};
+ function chooseRecovery(){
+  const candidates=availableCars();
+  if(!candidates.length)return;
+  unassigned=window.MMC_ACCOUNT_UID;
+  choices.replaceChildren(...candidates.map(({id,name})=>{
+   const b=document.createElement('button'),n=document.createElement('span'),step=progress[id]??0;
+   b.type='button';b.textContent=name;n.textContent=step+' / '+recover.length;b.append(n);
+   b.onclick=()=>{
+    if(!picker.open||awarding||unassigned!==window.MMC_ACCOUNT_UID)return;
+    picker.close();
+    if(step+1===recover.length&&!window.MMCGarage.requestGarageSpace(owned.length))return;
+    unassigned=null;
+    void recoverPart(id,name,step);
+   };
+   return b;
+  }));
+  picker.showModal();choices.firstElementChild.focus({preventScroll:true});
  }
- selector.onclick=()=>{if(!hold&&!awarding){targetIndex=(targetIndex+1)%classics.length;refreshHoist()}};
- window.addEventListener('mmc-fleet',({detail})=>{progress=detail.progress;owned=detail.cars;refreshHoist()});
- refreshHoist();
  function reveal(d){
   if(!d?.parts?.length)return;
   unlocked=true;
@@ -139,7 +156,7 @@ export function mountEngineStand({account,garage,carName,mechanic,onTrade,modelI
   if(event.repeat&&(event.key==='Enter'||event.key===' '))event.preventDefault();
  });
  function showReceipt(title,message,saved){
-  pendingDialog=false;feedback.clear();
+  pendingDialog=false;
   offer=null;sell.hidden=true;ok.textContent='Got it';$('find-bars').hidden=false;
   delete receipt.dataset.empty;receipt.dataset.saved=String(saved);
   $('find-mark').textContent=saved?'✓':'!';
@@ -151,15 +168,9 @@ export function mountEngineStand({account,garage,carName,mechanic,onTrade,modelI
   ok.focus({preventScroll:true});
  }
  const available=()=>mechanic()&&!document.hidden&&!document.querySelector('dialog[open]')&&!window.MMCMenu?.isOpen()&&$('mechanic').dataset.working!=='true';
- function reset(){
-  if(hold){clearInterval(hold.timer);delete hold.target.dataset.searching}
-  hold=null;
- }
  function cancel(){
-  const interrupted=hold&&performance.now()-hold.start>=600;
-  reset();
-  if(interrupted&&!$('mechanic').hidden&&available())feedback.interrupted();
-  else if(!awarding)feedback.clear();
+  if(playing)$('field-task')?.close();
+  if(picker.open)picker.close();
  }
  function reward(d){
   if(d.duplicate){
@@ -213,9 +224,9 @@ export function mountEngineStand({account,garage,carName,mechanic,onTrade,modelI
   if(mechanic()&&!document.hidden&&(available()||pendingDialog&&receipt.open))reward(d);
  }
  async function resume(saved){
-  if(awarding||hold||selling||document.hidden||!window.MMC_ACCOUNT_UID)return;
+  if(awarding||playing||selling||document.hidden||!window.MMC_ACCOUNT_UID)return;
   try{saved??=(await saves.load()).saved}catch{return}
-  if(!saved||awarding||hold||selling||document.hidden)return;
+  if(!saved||awarding||playing||selling||document.hidden)return;
   awarding=true;
   try{await confirm(saved)}
   catch(e){noticeFor(searchIssue(e),true)}
@@ -223,102 +234,50 @@ export function mountEngineStand({account,garage,carName,mechanic,onTrade,modelI
  }
  document.addEventListener('visibilitychange',()=>{if(!document.hidden)void resume()});
  if(window.MMC_ACCOUNT_UID)void resume();
- async function prepare(h){
+ async function recoverPart(id,name,step){
+  awarding=true;
   try{
-   const {uid,plate,saved}=await h.lookup;
-   if(hold!==h&&!h.finished)return;
-   if(saved){h.existing=saved;return}
-   h.request=await saves.prepare({uid,plate});
-  }catch(e){
-   h.issue=searchIssue(e);
-   if(hold===h){reset();noticeFor(h.issue)}
-  }
- }
- async function collect(h){
-  h.finished=true;reset();
-  if(h.target===hoist){
+   const r=await account.fleet({action:'recover',id,step});
    const item=$('find-item');item.querySelectorAll('.part-copy,.part-kg').forEach(n=>n.remove());
    delete item.dataset.illustration;item.style.removeProperty('--part-image');
-   awarding=true;feedback.saving();
-   try{
-    const {id,name}=classics[targetIndex],step=progress[id]??0;
-    if(step+1===recover.length&&!window.MMCGarage.requestGarageSpace(owned.length))return;
-    const r=await account.fleet({action:'recover',id,step});
-    $('find-engine').textContent=name;
-    $('find-part').textContent=r.find;
-    $('find-count').textContent=r.progress[id]+' / '+recover.length+' recovered';
-    $('find-bars').replaceChildren(...recover.map((_,i)=>{
-     const bar=document.createElement('i');if(i<r.progress[id])bar.className='filled';return bar;
-    }));
-    showReceipt(r.added?'Restoration complete':'Hoist find',r.added?
-     r.added.plate+' · Ready to drive. Select it with the garage keys.':'Next up · '+recover[step+1],true);
-   }catch(e){
-    showReceipt('Hoist paused',e.message,false);
-    $('find-status').textContent='Progress unchanged';
-   }finally{awarding=false;feedback.clear()}
-   return;
-  }
-  awarding=true;feedback.saving();
+   $('find-engine').textContent=name;
+   $('find-part').textContent=r.find;
+   $('find-count').textContent=r.progress[id]+' / '+recover.length+' recovered';
+   $('find-bars').replaceChildren(...recover.map((_,i)=>{
+    const bar=document.createElement('i');if(i<r.progress[id])bar.className='filled';return bar;
+   }));
+   showReceipt(r.added?'Restoration complete':'Hoist find',r.added?
+    r.added.plate+' · Ready to drive. Select it with the garage keys.':'',true);
+  }catch(e){
+   showReceipt('Hoist paused',e.message,false);
+   $('find-status').textContent='Progress unchanged';
+  }finally{awarding=false}
+ }
+ async function search(target){
+  if(playing||awarding||selling||!available()||target.disabled)return;
+  const uid=window.MMC_ACCOUNT_UID;
+  playing=true;
   let stored=false;
   try{
-   await h.ready;
-   if(h.issue){noticeFor(h.issue);return}
-   if(!h.existing)await saves.save(h.request);
-   stored=true;
-   await confirm(h.existing??h.request);
+   if(target===hoist){
+    if((unassigned===uid&&uid||await task('hoist'))&&available()&&window.MMC_ACCOUNT_UID===uid)chooseRecovery();
+    return;
+   }
+   const lookup=await saves.load();
+   if(!available())return;
+   if(lookup.saved){stored=true;await confirm(lookup.saved);return}
+   const request=await saves.prepare(lookup);
+   if(!available()||!await task('pile')||!available()||uid!==window.MMC_ACCOUNT_UID)return;
+   awarding=true;
+   await saves.save(request);stored=true;
+   await confirm(request);
   }catch(e){noticeFor(searchIssue(e),stored)}
-  finally{awarding=false;feedback.clear()}
- }
- function tick(){
-  if(!hold)return;
-  if(!available()){cancel();return}
-  const elapsed=performance.now()-hold.start;
-  if(hold.target===pile&&elapsed>=400&&!hold.ready)hold.ready=prepare(hold);
-  if(elapsed>=HOLD_MS){void collect(hold);return}
-  if(elapsed>=250)feedback.update(elapsed);
- }
- function start(source,target){
-  if(hold||awarding||!available()||target.disabled)return;
-  const h={source,target,start:performance.now()};
-  feedback.clear();feedback.anchor(target);hold=h;target.dataset.searching='true';
-  if(target===pile){
-   h.lookup=saves.load();
-   h.lookup.then(({saved})=>{
-    if(!saved||awarding||hold&&hold!==h)return;
-    if(hold===h){reset();feedback.clear()}
-    void resume(saved);
-   }).catch(()=>{});
-  }
-  h.timer=setInterval(tick,50);tick();
- }
- function release(source,target){
-  if(hold?.source!==source||hold.target!==target)return;
-  tick();if(hold)cancel();
+  finally{playing=false;awarding=false}
  }
  for(const target of [pile,hoist]){
-  target.addEventListener('pointerdown',e=>{
-   if(!e.isPrimary||e.button!==0||hold||awarding)return;
-   e.preventDefault();target.focus({preventScroll:true});
-   try{target.setPointerCapture(e.pointerId)}catch{return}
-   start(e.pointerId,target);
-  });
-  target.addEventListener('pointerup',e=>release(e.pointerId,target));
-  for(const event of ['lostpointercapture','pointercancel'])target.addEventListener(event,e=>{
-   if(hold?.target===target&&hold.source===e.pointerId)cancel();
-  });
+  target.onclick=()=>void search(target);
   target.addEventListener('contextmenu',e=>e.preventDefault());
-  target.addEventListener('keydown',e=>{
-   if(e.key==='Enter'||e.key===' '){e.preventDefault();if(!e.repeat)start(e.key,target)}
-  });
-  target.addEventListener('keyup',e=>release(e.key,target));
-  target.addEventListener('mmc-hold-start',()=>start('pad',target));
-  target.addEventListener('mmc-hold-end',()=>release('pad',target));
-  target.addEventListener('blur',()=>{if(hold?.target===target&&typeof hold.source!=='number')cancel()});
  }
- window.addEventListener('blur',cancel);
- window.addEventListener('pagehide',cancel);
- document.addEventListener('visibilitychange',()=>{if(document.hidden)cancel()});
-
  const el=(parent,tag,text,cls)=>{
   const node=document.createElement(tag);if(cls)node.className=cls;
   if(text!==undefined)node.textContent=text;
@@ -411,77 +370,5 @@ export function mountEngineStand({account,garage,carName,mechanic,onTrade,modelI
  close.addEventListener('click',()=>{if(!fitting)dialog.close()});
  dialog.addEventListener('cancel',e=>{if(fitting)e.preventDefault()});
  dialog.addEventListener('close',()=>{loadToken++;if(garage())stand.focus({preventScroll:true})});
- return {cancel,syncStand,sellSpare:p=>spareReceipt(p.part,p.revision,p.quantity,true,p.condition),isBusy:()=>selling||!!hold||awarding||fitting||receipt.open||dialog.open};
-}
-
-// The idle prop has no prompt. Keep the readout above the player's hand,
-// independent of the workshop scroll area and the direction of the screen.
-function mountRummage(pile,card){
- const reduced=window.matchMedia('(prefers-reduced-motion: reduce)');
- const line=document.createElement('span'),time=document.createElement('b'),meter=document.createElement('i'),fill=document.createElement('i');
- card.hidden=true;document.body.append(card);
- line.className='dig-title';time.className='dig-time';meter.className='dig-track';
- time.setAttribute('aria-hidden','true');meter.setAttribute('aria-hidden','true');
- meter.append(fill);card.replaceChildren(line,time,meter);
- const fx=document.createElement('span');
- fx.className='dig-fx';fx.setAttribute('aria-hidden','true');
- let prop=pile;
- function anchor(target){prop=target;prop.append(fx)}
- anchor(pile);
- let endTimer,nextClink=0,lastSecond=-1,turn=0;
- function position(){
-  if(card.hidden)return;
-  const b=prop.getBoundingClientRect(),w=card.offsetWidth,h=card.offsetHeight;
-  const x=Math.max(8,Math.min(innerWidth-w-8,b.left+(b.width-w)/2));
-  const y=Math.min(innerHeight-h-8,Math.max(8,b.top-h-14));
-  card.style.left=x+'px';card.style.top=y+'px';
- }
- window.addEventListener('resize',position);
- $('mechanic').addEventListener('scroll',position,{passive:true});
- function show(state,title){
-  if(card.hidden||card.dataset.phase!==state){
-   card.dataset.phase=state;card.hidden=false;line.textContent=title;position();
-  }
- }
- function scatter(){
-  window.MMCAudioSettings?.rummage?.();
-  if(reduced.matches||!fx.animate)return;
-  const side=++turn%2?1:-1;
-  // Loose steel nuts and dust follow short arcs back into the heap.
-  for(let i=0;i<7;i++){
-   const piece=document.createElement('i');
-   piece.className=i===0?'dig-nut':i===1?'dig-washer':'dig-grit';
-   const x0=40+Math.random()*20,y0=37+Math.random()*17;
-   const dx=(i%2?side:-side)*(17+Math.random()*22);
-   const height=19+Math.random()*20;
-   fx.append(piece);
-   const frames=Array.from({length:17},(_,j)=>{
-    const t=j/16;
-    return {left:(x0+dx*t)+'%',top:(y0-4*height*t*(1-t)+9*t)+'%',opacity:Math.min(1,t*8,(1-t)*5),
-     transform:'translate(-50%,-50%) rotate('+(side*480*t)+'deg) rotateY('+(540*t)+'deg)'};
-   });
-   const motion=piece.animate(frames,{duration:480+Math.random()*260,delay:i*19,fill:'both'});
-   motion.onfinish=()=>piece.remove();
-  }
- }
- function clear(){
-  clearTimeout(endTimer);card.hidden=true;lastSecond=-1;nextClink=0;
-  fx.replaceChildren();time.textContent='';line.textContent='';fill.style.transform='scaleX(0)';
- }
- function update(elapsed){
-  const seconds=Math.ceil((HOLD_MS-elapsed)/1000);
-  if(seconds!==lastSecond){time.textContent=seconds+'s';lastSecond=seconds}
-  show('searching',prop===pile?'Rummaging…':'Searching…');
-  fill.style.transform='scaleX('+Math.min(1,elapsed/HOLD_MS)+')';
-  if(elapsed>=nextClink){nextClink=elapsed+820+Math.random()*490;scatter()}
- }
- function saving(){
-  fx.replaceChildren();time.textContent='✓';fill.style.transform='scaleX(1)';
-  show('saving','Saving…');
- }
- function interrupted(){
-  clear();show('stopped','Search stopped');
-  endTimer=setTimeout(clear,1400);
- }
- return {anchor,clear,update,saving,interrupted};
+ return {cancel,syncStand,sellSpare:p=>spareReceipt(p.part,p.revision,p.quantity,true,p.condition),isBusy:()=>selling||playing||awarding||fitting||picker.open||receipt.open||dialog.open};
 }

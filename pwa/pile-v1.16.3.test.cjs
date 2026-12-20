@@ -51,9 +51,6 @@ async function run(browser){
  });
  await page.context().setOffline(true);
  await page.goto(origin);
- const clock=new Date('2026-01-02T00:00:00Z');
- await page.clock.install({time:clock});
- await page.clock.pauseAt(new Date(clock.getTime()+60000));
  await page.evaluate(mount);
  const inspect=()=>page.evaluate(()=>window.inspectPile());
  const wait=async predicate=>{
@@ -64,36 +61,27 @@ async function run(browser){
   }
   throw Error('Search did not reach expected state: '+JSON.stringify(await inspect()));
  };
- const event=(name,target='scrap-pile')=>page.locator('#'+target).dispatchEvent('mmc-hold-'+name);
- const hold=async(ms,interrupt=null)=>{
+ const sort=async(interrupt=null)=>{
   await page.evaluate(value=>{window.calls.length=0;window.interrupt=value},interrupt);
-  await event('start');
-  await page.clock.runFor(500);
-  await wait(()=>page.evaluate(()=>calls.some(c=>c.action==='load')));
-  await page.clock.fastForward(ms-500);
-  await event('end');
+  await page.click('#scrap-pile');
+  await page.waitForSelector('#field-task[data-job=pile]');
+  await page.evaluate(()=>{
+   const sample=document.querySelector('.sample'),items=[...document.querySelectorAll('.sort-tray button')];
+   const pick=match=>items.find(b=>!b.disabled&&((b.dataset.part===sample.dataset.part)===match)).click();
+   pick(false);for(let i=0;i<3;i++)pick(true);
+  });
  };
- await event('start');await page.clock.runFor(300);await event('end');
- assert.deepEqual((await inspect()).actions,[]);
- await event('start','hoist-car');
- await page.clock.fastForward(29999);
- assert(!(await inspect()).open);
- await page.clock.fastForward(1);await event('end','hoist-car');
- const hoist=await wait(s=>s.open);
- assert.equal(hoist.heading,'Hoist find');assert.deepEqual(hoist.actions,[]);
- assert.deepEqual(hoist.parts,[]);assert(!hoist.pending);
- await page.evaluate(()=>document.getElementById('find-ok').click());
- await hold(29999);
+ await page.click('#scrap-pile');await page.click('#field-task header button');
  const stopped=await inspect();
  assert.deepEqual(stopped.parts,[]);assert.deepEqual(stopped.actions,[]);assert(!stopped.pending&&!stopped.open);
- await hold(30000);
+ await sort();
  const first=await wait(s=>s.open);
  assert.match(first.status,/Blocks at C&S/);
  assert.deepEqual(first.parts,['ls/block']);assert.equal(first.qty,0);
  assert.deepEqual(first.actions.map(c=>c.action),['begin','claim']);assert(!first.pending);
  for(const [index,phase] of ['begin','claim'].entries()){
   await page.evaluate(()=>document.getElementById('find-ok').click());
-  await hold(30000,phase);
+  await sort(phase);
   const saved=await wait(s=>s.open);
   assert.equal(saved.heading,'Search pending');assert(saved.pending&&saved.pending===saved.search);
   assert.equal(saved.qty,index+(phase==='claim'?1:0));
@@ -109,7 +97,7 @@ async function run(browser){
  const final=await inspect();
  assert.equal(final.qty,2);assert(!final.open&&!final.pending);assert.deepEqual(final.actions,[]);
  // A delayed retry must not displace a newer search from a different tab.
- await hold(30000,'begin');
+ await sort('begin');
  const interrupted=await wait(s=>s.open);
  const newer=await page.evaluate(async previous=>{
   const id=crypto.randomUUID();
@@ -122,7 +110,7 @@ async function run(browser){
  assert.equal(stale.qty,2);assert(!stale.pending);
  assert.deepEqual((await page.evaluate(async()=>(await indexedDB.databases()).map(d=>d.name))),['mmc-device-test-v1']);
  assert.deepEqual(prohibited,[]);assert.deepEqual(errors,[]);
- console.log('Device pile passed short taps, hoist, full hold, interruption, recovery after both commits and reload isolation');
+ console.log('Device pile passed cancel, sorting, interruption, recovery after both commits and reload isolation');
 }
 (async()=>{
  const browser=await chromium.launch({executablePath:process.env.CHROMIUM_PATH||undefined});

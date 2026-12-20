@@ -1409,6 +1409,18 @@ async function openExchange(mode,part){
    if(busy||token!==exchangeToken||!exchange.open||confirmExchange.disabled||confirmExchange.hidden)return;
    busy=true;exitExchange.disabled=confirmExchange.disabled=true;select.hidden=true;
    for(const {input} of choices)input.disabled=true;
+   if(mode==='garage'||one&&serviceOrigin==='garage'){
+    let completed=false;
+    try{
+     const {garageTasks}=await import('../pwa/field-tasks-v1.16.3.mjs');
+     completed=await garageTasks(rows);
+    }catch(e){note.textContent=e.message}
+    if(!completed||!exchange.open||token!==exchangeToken){
+     busy=false;exitExchange.disabled=confirmExchange.disabled=false;
+     if(exchange.open)confirmExchange.focus();
+     return;
+    }
+   }
    note.textContent=dispose?'Updating tote…':'Replacing parts…';
    try{
     const result=dispose?await window.MMCAccount.disposePart(part):await window.MMCAccount.replaceParts(order,one?part.key:null);

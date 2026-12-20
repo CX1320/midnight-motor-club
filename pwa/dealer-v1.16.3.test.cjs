@@ -136,21 +136,33 @@ async function hoist(browser,id){
  },id);
  const begin=async()=>{
   await page.click('#mechanic-map');await page.waitForSelector('#hoist-car:visible');
-  for(let i=8;i<Number(id);i++)await page.click('#hoist-model');
-  await page.evaluate(()=>{
-   let offset=0;const epoch=performance.now();performance.now=()=>epoch+offset;
-   window.holdFor=ms=>{
-    const button=document.getElementById('hoist-car');
-    button.dispatchEvent(new Event('mmc-hold-start'));offset+=ms;button.dispatchEvent(new Event('mmc-hold-end'));
-   };
-  });
+  assert.equal(await page.locator('#hoist-model').count(),0);
+  assert.equal(await page.textContent('#hoist-car'),'');
+  await page.hover('#hoist-car');
+  assert(await page.locator('#hoist-car').evaluate(b=>!b.title&&getComputedStyle(b).cursor==='default'&&getComputedStyle(b).outlineStyle==='none'));
  };
  await begin();
- await page.evaluate(()=>holdFor(29999));
+ await page.click('#hoist-car');await page.click('#field-task header button');
  assert.equal(await page.evaluate(async id=>(await MMCAccount.fleet()).progress[id]??0,id),0);
  for(let n=1;n<=7;n++){
   if(n===4){await resume(page);await begin()}
-  await page.evaluate(()=>holdFor(30000));await page.waitForSelector('#find-dialog[open]');
+  await page.click('#hoist-car');
+  await page.waitForSelector('#field-task[data-job=hoist]');
+  await page.evaluate(()=>{
+   for(const col of document.querySelectorAll('.lift')){
+    const [n,t]=col.querySelector('output').textContent.split(' / ').map(Number);
+    const b=col.querySelectorAll('button')[+(n<t)];
+    for(let i=0;i<Math.abs(n-t);i++)b.click();
+   }
+  });
+  await page.waitForSelector('#recovery-choice[open]');
+  if(n===1){
+   await page.mouse.click(1,1);await page.waitForSelector('#recovery-choice',{state:'hidden'});
+   await page.click('#hoist-car');
+  }
+  await page.locator('#recovery-choice>div button').nth(Number(id)-8).click();
+  await page.waitForSelector('#find-dialog[open]');
+  assert.doesNotMatch(await page.textContent('#find-note'),/Next up/);
   const data=await page.evaluate(()=>MMCAccount.fleet());
   assert.equal(data.progress[id],n);assert.equal(data.cars.length,n===7?2:1);assert.equal(data.profile.cash,100000);
   await page.click('#find-ok');

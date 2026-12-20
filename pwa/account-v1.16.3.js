@@ -484,7 +484,7 @@ window.MMCAccount={
   if(!wearSession||context.plate!==wearSession.plate)throw Error('Car changed');
   return wearSession.store.save(context,report);
  },
- async dyno(plate,id=null){
+ async dyno(plate,id=null,drive=null){
   const uid=auth.currentUser?.uid;
   const check=()=>{
    if(!loaded||!uid||uid!==window.MMC_ACCOUNT_UID||auth.currentUser?.uid!==uid||starterVehicle?.plate!==plate)throw Error('Vehicle or account changed.');
@@ -496,7 +496,10 @@ window.MMCAccount={
   const [info,service]=await Promise.all([window.MMCAccount.inspectWear(),window.MMCAccount.loadOfflineRaceService()]);
   check();
   if(info.plate!==plate)throw Error('Vehicle changed.');
-  const result=await store.save(id,dynoMeasurement(info,service));
+  const pull=dynoMeasurement(info,service);
+  if(drive&&!await drive(pull))return null;
+  check();
+  const result=await store.save(id,pull);
   check();accountProfile=result.profile;
   return result;
  },

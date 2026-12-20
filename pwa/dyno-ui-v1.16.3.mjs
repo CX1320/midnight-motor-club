@@ -1,6 +1,7 @@
 import {wheelHP,peak} from '../graphics-overhaul/physics/dyno-v1.16.3.mjs';
 import {MOTORS} from '../graphics-overhaul/physics/engine-projects-v1.16.3.mjs';
 import {STARTER_SPECS} from '../graphics-overhaul/physics/starter-specs-v1.16.3.mjs';
+import {task} from './field-tasks-v1.16.3.mjs';
 import {instrument,wireTask} from './instruments-v1.16.3.mjs';
 import {DYNO_FEE} from './dyno-store-v1.16.3.mjs';
 
@@ -295,7 +296,7 @@ export async function mountDyno({dialog,plate,history,cash,account,onProfile,res
     if(lockReason)status.textContent=lockReason;
 
    }
-   if(id)run.textContent='Retry · $'+DYNO_FEE;
+   if(id)run.textContent=(id?'Retry':'Run dyno')+' · $'+DYNO_FEE;
   }catch{if(current())status.textContent='Previous sheet unavailable. Check your clipboard.'}
   if(!current())return;
   lock(false);
@@ -305,18 +306,24 @@ export async function mountDyno({dialog,plate,history,cash,account,onProfile,res
   if(!current()||pending||updating()||cash<DYNO_FEE)return;
   lock(true);status.textContent='Measuring wheel power…';
   try{
-   id??=crypto.randomUUID();
-   const result=await account.dyno(plate,id);
+   const runId=id??crypto.randomUUID();
+   const result=await account.dyno(plate,runId,async pull=>{
+    if(!current())return false;
+    if(!id&&!await task('dyno',{sheet:pull}))return false;
+    if(!current())return false;
+    id=runId;return true;
+   });
+   if(!result){status.textContent='Pull cancelled · No charge';return}
    if(!current())return;
    sheet=result.sheet;cash=result.profile.cash;equipment.cash=cash;id=null;
-   onProfile(result.profile);paint(true);window.MMCDriveAudio?.dyno(sheet,dialog);
+   onProfile(result.profile);paint(true);
    observer.observe(chart);
    status.textContent=lockReason||'Saved to clipboard · Cash $'+cash.toLocaleString('en-AU');
    run.textContent='Run again · $'+DYNO_FEE;tune.hidden=false;
   }catch(error){
    const msg=error?.message??'';
    status.textContent=/^(Not enough cash|Clutch slipped|Missing |Replace failed|Fit spark plugs|No usable wheel power)/.test(msg)?msg:'Run unconfirmed. Retry or check your clipboard.';
-   run.textContent='Retry · $'+DYNO_FEE;
+   run.textContent=(id?'Retry':'Run dyno')+' · $'+DYNO_FEE;
   }finally{if(current()){lock(false);if(sheet)(lockReason?leave:tune).focus({preventScroll:true})}}
  };
 }

@@ -6,8 +6,9 @@ export {finishes,saveFinish,savedFinish,savedTint} from './factory-paint-v1.16.3
 export {visibleBuild} from './visible-build-v1.16.3.mjs';
 import {stockFit,trimAt} from './factory-stance-v1.16.3.mjs';
 import {stance,tyreMotion} from './visible-build-v1.16.3.mjs';
-import {dragWheel,roadLettering} from './drag-wheel-v1.16.2.mjs';
-import {drawStockWheel} from './interceptor-v1.16.1.mjs';
+import {dragWheel,roadLettering} from './drag-wheel-v1.16.3.mjs';
+import {drawRubber} from './rubber-v1.16.3.mjs';
+import {drawInterceptor,interceptorView} from './interceptor-v1.16.1.mjs';
 import {mounts,parking,rearScale as R} from './vehicle-mounts-v1.16.2.mjs';
 const sheets=new Map(),loading=new Map();
 let garageLight,lotLight;
@@ -57,6 +58,9 @@ function fenders(source,wheels,ox=0,oy=0){
    // must not leave the rectangular edge of the cached patch on the car.
    const px=(i/4)%lip.width,py=Math.floor(i/4/lip.width);
    const fade=Math.min(px,py,lip.width-1-px,lip.height-1-py)/Math.max(4,ry*.23);
+   // Exported body shells can carry residual transparency in solid
+   // panels. Restore coverage here so moving ribs cannot bleed through.
+   if(d[i+3]>=208)d[i+3]=255;
    d[i+3]*=Math.max(0,Math.min(1,fade,(value-12)/24));
   }
   ctx.putImageData(frame,0,0);
@@ -107,38 +111,21 @@ function wheel(ctx,[x,y,rx,ry],depth,key,state={},sign=1,face=true){
  y=ground-ry*(1+motion.growth-motion.compression);
  const angle=(state.wheelRotation?.[key]??0)*sign;
  const pattern=gear?.treadPattern??state.wheelContacts?.[key]?.treadPattern??'street';
- const inset=depth*sign;
- ctx.save();ctx.beginPath();ctx.rect(x-rx*2-depth,y-ry*1.2,rx*4+depth*2,ground-y+ry*1.2);ctx.clip();
- ctx.save();ctx.translate(x,y);ctx.scale(1,1+motion.growth);
- ctx.beginPath();ctx.moveTo(-inset,-ry);
- ctx.ellipse(0,0,rx,ry,0,-Math.PI/2,Math.PI/2,sign<0);
- ctx.lineTo(-inset,ry);ctx.ellipse(-inset,0,rx,ry,0,Math.PI/2,Math.PI*1.5,sign<0);
- ctx.closePath();ctx.clip();
- const g=ctx.createLinearGradient(0,-ry,0,ry);
- for(const [p,col] of [[0,'#07080a'],[.43,'#101115'],[.8,'#292a30'],[1,'#06070a']])g.addColorStop(p,col);
- ctx.fillStyle=g;ctx.fillRect(-rx-depth,-ry,2*(rx+depth),2*ry);
- // Rounded shoulder and a narrow highlight on the inboard edge.
- if(gear?.drag){
-  const shoulder=ctx.createLinearGradient(0,0,-inset||1,0);
-  shoulder.addColorStop(0,'#0007');shoulder.addColorStop(.23,'#62657524');shoulder.addColorStop(.85,'#13141b20');shoulder.addColorStop(1,'#0009');
-  ctx.fillStyle=shoulder;ctx.fillRect(-rx-depth,-ry,2*(rx+depth),2*ry);
- }
- if(pattern!=='slick'){
-  const step=ry*(pattern==='street'?.088:.18);
-  ctx.strokeStyle='#03040a65';ctx.lineWidth=Math.max(.9,ry*.014);
-  for(let n=-1;n<=2;n+=.25){
-   ctx.beginPath();ctx.moveTo(-inset*n,-ry);ctx.lineTo(-inset*n,ry);ctx.stroke();
+ const omega=state.wheelAngularSpeed?.[key]??0;
+ const belt=(state.wheelRotation?.[key]??0)-(state.wheelContacts?.[key]?.twist??0);
+ const rim=gear?.rim??fit.rim;
+ ctx.save();ctx.translate(x,y);
+ drawRubber(ctx,rx,ry,depth,sign,rim,pattern,motion,belt,omega,face);
+ if(face){
+  if(gear?.mark){
+   ctx.save();ctx.beginPath();ctx.rect(-rx*1.4,-ry*1.1,rx*2.8,ground-y+ry*1.1);ctx.clip();
+   ctx.globalAlpha*=.16+.84/(1+(omega/40)**2);
+   roadLettering(ctx,0,0,rx,ry*(1+motion.growth),gear,belt*sign);
+   ctx.restore();
   }
-  for(let v=-ry+(angle*ry)%step;v<ry+step;v+=step){
-   ctx.beginPath();ctx.moveTo(-inset-sign*rx,v-step*.21);ctx.lineTo(-inset*.5,v+step*.35);ctx.lineTo(0,v-step*.21);ctx.stroke();
-  }
- }
- ctx.restore();
- if(face&&gear?.drag)dragWheel(ctx,x,y,rx,ry,gear,angle,motion,(state.wheelContacts?.[key]?.twist??0)*sign);
- else if(face){
-  drawStockWheel(ctx,x,y,rx,ry,angle,state.wheelAngularSpeed?.[key]??0,sign,fit.rim);
-  if((state.modelId??state.id)==='17')goldAlloy(ctx,x,y,rx*fit.rim,ry*fit.rim,angle);
-  if(gear?.mark)roadLettering(ctx,x,y,rx,ry,gear,angle);
+  if(gear?.drag)dragWheel(ctx,0,0,rx,ry,gear,angle);
+  else if((state.modelId??state.id)==='17')goldAlloy(ctx,0,0,rx*rim,ry*rim,angle);
+  else drawInterceptor(ctx,interceptorView(rx/ry),0,0,rx*rim,ry*rim,angle,omega,sign);
  }
  ctx.restore();
 }

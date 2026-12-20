@@ -277,6 +277,10 @@
     }
     return true;
   }
+  // Block the browser selection gesture without cancelling scroll or input.
+  for(const name of ['selectstart','contextmenu','dragstart']){
+    document.addEventListener(name,e=>e.preventDefault(),true);
+  }
   function editable(el){return !!el?.closest('input:not([type="checkbox"]),textarea,select,[contenteditable="true"]');}
   document.addEventListener('keydown',event=>{
     keys.add(event.code||event.key);if(event.isTrusted){hidePointer();clearMenuFocus();}
@@ -358,19 +362,7 @@
     if(activeIndex!==entry.pad.index){navDirection='';navAt=0;clearMenuFocus();}
     activeIndex=entry.pad.index;axes=entry.current.axes;buttons=entry.current.buttons;
   }
-  let heldScrap=null;
-  function releaseScrap(){
-    if(heldScrap)heldScrap.target.dispatchEvent(new Event('mmc-hold-end'));
-    heldScrap=null;
-  }
-  function pressMenu(target,binding,pointer){
-    if(!['scrap-pile','hoist-car'].includes(target?.id))return activate(target,pointer);
-    if(heldScrap)return;
-    heldScrap={target,binding,index:activeIndex};
-    target.dispatchEvent(new Event('mmc-hold-start'));
-  }
   function stop(){
-    releaseScrap();
     if(raf)cancelAnimationFrame(raf);raf=0;activeIndex=null;buttons=[];axes=[];navDirection='';navAt=0;padHistory.clear();
     if(activeMapping!==null){activeMapping=null;renderBindings();}
     hidePointer();clearMenuFocus();
@@ -389,7 +381,6 @@
     setActive(entry);
     const rising=n=>(buttons[n]||0)>.5&&(previous[n]||0)<=.5;
     const dt=clamp((now-lastFrame)/1000,0,.05);lastFrame=now;
-    if(heldScrap&&(heldScrap.index!==activeIndex||!(buttons[heldScrap.binding]>.5)||!document.hasFocus()||racing()))releaseScrap();
     if(!document.hasFocus()||racing()){navDirection='';hidePointer();clearMenuFocus();raf=requestAnimationFrame(frame);return;}
     if(capture){
       const index=buttons.slice(0,MAX_BUTTONS).findIndex((_,i)=>rising(i));
@@ -412,12 +403,12 @@
     if(rising(bindings.menu.accept)){
       hidePointer();
       const choices=keyboardTargets(),target=choices.includes(document.activeElement)?document.activeElement:primaryTarget(choices);
-      if(target){focusTarget(target,true);pressMenu(target,bindings.menu.accept,false);}
+      if(target){focusTarget(target,true);activate(target,false);}
     }
     if(rising(bindings.menu.cursorClick)){
       clearMenuFocus();mouseMode=true;redraw();
       const target=document.elementFromPoint(x,y),outside=target&&outsideMenu(target,x,y);
-      if(outside)dismissOutside(outside);else pressMenu(targetAtPoint(),bindings.menu.cursorClick,true);
+      if(outside)dismissOutside(outside);else activate(targetAtPoint(),true);
     }
     if(mouseMode)redraw();
     raf=requestAnimationFrame(frame);

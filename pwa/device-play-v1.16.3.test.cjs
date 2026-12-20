@@ -119,9 +119,24 @@ async function test(page,external){
  await closeGuide();
  await click('#maccas-map');
  await page.getByRole('button',{name:/Challenge Nate/}).click();
- await page.getByRole('button',{name:'Left lane'}).click();
+ await page.evaluate(()=>{
+  window.picks=[];
+  const post=Worker.prototype.postMessage;
+  Worker.prototype.postMessage=function(msg,...args){
+   if(msg.type==='start')window.picks.push(msg.config.laneChoice);
+   return post.call(this,msg,...args);
+  };
+ });
+ const coin=await page.locator('.lane-coin').boundingBox();
+ await page.mouse.move(coin.x+coin.width/2,coin.y+coin.height/2);
+ await page.mouse.down();await page.mouse.move(coin.x+coin.width/2,coin.y-25,{steps:4});await page.mouse.up();
+ await page.locator('[data-flip=landed]').waitFor();
+ const drawn=await page.locator('.lane-board').getAttribute('data-aim');
+ assert(['left','right'].includes(drawn));
+ assert.equal(await page.locator('.lane-result').textContent(),drawn==='left'?'Heads · Left lane':'Tails · Right lane');
  const result=page.locator('.offline-dialog');
  await result.getByText('+$100 won',{exact:true}).waitFor();
+ assert.deepEqual(await page.evaluate(()=>window.picks),[drawn]);
  const win=await profile();
  assert.equal(win.cash,starter.cash+100);
  assert.ok(win.rep>0);

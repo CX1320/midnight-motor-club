@@ -1,4 +1,25 @@
 import {MOTORS} from '../graphics-overhaul/physics/engine-projects-v1.16.3.mjs';
+// Loaded contact patches contribute to rolling noise. Longitudinal slip is
+// signed, lateral scrub follows tyre slip angle and fades at walking speed.
+export function contactSound(car){
+ const speed=Math.abs(car.speedMps??0);
+ let weight=0,pattern=0,spin=0,brake=0,scrub=0,sliding=0;
+ for(const [corner,w] of Object.entries(car.wheelContacts??{})){
+  if(!(w.loadN>10)||w.liftM>0)continue;
+  const tread=car.appearance?.[corner.startsWith('front')?'front':'rear']?.treadPattern??w.treadPattern;
+  const texture=tread==='slick'?.24:tread==='drag-radial'?.59:tread==='runner'?.8:1;
+  const load=Math.min(1.3,w.loadN/Math.max(100,w.staticN??3500));
+  weight+=load;pattern+=texture*load;
+  const relative=(w.slipSpeedMps??0)*(car.speedMps<0?-1:1);
+  const loss=w.slipping?Math.min(1,Math.max(0,Math.abs(relative)-.35)/10)*Math.sqrt(load):0;
+  const side=Math.min(1,Math.max(0,Math.abs(w.slipAngleRad??0)-.032)*9)*Math.min(1,speed/9)*Math.sqrt(load);
+  spin=Math.max(spin,relative>0?loss:0);brake=Math.max(brake,relative<0?loss:0);
+  scrub=Math.max(scrub,side);sliding=Math.max(sliding,Math.abs(relative)*loss);
+ }
+ const tread=weight?pattern/weight:0;
+ return {speed,tread,roll:Math.min(1,speed/46)*Math.min(1,weight/3)*(.48+.52*tread),
+  skid:Math.min(1,Math.hypot(spin,brake,scrub)),pitch:520+210*tread+180*brake+105*scrub+Math.min(350,sliding*8)};
+}
 export function voice(car,own=true,delta=0){
  const key=car.engineId&&car.engineId!=='stock'?car.engineId:'oem'+car.modelId;
  const motor=MOTORS[key]??MOTORS.oem01;
@@ -7,7 +28,7 @@ export function voice(car,own=true,delta=0){
  return {identity:key+':'+Number(turbo),type,litres:motor.displacementCc/1000,turbo,
   grindCount:car.grindCount,rpm:car.engineRunning?car.rpm:0,throttle:car.throttle??0,gear:car.gear,boostPsi:car.boostPsi,
   volume:own?.51:.258/(1+Math.abs(delta)*.035),pan:(own?.055:.37)*(car.laneId==='left'?-1:1),
-  slipping:car.tractionLoss};
+  road:contactSound(car)};
 }
 if(typeof window!=='undefined'&&typeof document!=='undefined'&&document.querySelector?.('#music-level'))install();
 function install(){
@@ -62,7 +83,7 @@ function install(){
     music=context.createGain();engine=context.createGain();
     ambience=context.createGain();radio=context.createGain();
     for(const g of [music,engine,ambience,radio]){g.gain.value=0;g.connect(context.destination)}
-    context.audioWorklet?.addModule(new URL('../graphics-overhaul/physics/exhaust-v1.16.2.mjs',import.meta.url)).then(()=>{
+    context.audioWorklet?.addModule(new URL('../graphics-overhaul/physics/exhaust-v1.16.3.mjs',import.meta.url)).then(()=>{
      node=new AudioWorkletNode(context,'mmc-exhaust',{outputChannelCount:[2]});
      node.connect(engine);
     }).catch(error=>{console.warn('Engine audio unavailable',error.message);byId('engine-percent').textContent='Unavailable'});
@@ -87,7 +108,7 @@ function install(){
   }catch{}
  }
  function send(data){node?.port.postMessage(data)}
- function stopDyno(){if(dyno){cancelAnimationFrame(dyno);dyno=0;send([]);mix()}}
+ function stopDyno(){if(dyno){dyno=0;send([]);mix()}}
  const api={
   prepare(){
    stopDyno();preparing=true;
@@ -110,20 +131,14 @@ function install(){
    const own=frame.lanes.find(l=>l.laneId===frame.myLane);
    if(own)send(frame.lanes.map(l=>voice(l,l===own,l.distanceM-own.distanceM)));
   },
-  dyno(sheet,dialog){
-   if(racing||preparing||!sheet.points.length)return;
-   stopDyno();
-   const start=performance.now(),points=sheet.points;
-   const frame=()=>{
-    const elapsed=(performance.now()-start)/1000;
-    if(elapsed>4.6||!dialog.open||document.hidden||racing){stopDyno();return}
-    const pos=Math.min(1,elapsed/3.83)*(points.length-1),a=Math.floor(pos);
-    const rpm=points[a].rpm+(points[Math.ceil(pos)].rpm-points[a].rpm)*(pos-a);
-    send([voice({...sheet,engineId:sheet.engine,rpm:rpm*Math.exp(-1.72*Math.max(0,elapsed-3.83)),engineRunning:true,throttle:elapsed>3.83?0:1})]);
-    dyno=requestAnimationFrame(frame);
-   };
-   dyno=requestAnimationFrame(frame);mix(.3);
-  }
+  dynoStart(){if(!racing&&!preparing){dyno=1;mix(.3)}},
+  dynoSample(sheet,rpm,throttle){
+   if(!racing&&!preparing&&!document.hidden){
+    if(!dyno){dyno=1;mix(.3)}
+    send([voice({...sheet,engineId:sheet.engine,rpm,engineRunning:true,throttle})]);
+   }
+  },
+  dynoStop:stopDyno
  };
  window.MMCDriveAudio=api;
  for(const event of ['pointerdown','keydown','click','touchend'])document.addEventListener(event,unlock,{capture:true,passive:true});

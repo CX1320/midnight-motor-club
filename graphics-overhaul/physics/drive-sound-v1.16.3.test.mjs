@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
-import {voice} from '../../pwa/drive-sound-v1.16.3.mjs';
-import {Exhaust} from './exhaust-v1.16.2.mjs';
+import {voice,contactSound} from '../../pwa/drive-sound-v1.16.3.mjs';
+import {Exhaust} from './exhaust-v1.16.3.mjs';
 import {finishes} from './factory-paint-v1.16.3.mjs';
 import {allCars} from './showroom-v1.16.3.mjs';
 for(const c of allCars){
@@ -30,3 +30,29 @@ for(const rate of [44100,48000]){
  }
 }
 console.log('Factory palettes and six engine types at 44.1/48 kHz, one-shot grind, swap identity, distance and mute passed.');
+
+const contact=(speedMps,wheel={})=>contactSound({speedMps,wheelContacts:{rearRight:{loadN:3800,staticN:3800,...wheel}}});
+const roll=contact(30),spin=contact(0,{slipping:true,slipSpeedMps:20}),
+ lock=contact(25,{slipping:true,slipSpeedMps:-20}),corner=contact(24,{slipAngleRad:.2});
+assert(roll.roll>0&&roll.skid===0&&contact(0).roll===0);
+assert(spin.skid>0&&spin.roll===0&&lock.pitch>spin.pitch&&corner.skid>0);
+assert(contact(30,{treadPattern:'slick'}).roll<roll.roll);
+assert.equal(contact(20,{liftM:.1,slipAngleRad:.2}).skid,0);
+assert.equal(contact(20,{loadN:0,slipping:true,slipSpeedMps:20}).roll,0);
+for(const rate of [44100,48000]){
+ const motor=new Exhaust(rate);
+ const power=road=>{
+  motor.set({road,volume:.5,rpm:0});
+  let sum=0;
+  for(let i=0;i<rate;i++){
+   const x=motor.next();assert(Number.isFinite(x)&&Math.abs(x)<1);
+   if(i>rate*.5)sum+=x*x;
+  }
+  return Math.sqrt(sum*2/rate);
+ };
+ assert.equal(power(contact(0)),0);
+ const steady=power(roll);
+ assert(steady>.001&&power(spin)>steady&&power(lock)>steady&&power(corner)>steady);
+ assert.equal(power(undefined),0);
+}
+console.log('Rolling, stationary wheelspin, tyre scrub, lockup, contact loss and mute passed at both sample rates.');

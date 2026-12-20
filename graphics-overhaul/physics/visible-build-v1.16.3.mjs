@@ -51,11 +51,15 @@ export function stance(state,axle){
 export function tyreMotion(lane,key){
  const contact=lane.wheelContacts?.[key],gear=lane.appearance?.[key.startsWith('front')?'front':'rear'];
  const drag=gear?.drag&&!gear.skinny;
- const load=Math.max(0,Math.min(2,(contact?.loadN??0)/(contact?.staticN||3600)));
+ // A parked car rests on all four tyres. An airborne wheel has zero load.
+ const load=contact?.liftM>0?0:Math.max(0,Math.min(2,(contact?.loadN??contact?.staticN??3600)/(contact?.staticN||3600)));
  const twist=Math.min(.14,Math.abs(contact?.twist??0)),speed=Math.abs(lane.wheelAngularSpeed?.[key]??0);
- const squirm=load?Math.min(1,twist*7+Math.abs(contact?.slipSpeedMps??0)*.036):0;
- const ripple=Math.sin((lane.wheelRotation?.[key]??0)*3)*squirm;
+ const squirm=Math.min(1,load)*Math.min(1,twist*7+Math.abs(contact?.slipSpeedMps??0)*.036);
+ const phase=lane.wheelRotation?.[key]??0;
+ const ripple=Math.sin(phase*3)*squirm/(1+(speed/60)**2);
  const growth=Math.min(1,(speed/240)**2)*(gear?.treadPattern==='slick'?.045:.009);
- const compression=Math.min(.135,load*(drag?.043:.022)+squirm*(drag?.047:.012));
- return {compression,growth,bulge:compression*1.18+(.028*ripple),wrinkle:squirm,depth:(gear?.depth??1)*(1+.7*compression+.021*ripple)};
+ const flex=contact?.deflectionM!=null?contact.deflectionM/(gear?.radius??.315)/(gear?.scale??1):load*(drag?.067:.045);
+ const compression=load?Math.min(drag?.14:.094,flex+(drag?.026:.006)*squirm):0;
+ return {compression,growth,bulge:compression*(drag?1.22:.93)+.013*ripple,
+  wrinkle:drag?squirm/(1+(speed/70)**2):0,depth:gear?.depth??1};
 }

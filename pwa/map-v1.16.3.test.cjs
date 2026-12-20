@@ -606,6 +606,11 @@ async function test(browser){
  await $('#shop-back').click();
  console.log('Five shops, 9 kits with individual pieces, six NA parts, suspension and tyre orders across three viewports, bottle refills, brake routing, four plug checkouts, tote quantities and invalid orders passed.');
  await page.evaluate(()=>{window.stock.engineProjects.spares={'v6/block':1};window.stock.vehicleWear={epoch:0,health:{'stock/block':55000000},removed:{}};delete window.stock.raceworks.work['stock-block'];});
+ const engineJob=async()=>{
+  await $('#field-task[data-job=engine]').waitFor();
+  await page.evaluate(()=>{for(const b of [...document.querySelectorAll('#field-task .bolt')].sort((a,b)=>+a.textContent-Number(b.textContent)))b.click()});
+  await $('#field-task').waitFor({state:'detached'});
+ };
  for(const [width,height] of [[390,844],[844,390],[1280,800]]){
   await page.setViewportSize({width,height});
   await page.evaluate(()=>{closeWalkthrough();requestedPartCategory='Engine';show('parts')});
@@ -669,7 +674,7 @@ async function test(browser){
   await shot('diag'+width);
   assert.equal(await $('.spare-key').textContent(),'Not in totes');
   assert.doesNotMatch(await $('#service-faults').textContent(),/Repair|\$/);
-  await $('#service-faults .wear-fix').first().click();await $('#exchange-go').click();
+  await $('#service-faults .wear-fix').first().click();await $('#exchange-go').click();await engineJob();
   assert.deepEqual(await page.evaluate(()=>window.lastJob),[false,'stock/bearings']);await $('#exchange-close').click();
   await page.evaluate(async()=>{show('map');closeWalkthrough();await enterMechanicShop()});
   await $('#mechanic-fix').click();await $('#exchange-go').waitFor();await shot('fix'+width);
@@ -740,7 +745,11 @@ async function test(browser){
  await page.evaluate(()=>{show('garage');closeWalkthrough()});
  await toolbox();
  await page.evaluate(()=>{window.MMCAccount.replaceParts=()=>new Promise(resolve=>window.finishSwap=()=>resolve({profile:window.MMCAccount.getProfile(),completed:1,spent:0}))});
- await $('#exchange-go').click();await pressB();await page.keyboard.press('Escape');await expectScene('garage',true);
+ await $('#exchange-go').click();await $('#field-task').waitFor();await pressB();
+ await page.waitForFunction(()=>!busy);assert(await $('#exchange').isVisible());
+ assert.equal(await page.evaluate(()=>typeof window.finishSwap),'undefined');
+ await $('#exchange-go').click();await engineJob();await page.waitForFunction(()=>!!window.finishSwap);
+ await pressB();await page.keyboard.press('Escape');await expectScene('garage',true);
  await page.evaluate(()=>window.finishSwap());await page.waitForFunction(()=>!busy);
  await pressB();await expectScene('garage');
  console.log('Back closes only the current menu. Busy swaps and scene transitions passed.');
@@ -963,10 +972,11 @@ async function test(browser){
    loadServiceComponents:async()=>({}),loadOilService:async()=>({}),loadTiming:async()=>timing,loadPlugSettings:async()=>({gap,heatRange}),
    dynoOptions:()=>store.options(),saveDynoTune:async(p,d)=>{await store.tune(d);({timing,gap,heatRange}=d)},
    loadRaceBuild:async p=>db.get('raceworks/'+p)?.work??{},raceworks:async quote=>tuneWorks.order(uid,{plate,modelId:'01'},quote),
-   dyno:async(p,id)=>{
+   dyno:async(p,id,drive)=>{
     if(p!==plate)throw Error('Wrong car');
     if(!id)return store.read();
-    return store.save(id,dynoMeasurement(await inspect(),{plate,ignitionTimingOffsetDegrees:timing,sparkPlug:{installed:true,appearance:"normal",condition:1,gapMm:gap/100,heatRange}}));
+    const pull=dynoMeasurement(await inspect(),{plate,ignitionTimingOffsetDegrees:timing,sparkPlug:{installed:true,appearance:"normal",condition:1,gapMm:gap/100,heatRange}});
+    return await drive(pull)?store.save(id,pull):null;
    }
   });
   show('map');closeWalkthrough();
@@ -1020,10 +1030,26 @@ async function test(browser){
  await simulateRefresh();await $('#dyno-timing').waitFor();
  await $('#dyno-save').click();await $('#dyno-controls').waitFor({state:'hidden'});
  assert.equal(await dynoCash(),1000);assert.equal(await page.evaluate(async()=>(await MMCAccount.dyno('TST-001')).length),0);
+ const drivePull=async()=>{
+  await $('#field-task[data-job=dyno]').waitFor();
+  await page.evaluate(async()=>{
+   const pedal=document.querySelector('#field-task .pedal');
+   const wait=condition=>new Promise(resolve=>{const tick=()=>condition()?resolve():requestAnimationFrame(tick);tick()});
+   for(const stage of ['run','pull']){
+    await wait(()=>pedal.closest('dialog').dataset.stage===stage);
+    pedal.click();
+    await wait(()=>document.querySelector('#field-task .job-hint').textContent==='Lift now');
+    pedal.click();
+   }
+  });
+  await $('#field-task').waitFor({state:'detached'});
+ };
+ await $('#dyno-run').click();await $('#field-task header button').click();await page.waitForFunction(()=>document.getElementById('dyno').dataset.pending==='false');
+ assert.equal(await dynoCash(),1000);
  await page.evaluate(()=>window.holdWrite='dyno');
  await $('#dyno-run').click();
  assert.equal(await canUpdate(),false);
- await page.evaluate(()=>window.finishWrite());
+ await page.evaluate(()=>window.finishWrite());await drivePull();
  await page.waitForFunction(()=>document.getElementById('dyno-hp').textContent.includes('WHP'));
  assert(await canUpdate());
  const originalHP=await $('#dyno-hp').textContent();
@@ -1068,7 +1094,7 @@ async function test(browser){
   assert(await canUpdate());
   assert(await $('#dyno').isVisible());assert.match(await $('#dyno-status').textContent(),/Tune saved/);
   const prior=await dynoCash();
-  await $('#dyno-run').click();
+  await $('#dyno-run').click();await drivePull();
   await page.waitForFunction(()=>document.getElementById('dyno').dataset.pending==='false');
   paidPeaks.unshift(await $('#dyno-tq').textContent());
   assert.equal(await dynoCash(),prior-250);assert.notEqual(await $('#dyno-hp').textContent(),originalHP);

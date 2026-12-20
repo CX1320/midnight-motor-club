@@ -50,7 +50,6 @@ export const pileParts=salvageIds.flatMap(k=>SETS[k]);
 export const count=(parts,id)=>Object.hasOwn(SETS,id)?SETS[id].filter(p=>parts.includes(p)).length:0;
 export const complete=(parts,id)=>Object.hasOwn(SETS,id)&&count(parts,id)===COMPONENTS.length;
 export const discoveries=parts=>Object.keys(SETS).filter(id=>count(parts,id)>0);
-export const HOLD_MS=30000;
 export function drawPart(parts,random=Math.random){
  const pool=pileParts.filter(p=>!parts.includes(p));
  return pool.length?pool[Math.floor(random()*pool.length)]:null;

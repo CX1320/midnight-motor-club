@@ -47,7 +47,7 @@ export function editRatios(item,plate,cash){
   }
   label.onclick=activate;
   if(!i)activate();
-  field.addEventListener('focus',()=>{activate();field.select()});field.addEventListener('input',()=>validate());
+  field.addEventListener('focus',activate);field.addEventListener('input',()=>validate());
   field.addEventListener('keydown',e=>{
    if(e.key==='ArrowUp'||e.key==='ArrowDown'){e.preventDefault();step(e.key==='ArrowUp'?1:-1)}
    if(e.key==='Enter'){e.preventDefault();field.blur();if(!pay.disabled)pay.focus()}

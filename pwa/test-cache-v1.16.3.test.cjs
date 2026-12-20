@@ -110,7 +110,12 @@ async function main(){
   await page.evaluate(()=>closeWalkthrough(true));
   await page.locator('#maccas-map').click();
   await page.getByRole('button',{name:/Challenge Nate/}).click();
-  await page.getByRole('button',{name:'Left lane',exact:true}).click();
+  const left=await page.getByRole('button',{name:'Left lane',exact:true}).boundingBox();
+  const right=await page.getByRole('button',{name:'Right lane',exact:true}).boundingBox();
+  await page.mouse.move(left.x+left.width/2,left.y+left.height/2);await page.mouse.down();
+  await page.mouse.move(right.x+right.width/2,right.y+right.height/2,{steps:6});
+  assert.equal(await page.locator('.lane-board').getAttribute('data-aim'),'right');
+  await page.mouse.up();
   await page.waitForFunction(()=>document.querySelector('.mmc-offline-track')?.dataset.phase==='racing'||
    document.querySelector('#mmc-shell')?.dataset.scene==='race');
   await page.waitForTimeout(600);

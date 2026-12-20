@@ -641,3 +641,19 @@ The dyno and service tools share one set of live values. Drag to set a value or 
 Use fuelSystem for the current engine, including OEM replacements and the actual fuel conversion on that engine. The KE70, LJ XU-1, HK 327, XY GT-HO, TD 4.1, Datsun 1200 and RX-3 12A start with carburettors. The Australian [1991 Swift GLX 4WD](https://www.carsales.com.au/research/suzuki/swift/1991/glx/321fdda0-d439-4e50-accf-2851767c2a7b/) stays EFI. Store signed low-speed and main jet trims from −10% to +10% per plate and engine ID. These are game calibration values. At zero trim the previous torque curve is unchanged. Blend the circuits by engine speed in the shared race and hub build. Ignore dormant carburettor settings on EFI.
 
 Run the V1.16.3 workbench, dyno, map, device play, dealership and offline cache suites with Playwright and Chromium. The vehicle review script also checks tint and reset in each of the 68 views before generating the stock and modified review sheets. Rebuild the manifest with `node pwa/build-test-files-v1.16.3.cjs`.
+
+### V1.16.3 workshop jobs and lane selection
+
+The engine pile now uses a parts match. The car on the hoist has no visible prompt. Level both arms to earn a find, then pick a recovery project. Closing that picker keeps the unassigned find for this session. Assigned progress and duplicate claim protection still use the existing stores. The earlier hold timers are retired.
+
+At home, group eligible replacement parts by tote category and complete one task per group before revalidating the exchange. Cancelling before completion leaves parts and money alone. The mechanic and pit crew still do their own work.
+
+On a dyno pull, use the pedal, W or the mapped throttle. Lift in the first gold band, wait for the load signal, accelerate through the pull and lift in the final band. The driver follows the measured sweep. Only a completed pull can commit the sheet and the $250 fee. Retries within the task are free.
+
+Point to a lane, drag across the centre line and release, or flick the coin up. Tapping and controller activation are also supported. A flip resolves once. Pass the displayed side through booking and race start, retaining compatibility with old coin bookings. Suppress native selection and image dragging throughout the game. Keep menu swiping, form editing and keyboard navigation available.
+
+### Tyres
+
+Keep tyre and rim rendering separate across all views. The rounded casing and tread projection use the same wheel space as the fitted rim. Parked tyres carry resting load. During a pass, use per-corner load, vertical rate, rotation, twist, slip and wheel speed. Unloaded wheels recover their shape. Preserve the ground plane and keep the bead and rim rigid. Let the fender cover the moving tread.
+
+The engine worklet also synthesises rolling noise, wheelspin, scrub and brake lockup from loaded wheels. Use the engine sound level and existing mute and pause paths. Check the drive-sound, wheel-set, stance, field-tasks, device-play, map and test-cache suites and both vehicle reviews when changing these paths.
