@@ -1,0 +1,17 @@
+.sound-levels{display:grid;grid-template-columns:1fr auto;align-items:center;gap:3px 8px;background:#1a2430;border:1px solid #718094;border-radius:7px;padding:8px 10px;color:#f0f4f8;font:bold 13px Arial}
+.sound-levels input{grid-column:1/-1;width:100%;min-width:0;height:28px;accent-color:#ffbe43;touch-action:pan-y;margin:0}
+.sound-levels output{font-variant-numeric:tabular-nums}
+@media (any-pointer:coarse){
+ body,body *{-webkit-tap-highlight-color:transparent;-webkit-touch-callout:none;-webkit-user-select:none;user-select:none}
+ input:not([type=range]),textarea,[contenteditable=true],[contenteditable=true] *{-webkit-user-select:text;user-select:text;-webkit-touch-callout:default}
+}
+#collection .collection-stage.mmc-menu-screen{grid-row:2}
+#collection .collection-footer{grid-column:1/-1;grid-row:3;display:grid;grid-template-columns:minmax(0,28%) minmax(0,1fr);gap:1.4cqw}
+#collection-select{grid-area:1/1}
+#paint-picker{grid-area:1/2;min-width:0;justify-content:center;font-size:clamp(10px,1.85cqw,20px)}
+#factory-finish{width:36cqw;max-width:63%;min-height:32px}
+#options-panel{max-height:76dvh;overflow-y:auto;overscroll-behavior:contain}
+/* All + seven makes occupy exactly two rows. */
+#lot-makes button:first-child{grid-row:auto}
+#lot-list{grid-template-rows:repeat(11,minmax(28px,1fr))}
+@media(max-aspect-ratio:1/1){#lot-list{grid-template-rows:repeat(6,minmax(35px,1fr))}}
