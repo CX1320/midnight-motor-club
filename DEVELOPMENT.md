@@ -729,3 +729,20 @@ Cash Days divides each fixed winner's pot across eight drivers. Bandits, Outlaws
 The powertrain now applies extra cyclic fatigue to pistons, rods, bearings and the head gasket. Heat and knock still apply. The overload curve uses combined delivered extra power, block pressure capacity and each part's condition and strength. This is game balance, with no fixed jet-size failure switch. A mechanical retirement stops the failed car, and a surviving opponent must finish. Run the power-adder-model and overload tests for manual and automatic wear, 17 stock engines under sustained spray, a built Hemi and an owned VX run.
 
 Run node pwa/build-test-files-v1.16.10.cjs --check. The discipline, race-button, manual-shift and offline-track-ui tests in graphics-overhaul/physics cover the new driving behaviour. The sale-button, tyre-direction and test-cache browser tests in pwa accept CHROMIUM_PATH. Regenerate the development vehicle-review with and without --stock and run xy-check after artwork changes.
+
+## V1.16.11
+
+Repair All and the mechanic's Fix All preselect only failed parts. The engine-only button selects failed internals and the head gasket, keeping cooling, drivetrain and other unrelated work out of the bill. Manual selection still allows preventative maintenance. A direct single-part repair selects the requested part. The garage uses the engine task for the head gasket. A new engine failure contaminates oil present in the sump. Save oil condition and damage together, leave the level alone and require an oil change to clear contamination. Check pwa/barra-repair-v1.16.11.test.cjs on an isolated account.
+
+Use the installed slot ID, plate, assembly health and bottle level for nitrous. A piece kit needs a complete set of mounted pieces. C&S modular bottles use the plate's fitted jets, delivery, solenoid and trigger selection. The clipboard marks inactive systems. Race and dyno snapshots omit incomplete systems. Run pwa/nitrous-fit-v1.16.11.test.mjs and pwa/sale-button-v1.16.11.test.cjs for the loose-jet case and restored kit.
+
+Keep at least one vehicle regardless of origin. Selling a starter permits a dealer or recovered vehicle to be the only car. A sold hoist car can be found again from the first step. The sale is 70% of the benchmark plus 70% of fitted cost, rounded once. No dealer listings are added. Both transmissions keep the same benchmark. RedBook prices use the high end of the private guide. Each auction fallback uses one documented Australian sale as a game balance reference.
+
+| Model | Benchmark (AUD) | Stock payout | Evidence |
+| --- | ---: | ---: | --- |
+| 2001 VX Executive 3.8 sedan | $3,800 | $2,660 | [RedBook](https://www.redbook.com.au/cars/details/2001-holden-commodore-executive-vx-auto/SPOT-ITM-231936/) |
+| 1982 KE70 sedan | $3,250 | $2,275 | [Grays, June 2024](https://www.grays.com/lot/0001-50708496/classic-cars/1982-toyota-corolla-ke70-manual-sedan) |
+| 1999 Excel Sprint Twin Cam | $3,100 | $2,170 | [RedBook](https://www.redbook.com.au/cars/details/1999-hyundai-excel-sprint-twin-cam-auto/SPOT-ITM-236721?Cr=2) |
+| LJ Torana GTR XU-1 | $125,250 | $87,675 | [Burns & Co, lot 34, November 2026](https://burnsandcoauctions.com.au/wp-content/uploads/2026/11/Night-1-Results-November-2026.pdf#page=9) |
+| HK Monaro GTS 327 | $190,000 | $133,000 | [Melbourne manual sale recorded by AutoMarkets](https://www.automarkets.com.au/listing/1968-holden-hk-monaro-gts-327-type-2-v8-manual-9708ed54-aab6-45fc-965b-ec4365c61e9a) |
+| XY Falcon GT-HO Phase III | $350,000 | $245,000 | [WhichCar, rebodied car sold in January 2024](https://www.whichcar.com.au/news/1971-ford-falcon-xy-gtho-auction) |
