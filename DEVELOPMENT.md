@@ -864,3 +864,23 @@ Run node graphics-overhaul/physics/scene-fit-v1.16.21.test.mjs for contact geome
 Each racing angle has two measured guard crowns in atlas coordinates. The opening follows the crown into the lower sill and the new liner is clipped to the existing body silhouette. The TD uses revised hub centres and tyre-dependent body height. Ground contact and timing use the same projected wheel positions as the renderer.
 
 Run development/wheel-clearance-v1.16.22.test.cjs with Node and CHROMIUM_PATH from the checkout root. It checks the two visible rim edges against the painted body for automatic-compatible tyre sets in both lanes at three pitch angles. Regenerate the review sheets using development/vehicle-review-v1.16.22.cjs with and without --stock. Run node pwa/build-test-files-v1.16.22.cjs --check before publishing.
+
+## Exhaust systems and turbine failures (V1.16.23)
+
+Each existing exhaust SKU carries its exit, price and fitment. Ripco retains the original rear system. Overpass sells Korrin bonnet outlets and bumper systems. Vanta exits behind the front tyre, Rookline supplies zoomies and C&S sells bull horns ahead of the rear tyre. The existing Headers key still indexes the slot. Torque, mass and exhaust temperature use the same catalogue as the dyno and race build. Values are game balance estimates.
+
+Visible builds resolve installed turbo hardware before engine layout. A single turbo feeds one outlet and twins feed two. Factory twin donors retain twins until converted. Naturally aspirated zoomies show one primary per cylinder in the visible bank. Single side systems exit on the car's right. The low rear camera can obscure front hardware. A turbo shaft or overspeed failure triggers one loose wheel. Bonnet outlets let it escape, other turbo outlets catch it behind the X. The effect uses the existing failure and race clock. It does not repair the turbo, simulate projectile collisions or add a second damage event.
+
+Run the exhaust-system and checkout-audit tests, then the exhaust-review and turbine-release scripts with CHROMIUM_PATH. The latter accepts a frame output directory. Use the stock and modified vehicle reviews, clearance test and cache verification as for the previous release.
+
+### Damage, containment and exhaust combustion
+
+The race view carries corner condition, individual brake heat, system events and fitted safeguards. The visual event clock uses race time. Loose parts, droplets, smoke, sparks and flames are visual effects without projectile collision or track contamination. A known failed tyre selects its own corner. Shared component failures use the weakest tyre as the visual corner when the simulation has no side-specific information. Garage marks read current vehicle wear, system health and fitted parts on return.
+
+Aero & safety offers an engine diaper, tailshaft loop, blower restraints, scatter shield and fire suppression where compatible. Existing tray and fire packages include the corresponding protection. A fire consumes suppression and the extinguisher needs recharging. Protection reduces collateral damage. Replacing a failed part is still required.
+
+Run pwa/containment-v1.16.23.test.mjs, development/failures-v1.16.23.cjs and the previous release checks. Render proof sheets use injected events with the production car and hardware renderers. Flame pulses use the launch limit and its 90 rpm hysteresis, or a rapid throttle lift from a loaded engine. They have no power bonus.
+
+### Exposed induction
+
+Aftermarket induction kits add a bonnet-mounted blower, single turbo or twin housings. The visible-build adapter uses the fitted receipt in garage and preview views. Racing uses the same turbo count and live power-adder state. Factory cars retain the original bonnet. The three-quarter view shows the inlet side, while the low camera sees the back of the equipment through the normal body occlusion. The bonnet-review script exercises three hardware types with and without bonnet exhaust on the 17 bodies in four views.
