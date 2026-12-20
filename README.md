@@ -2,15 +2,19 @@
 
 [Play Midnight Motor Club](https://cx1320.github.io/midnight-motor-club/)
 
-## V1.15.2 device testing
+## V1.16.0 device testing
 
-In **Cut & Shut Raceworks**, open **Gearbox & diff** for gearbox parts and ratios, conversions, diffs and final drive. Automatics show converters and stall adjustment together. Manuals show clutches. Look under **Cylinder head → Head assemblies** for ported or billet heads. Billet blocks stay under **Short block → Blocks**.
+In **Cut & Shut Raceworks → Gearbox & diff → Conversion**, select **EFI to Carby** or **Carby to EFI** according to the fitted engine. The engine keeps its fuel setup when it goes back on the stand. This shelf also handles transmission changes and eligible drivetrain conversions.
 
-The **Complete engines** category is reserved for future stock.
+Automatics have a Powerglide, a T400 and C&S built boxes with custom ratios. Open **Torque converters** for stall settings. Manuals have a five-speed custom box and clutches. Both use one **Custom final drive** under Differentials.
 
-Open **C&S → Nitrous → Jets & kits** to see the six-piece checklist for each compatible kit. Bottles, feed lines, solenoids, nozzles and wiring each have a separate shelf under Nitrous. Refills appear when a working fitted bottle needs a top-up.
+Choose **Complete engines → Make** to buy a fresh factory assembly for the engine stand. All 16 stock engines are available. The mechanic’s pile and import front cuts remain separate. For an LS race block, use **Short block → Blocks → LS 6.0 billet**.
 
-Motor Exchange now groups cars by make. See the [vehicle review](development/vehicle-review-v1.15.1.webp) for the three starters and thirteen other cars in the showroom, garage, both lanes and Macca’s.
+Under **Nitrous**, choose a jet rating, wet or dry solenoid, nozzle and at least one wiring trigger. Dry needs EFI. Turn on Timed opening to set a delay of 0.00–30.00 seconds after launch. Every active trigger must be met together. Buy a bottle and install it from **Intake & boost → Nitrous bottles**. A partly empty fitted bottle unlocks Refills.
+
+Under **Chassis**, choose Weight reduction or Fabrication. Check wheel tub requirements before fitting a wider pair from **Wheels & tyres → Drag tyres**. Under **Safety**, the quickest cage is Unlimited. Fitted single and twin chute packs appear in the garage and in races.
+
+Motor Exchange now groups cars by make. See the [vehicle review](development/vehicle-review-v1.16.0.webp) for the three starters and thirteen other cars in the showroom, garage, both lanes and Macca’s.
 
 The NPC roster draws from the car and parts catalogues. New setups need a clean qualifying run before they can appear. Macca’s keeps Nate in the lineup and rotates four other opponents after each race. Cash Days still applies its tier limits. At the strip, select a driver to preview their car and setup.
 
@@ -22,10 +26,10 @@ Open **Scrapyard → Import Front Cuts** with a rear-drive or all-wheel-drive ca
 
 For a block swap, go to **Cut & Shut → Short block → Blocks**. Fit the block from the Engine tote. Return to C&S for the matching internals. Service & Repairs shows any missing parts. Removing the block in Fitted Parts brings the previous motor back.
 
-Overpass stocks turbos, Rookline stocks superchargers and C&S stocks nitrous. Select a main unit or jet set to see the six required parts. Compatible parts you own count towards the kit. Vanta’s high-compression pistons, cams and throttle bodies can be fitted individually.
+Overpass stocks turbos and Rookline stocks superchargers. Select a main unit to see the six required parts. Compatible parts you own count towards the kit. Vanta’s high-compression pistons, cams and throttle bodies can be fitted individually.
 
 Choose **Play on this device** to start a fresh garage in this browser. Google sign-in is optional and uses the same garage. Your money, REP, cars, parts and wear stay on this device. Clearing site data removes the save.
 
 For offline testing, open the game once while connected and wait for **Ready offline** in Options. Use **Title screen** in Options to return to the start menu.
 
-The current release uses the original starter art, first-pass drawn models for the new cars and a local parts catalogue. See [Development](DEVELOPMENT.md) for tests, versioning and the separate retirement of cloud saves.
+See [Development](DEVELOPMENT.md) for tests, versioning and the separate retirement of cloud saves.
