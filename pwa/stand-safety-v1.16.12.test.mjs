@@ -1,0 +1,34 @@
+import assert from 'node:assert/strict';
+import {createEngineStore,unlocked} from './engine-store-v1.16.12.mjs';
+import {SETS} from '../graphics-overhaul/physics/engine-projects-v1.16.3.mjs';
+const uid='owner',plate='TST-001',auth={currentUser:{uid}};
+const db={},sdk={doc:(_, ...s)=>s.join('/'),runTransaction:(_,fn)=>fn(tx),getDocFromServer:k=>tx.get(k)};
+const tx={get:key=>({exists:()=>!!db[key],data:()=>structuredClone(db[key])}),set:(key,v)=>db[key]=v,update:(key,v)=>Object.assign(db[key],v)};
+const d=db['engineProjects/owner']={installed:'stock',parts:SETS.ls.slice(1),plate,spares:{'ls/rods':2}};
+const wallet=db['profiles/owner']={cash:0,id:'01'};
+const action=createEngineStore({sdk,db,auth,modelId:'01'}).bind(null,uid,plate);
+const stand=()=>action('stand','ls');
+const {quote:q}=await stand();
+assert(!q.ready&&q.rows[0].missing);
+const request={plate,revision:q.revision,...q.rows[1]};
+await assert.rejects(action('restore','ls',request),/cash/);
+await assert.rejects(action('sellEngine','ls',{...request,price:q.price}));
+await assert.rejects(action('stand','oem01'));
+d.parts=[...SETS.ls];d.installed='ls';await assert.rejects(stand());
+d.installed='stock';d.parked={other:{installed:'ls'}};await assert.rejects(stand());
+d.parked={other:{installed:'hemi',swapBlock:{previous:'ls'}}};await assert.rejects(stand());
+d.parked={};wallet.cash=10000;
+await action('restore','ls',request);
+await assert.rejects(action('restore','ls',request));
+for(const row of (await stand()).quote.rows){
+ if(row.cost)await action('restore','ls',{plate,revision:d.spareRevision,...row});
+}
+const {quote}=await stand();assert(quote.ready);
+const sell={plate,revision:quote.revision,price:quote.price};
+await action('sellEngine','ls',sell);await assert.rejects(action('sellEngine','ls',sell));
+assert(wallet.cash>=10350);
+const saved=await action();
+assert.equal(saved.spares['ls/rods'],2);assert(unlocked('01',saved,'v8','rods'));
+assert.equal(saved.parts.length,0);
+await action('sell','ls/rods',saved.spareRevision);
+console.log('Incomplete, parked, installed, reserved, low balance, replay, tote spares and shop unlocks passed.');

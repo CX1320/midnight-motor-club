@@ -746,3 +746,17 @@ Keep at least one vehicle regardless of origin. Selling a starter permits a deal
 | LJ Torana GTR XU-1 | $125,250 | $87,675 | [Burns & Co, lot 34, November 2026](https://burnsandcoauctions.com.au/wp-content/uploads/2026/11/Night-1-Results-November-2026.pdf#page=9) |
 | HK Monaro GTS 327 | $190,000 | $133,000 | [Melbourne manual sale recorded by AutoMarkets](https://www.automarkets.com.au/listing/1968-holden-hk-monaro-gts-327-type-2-v8-manual-9708ed54-aab6-45fc-965b-ec4365c61e9a) |
 | XY Falcon GT-HO Phase III | $350,000 | $245,000 | [WhichCar, rebodied car sold in January 2024](https://www.whichcar.com.au/news/1971-ford-falcon-xy-gtho-auction) |
+
+## V1.16.12
+
+The STRESS gauge on the race HUD reports current engine load. Green is below 75%, amber starts at 75% and red starts at 100%. Values can exceed 100%. This is a gameplay warning. It does not predict the exact moment a part will break.
+
+Use the actual engine step after clutch or converter load. Combine the most stressed component (65%) with the five-component mean (35%). Stock limits are 1. Upgraded internals use their fitted condition and strength. Use delivered extra horsepower against block capacity, excluding valve gear from the additional pressure term. High load and limiter activity increase the target. Stress rises with a 0.85 s time constant and falls with a 1.6 s time constant. The gauge resets when the engine stops. Existing fatigue and permanent damage are unchanged.
+
+Run node graphics-overhaul/physics/engine-stress-v1.16.12.test.mjs to compare the same VX at fixed rpm with stock internals, a turbo, nitrous, both and two levels of upgraded rods and bearings. The offline-track-ui test covers colour transitions and stock cars with no adder controls.
+
+Garage and mechanic repair prices use the fitted part price multiplied by the damaged fraction of saved health, rounded up to whole dollars per part. The mechanic adds 20% labour rounded up per part. Repair worn parts in place to avoid duplicate takeoffs and free nitrous refills. Failed and missing items still use the full replacement price. Manual tote installs, pit replacements and C&S billet orders keep their separate rules. Run the damage-price, workshop, block-swap, garage-jobs, barra-repair and map tests for V1.16.12.
+
+Engine stand restoration applies to the LS 5.3, Coyote 5.0, Barra 4.0 and K24 2.4 scavenged builds. Inspect components, diagnose the simulated fault, choose a remedy and recheck before paying. The 11 lessons use relative readings only. See Wiseco's piston ring gap guide, Plastigauge clearance checks, Fel-Pro's surface finish guide and COMP Cams Valve Springs 101 for workshop background. The illustrated inspections are simplified gameplay.
+
+The sale requires eleven full-condition parts and excludes installed, parked and reserved engines. An offer pays at least $1,000 and at least $350 above stand expenditure. Totals cover that project’s stand jobs only. Selling removes its collected components and clears their wear while retaining tote spares and supplier discoveries. Run the restoration browser and stand-safety tests. Use CHROMIUM_PATH for browser checks.
