@@ -1,0 +1,23 @@
+#car-workshop{box-sizing:border-box;width:min(840px,96vw);max-height:94dvh;padding:clamp(10px,2vw,22px);background:linear-gradient(125deg,#222e38,#101820 75%);border:1px solid #647687;border-top:3px solid #ebb366;border-radius:7px;color:#eff4fc;font:14px Arial;box-shadow:0 24px 75px #000a}
+#car-workshop[open]{display:flex;flex-direction:column;gap:12px}
+#car-workshop::backdrop{background:#030810ce}
+#car-workshop header,#car-workshop section{display:flex;align-items:center;justify-content:space-between;gap:6px}
+#car-workshop header small{color:#ffd38a;letter-spacing:.14em;font-weight:bold}
+#car-workshop h2{margin:4px 0 0;font:bold italic clamp(16px,2.4vw,23px) Arial}
+#car-workshop button{border:1px solid #556676;border-radius:5px;background:#17222f;color:#fff;font:inherit;min-height:40px;min-width:40px}
+#car-workshop header button{font-size:22px}
+#car-workshop section{background:#09121b;padding:10px 14px;flex-wrap:wrap;color:#acbfce;font-size:12px}
+#car-workshop section strong{display:block;font-size:16px;color:#ffdc9f;margin-top:3px}
+#car-workshop main{overflow:auto;display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;touch-action:pan-y;padding:2px}
+#car-workshop main button{display:grid;grid-template-columns:1fr auto;gap:9px;text-align:left;padding:13px 10px;position:relative;align-items:center;overflow:hidden;min-height:82px}
+#car-workshop main button:after{content:'';position:absolute;bottom:0;left:0;height:3px;width:var(--condition);background:#eeb363}
+#car-workshop main span{font-weight:bold}
+#car-workshop main small{color:#bdccdc;line-height:1.3}
+#car-workshop main b,#car-workshop main strong{text-align:right;color:#ffd08a}
+#car-workshop main [data-done=true] b,#car-workshop main [data-done=true] strong{color:#87e8bd}
+#car-workshop main [data-done=true]:after{background:#62d7ad}
+#car-workshop button:is(:focus-visible,:hover){background:#324051;border-color:#fac573}
+#car-workshop button:disabled{opacity:.6}
+#car-workshop footer{font-size:13px;color:#cfdfec;line-height:1.4}
+@media(max-width:620px){#car-workshop main{grid-template-columns:1fr}#car-workshop main button{min-height:68px;padding:9px}#car-workshop section{justify-content:flex-start;gap:8px 20px}}
+@media(max-height:500px){#car-workshop[open]{gap:6px}#car-workshop section{padding:5px 8px}#car-workshop main button{min-height:72px;padding:7px}}
