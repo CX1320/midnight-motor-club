@@ -760,3 +760,11 @@ Garage and mechanic repair prices use the fitted part price multiplied by the da
 Engine stand restoration applies to the LS 5.3, Coyote 5.0, Barra 4.0 and K24 2.4 scavenged builds. Inspect components, diagnose the simulated fault, choose a remedy and recheck before paying. The 11 lessons use relative readings only. See Wiseco's piston ring gap guide, Plastigauge clearance checks, Fel-Pro's surface finish guide and COMP Cams Valve Springs 101 for workshop background. The illustrated inspections are simplified gameplay.
 
 The sale requires eleven full-condition parts and excludes installed, parked and reserved engines. An offer pays at least $1,000 and at least $350 above stand expenditure. Totals cover that project’s stand jobs only. Selling removes its collected components and clears their wear while retaining tote spares and supplier discoveries. Run the restoration browser and stand-safety tests. Use CHROMIUM_PATH for browser checks.
+
+## V1.16.13
+
+The HUD reports the highest live component stress, rounded down. Pistons, rods, bearings, head gasket and valvetrain have separate loads. At 100% a component fails in damage-enabled runs. A new failure can send a single RPM-dependent shock to linked parts. Scale coolant and oil heat capacity with factory kW before upgrades so larger engines can finish a normal pass. The stock automatic XY regression covers staging through shutdown.
+
+Buy stores the selected part. Buy & Install charges the displayed total in one transaction, including 10% labour rounded up to whole dollars. Fabrication and services keep their quoted prices. Only orders that displace parts need a full wear inspection. Run shop-audit, shop-fit, kit-ready and map tests for purchases and kit completion.
+
+Found engine stand jobs use eleven interactive lessons. Drag the tool into position and release, or adjust with the keyboard. Completing a job applies its damage-based cost. Run restoration, engine-stress, stock-pass and offline-track-ui tests alongside the cache checks.
