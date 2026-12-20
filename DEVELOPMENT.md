@@ -695,3 +695,13 @@ Run node development/vehicle-review-v1.16.7.cjs for the full roster. Run node de
 Stock ignition adjustment is ±20 degrees from the original map. A C&S ECU extends it to ±40 degrees. Keep the original efficiency and knock curves through ±20 degrees. Only the outer segments use the new game balance values. The dyno and service stores enforce the same equipment check. A dyno pull uses the mapped throttle while keeping the shop out of race mode. The D-pad can select and adjust tuning rows.
 
 The reaction result is timestamped at judgement and displayed for 0.94 seconds on the player’s lane. Short inputs during a worker step are retained for the active cue only. Controller polling through a guest worker, rapid taps between worker steps and scoring are covered by separate tests. Run node pwa/build-test-files-v1.16.7.cjs --check before deploying.
+
+## V1.16.8
+
+The blue refill trolley sits behind the toolbox at home. It uses the C&S refill quote and the existing atomic payment and bottle update. A full, missing or damaged bottle cannot be filled. Only the active car’s fitted bottle is eligible.
+
+After a purchase completes an induction kit, the installer offers the compatible assembly. Shared shelf parts can complete more than one kit. Later keeps loose parts in stock. C&S already installs jets, solenoids, nozzles and wiring as work orders. Once those match, the prompt offers to fit an owned bottle. It skips an already fitted working bottle. The Macca’s challenge card uses the entered engine code and gearbox without the donor model.
+
+The scenery effect follows boost and active spray after departure. It runs beneath the cars and HUD, stops at the finish and respects reduced motion. The engine audio mixer uses pressure for turbo spool, throttle lift for venting, crank speed for blower harmonics and active spray for valve and jet noise. The dyno sweep receives compressor details without changing saved sheets or consuming nitrous.
+
+Check with node pwa/build-test-files-v1.16.8.cjs --check. The refill, kit-ready and warp browser tests accept CHROMIUM_PATH and an optional SHOTS directory. The warp screenshot uses a controlled telemetry sample on the night road. The controller tests use simulated standard gamepad input. Run the drive-sound and wheel-set tests in graphics-overhaul/physics for audio and racer labels.

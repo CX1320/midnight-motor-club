@@ -1,0 +1,30 @@
+#game #garage-nitrous{position:absolute;z-index:5;left:1.3%;bottom:max(13.5%,55px);width:max(9.4%,42px);height:24%;padding:0;min-height:0;background:none;box-shadow:none;border:0;pointer-events:auto;cursor:pointer;filter:drop-shadow(2px 3px 2px #100b0899)}
+#game #garage-nitrous[hidden]{display:none}
+#garage-nitrous svg{display:block;width:100%;height:100%;pointer-events:none}
+#game #garage-nitrous:is(:focus-visible,:hover,.mmc-controller-hover){filter:drop-shadow(0 0 5px #ffb444)}
+#garage-nitrous:active svg{scale:.95}
+#nitrous-refill[open]{box-sizing:border-box;width:min(94vw,500px);max-width:97vw;max-height:96dvh;padding:0;border:1px solid #9baeba;border-radius:9px;background:linear-gradient(135deg,#243846,#0c1622);box-shadow:0 14px 60px #000b;color:#f7fbff;font:500 clamp(14px,1.55vw,17px)/1.25 var(--club-sans,system-ui);user-select:none}
+#nitrous-refill::backdrop{background:#030a12a6}
+#nitrous-refill :is(header,footer){display:flex;justify-content:space-between;align-items:center;padding:9px 14px;gap:8px;background:#0c1624a8}
+#nitrous-refill h2{margin:0;border-left:4px solid #ffb646;padding-left:.45em;font:italic 800 1.4em/1 var(--club-display,system-ui);text-transform:uppercase}
+#nitrous-refill button{border-radius:5px;cursor:pointer;min-height:42px}
+#nitrous-refill #refill-close{width:42px;padding:0;color:white;font-size:24px;background:#24384c;border:1px solid #798ea1}
+#nitrous-refill .refill-bay{display:grid;grid-template-columns:24% 1fr;gap:5%;align-items:center;padding:clamp(10px,3vh,22px) 5%;background:radial-gradient(ellipse at 10% 72%,#34749870,transparent 60%)}
+#nitrous-refill svg{width:100%;max-height:36vh;filter:drop-shadow(2px 5px 5px #03070a)}
+#refill-car{color:#cbd9e4;font-size:.94em}
+#refill-level{display:block;margin-top:.5em;font:italic 800 1.56em/1.1 var(--club-display,system-ui)}
+.refill-track{margin:10px 0;height:14px;background:#081520;border-radius:3px;overflow:hidden;border:1px solid #54667a;position:relative}
+.refill-track:after{content:"";position:absolute;inset:0;background:repeating-linear-gradient(90deg,transparent 0 calc(5% - 2px),#0b1a29 0 5%)}
+#refill-fill{height:100%;background:linear-gradient(#85f7ff,#1b9dff);width:0}
+@media(prefers-reduced-motion:no-preference){#refill-fill.paid{transition:width .65s ease-out}}
+#refill-wallet{font-weight:700;color:#ffe0a4}
+#nitrous-refill #refill-buy{font:italic 800 1.15em var(--club-display,system-ui);text-transform:uppercase;background:linear-gradient(#ffdc8c,#eba64c);color:#241805;border:1px solid #ffdf98;padding:7px 20px}
+#nitrous-refill #refill-buy:disabled{opacity:.55;cursor:default}
+#kit-ready[open]{box-sizing:border-box;width:min(94vw,420px);max-height:94dvh;padding:18px;background:linear-gradient(140deg,#283d50,#0b1520);border:1px solid #a0adb9;border-top:3px solid #ffb746;box-shadow:0 14px 60px #0009;border-radius:8px;color:white;font:600 16px/1.2 var(--club-sans,system-ui);text-align:center}
+#kit-ready::backdrop{background:#050b14b8}
+#kit-ready>span,#kit-ready h2{font:italic 800 16px/1.1 var(--club-display,system-ui);text-transform:uppercase;color:#ffcc77;letter-spacing:.6px}
+#kit-ready h2{font-size:26px;color:white;margin:6px 0 14px}
+#kit-ready button{width:100%;padding:9px 10px;min-height:42px;cursor:pointer;border-radius:5px;border:1px solid #8197aa;font:inherit;color:#fff;background:#263749}
+#kit-ready .kit-accept{background:linear-gradient(#ffdc92,#e7a44b);color:#201402;border-color:#ffdb93;margin-bottom:9px;font:italic 800 19px/1.2 var(--club-display,system-ui);text-transform:uppercase}
+#kit-ready small{display:block;font:600 14px/1.24 var(--club-sans,system-ui);text-transform:none}
+#kit-ready button:focus-visible{outline:2px solid white;outline-offset:2px}
