@@ -1,0 +1,90 @@
+#shop #shop-dyno,#dyno #dyno-run,#dyno-tabs button[aria-pressed=true]{
+ border:1px solid #ffe2a1;background:linear-gradient(#ffdc99,#f3ad48);color:#291907;
+ font-weight:750;white-space:nowrap;text-shadow:none
+}
+#shop #shop-dyno,#clipboard #clipboard-dyno{margin-left:auto;flex:none;border-radius:5px;font-size:clamp(13px,1.6vw,18px);padding:6px 12px;cursor:pointer}
+#clipboard #clipboard-dyno{border-color:#f3c476;color:#ffda90}
+#dyno[open]{
+ box-sizing:border-box;width:min(970px,96vw);max-width:98vw;max-height:96dvh;padding:0;
+ margin:auto;overflow:auto;background:#101922;color:#e7eef3;box-shadow:0 14px 66px #000b;
+ border:1px solid #9eaab5;border-radius:9px;font:500 clamp(14px,1.5vw,17px)/1.2 var(--club-sans,system-ui)
+}
+#dyno::backdrop{background:#050a11be}
+#dyno [hidden]{display:none!important}
+#dyno :is(header,footer,nav),#dyno-peaks,#dyno footer>div{display:flex;align-items:center;justify-content:space-between;gap:8px}
+#dyno :is(header,footer,nav){padding:10px 16px}
+#dyno header{background:repeating-linear-gradient(125deg,#ffffff05 0 2px,transparent 2px 6px),linear-gradient(110deg,#333e49,#121b23);border-bottom:3px solid #f9b446}
+#dyno-title{font:italic 850 1.55em/1 var(--club-display,system-ui);letter-spacing:.02em;text-transform:uppercase;margin:0;color:#fff}
+#dyno-title em{color:#ffbf5d}
+#dyno-tag{flex:none;font:italic 800 1.18em/1 var(--club-display,system-ui);letter-spacing:.08em;color:#d8e6ec}
+#dyno-car{margin-top:4px;color:#cddbe2}
+#dyno-intro{background:linear-gradient(115deg,#233342,#13202b);padding:clamp(22px,6vh,54px) 6%;font-size:1.17em;line-height:1.4}
+#dyno-paper{background:#f8f9f7;color:#192b35;padding:10px 16px;font-variant-numeric:tabular-nums}
+#dyno-meta{font-size:.93em;line-height:1.4;border-bottom:1px solid #a8b7bf;padding-bottom:5px}
+#dyno-peaks{padding-block:6px}
+#dyno-peaks>div{font-weight:850;font-size:clamp(18px,2.4vw,28px);line-height:1.08}
+#dyno-peaks small{font-size:clamp(12px,1.3vw,16px);font-weight:600;white-space:nowrap}
+#dyno-hp{color:#b82f1e}
+#dyno-tq{color:#075a9b}
+#dyno-chart{height:clamp(138px,min(45dvh,42vw),410px);touch-action:none;cursor:crosshair;font-weight:600}
+#dyno-readout{text-align:center;font-weight:700;font-size:.96em;margin-top:3px}
+#dyno button{border-radius:5px;border:1px solid #728291;background:#263747;color:white;cursor:pointer;font:inherit;font-weight:650;padding:6px 13px;min-height:36px}
+#dyno #dyno-unit{background:#e5eef4;color:#14517c;border-color:#99b3c6;min-width:60px;padding:4px 8px;font-size:.9em}
+#dyno button:disabled{opacity:.55;cursor:default}
+#dyno button:is(:focus-visible,:hover,.mmc-controller-hover):enabled,#clipboard-dyno:focus-visible,#shop-dyno:focus-visible{outline:2px solid #ffd182;outline-offset:1px}
+#dyno-tabs button{flex:1}
+#dyno-status{color:#ffe1a8;font-size:.94em}
+#dyno footer>div{flex:none}
+@media(max-height:550px) and (min-width:580px){
+ #dyno :is(header,footer,nav){padding:4px 10px}
+ #dyno header>div:first-child{display:flex;align-items:baseline;flex-wrap:wrap;gap:8px}
+ #dyno-title{font-size:1.3em}
+ #dyno-car{margin:0;font-size:.93em}
+ #dyno-paper{padding:4px 10px}
+ #dyno-chart{height:max(105px,calc(95dvh - 180px))}
+ #dyno[data-history=true] #dyno-chart{height:max(98px,calc(95dvh - 223px))}
+ #dyno button{min-height:31px;padding-block:4px}
+ #dyno-peaks{padding-block:3px}
+ #dyno-peaks>div{font-size:18px}
+ #dyno-meta{padding-bottom:3px}
+}
+@media(max-width:579px){
+ #dyno :is(header,nav,footer),#dyno-paper{padding:9px}
+ #dyno-title{font-size:1.18em}
+ #dyno-tag{font-size:.85em}
+ #dyno-peaks small{display:block;font-size:12px}
+ #dyno footer{flex-direction:column;align-items:stretch}
+ #dyno footer>div{gap:5px}
+ #dyno footer button{flex:auto;padding-inline:5px}
+ #dyno-status{text-align:center}
+ #dyno-chart{height:clamp(155px,38dvh,330px)}
+ #dyno-readout{font-size:12px}
+ #clipboard #clipboard-dyno,#shop #shop-dyno{padding:5px 7px}
+ #clipboard header{gap:6px;padding-inline:10px}
+ #clipboard h2{font-size:1.2em}
+}
+#dyno-controls[open]{box-sizing:border-box;width:min(490px,94vw);max-height:94dvh;margin:auto;padding:14px;
+ background:linear-gradient(145deg,#1d2c37f5,#111921eb);border:1px solid #f3ba65;border-radius:9px;
+ color:#fff;font:600 15px/1.25 var(--club-sans,system-ui);box-shadow:0 12px 30px #0006}
+#dyno-controls::backdrop{background:#03091330}
+#dyno-controls h2{border-left:4px solid #ffb849;padding-left:10px;margin:0 0 7px;text-transform:uppercase;font:italic 800 21px/1 var(--club-display,system-ui)}
+#dyno-sliders>div{display:grid;grid-template-columns:124px 34px 1fr 34px 74px;gap:6px;align-items:center;padding:6px 0;border-bottom:1px solid #f0f6fc21}
+#dyno-sliders output{text-align:right;color:#ffcd80;font-variant-numeric:tabular-nums}
+#dyno-sliders input{width:100%;margin:0;min-width:0;accent-color:#ffbd60;cursor:pointer}
+#dyno-controls button{font:inherit;border-radius:4px;min-height:34px;background:#2d4050;color:white;border:1px solid #8da0ac;cursor:pointer}
+#dyno-controls button:disabled{opacity:.4}
+#dyno-controls :is(button,input):is(:focus-visible,.mmc-controller-hover){outline:2px solid #ffcd80}
+#dyno-controls footer{display:flex;gap:8px}
+#dyno-controls footer button{flex:1}
+#dyno-controls #dyno-save{background:#ffcc80;color:#251906;border-color:#ffdeab;font-weight:750}
+#dyno-tune-note{font-size:13px;color:#cfd9e2;margin:7px 0 10px}
+@media(max-width:515px){
+ #dyno-sliders>div{grid-template-columns:34px 1fr 34px}
+ #dyno-sliders label{grid-column:1/3;grid-row:1}
+ #dyno-sliders output{grid-row:1;grid-column:2/4;pointer-events:none}
+}
+
+#dyno-equipment:not(:empty){display:grid;grid-template-columns:repeat(auto-fit,minmax(134px,1fr));gap:5px;margin:8px 0}
+#dyno-equipment button{color:#ffd689;font-size:13px}
+#dyno-controls[open]{overflow:auto}
+#dyno-controls [hidden]{display:none}

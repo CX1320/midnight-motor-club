@@ -1,0 +1,58 @@
+import {stockFit} from './factory-stance-v1.16.1.mjs';
+import {CATALOG_BY_ID} from './workshop-catalog-v1.16.1.mjs';
+import {drivetrain} from './cs-hardware-v1.16.1.mjs';
+
+// Shared by the garage, parked opponents and both racing lanes. Never pass
+// a full engine/gearbox build to the car renderer.
+export function visibleBuild(model,build={}){
+ const items=(build.upgrades??build.fitted??[]).map(p=>CATALOG_BY_ID.get(p.catalogId??p.id)??p);
+ const get=slot=>items.find(p=>p.slot===slot||p.fittedSlot===slot);
+ const work=build.work??{},drive=drivetrain(model,work),tyre=get('tyres');
+ const result={bars:!!work.bars},stock=stockFit(model);
+ const drag=tyre&&!tyre.factory&&tyre.treadPattern!=='street';
+ for(const axle of ['front','rear']){
+  const spring=get(axle+'-springs'),damper=get(axle+'-shocks');
+  const drop=(work.frame===4?.075:0)+(spring?.dropM??0);
+  const driven=drive==='AWD'||(drive==='RWD')===(axle==='rear');
+  const wheel={drop,radius:stock.radius/1000,depth:stock.width/205,travel:!!(spring||damper)};
+  if(drag&&(driven||tyre.dragUse)){
+   const skinny=!driven,track=tyre.dragUse==='Track';
+   const width=skinny?4.5:(tyre.widthMm??220)/25.4;
+   Object.assign(wheel,{skinny,drag:true,mark:track?'HOOSIER':tyre.dragUse?'M/T':tyre.brand??'DRAG',
+    treadPattern:skinny?'runner':track?'slick':'drag-radial',
+    depth:skinny?.48:Math.min(2.28,.98+(width-7)*.18),
+    scale:skinny?.92:Math.max(.94,Math.min(1.105,(tyre.diameterIn??(stock.radius/12.7))*12.7/stock.radius)),
+    rim:skinny?.67:(tyre.rimIn??15)/(tyre.diameterIn??26)});
+  }
+  result[axle]=wheel;
+ }
+ return result;
+}
+
+// Pure visual motion. Use simulation time so pauses, replays and the two
+// viewpoints cannot change the timing beams, controls or vehicle position.
+export function stageStrength(build={}){
+ const engine=new Set(['block','crankshaft','pistons','rods','cylinder-head','cam','induction','intake','exhaust','valvetrain']);
+ const count=(build.upgrades??[]).filter(u=>{
+  const p=CATALOG_BY_ID.get(u.catalogId);
+  return p&&!p.factory&&engine.has(p.slot);
+ }).length;
+ const w=build.work??{},id=build.engineId??'stock';
+ return Math.min(1,.14*count+(id!=='stock'?.23:0)+.19*Number(!!w[id+'-head'])+.19*Number(!!w[id+'-block'])+.12*(w[id]??0));
+}
+export function stance(state,axle){
+ const a=state.appearance?.[axle],spring=a?.drop??0;
+ const travel=a?.travel?Math.max(-.042,Math.min(.042,(state.heaveM??0)+(axle==='rear'?-1.25:1.25)*(state.pitchRad??0))):0;
+ return Math.min(.25,Math.max(-.16,(spring-travel)/(a?.radius??.315)+1-(a?.scale??1)));
+}
+export function tyreMotion(lane,key){
+ const contact=lane.wheelContacts?.[key],gear=lane.appearance?.[key.startsWith('front')?'front':'rear'];
+ const drag=gear?.drag&&!gear.skinny;
+ const load=Math.max(0,Math.min(2,(contact?.loadN??0)/(contact?.staticN||3600)));
+ const twist=Math.min(.14,Math.abs(contact?.twist??0)),speed=Math.abs(lane.wheelAngularSpeed?.[key]??0);
+ const squirm=load?Math.min(1,twist*7+Math.abs(contact?.slipSpeedMps??0)*.036):0;
+ const ripple=Math.sin((lane.wheelRotation?.[key]??0)*3)*squirm;
+ const growth=Math.min(1,(speed/240)**2)*(gear?.treadPattern==='slick'?.045:.009);
+ const compression=Math.min(.135,load*(drag?.043:.022)+squirm*(drag?.047:.012));
+ return {compression,growth,bulge:compression*1.18+(.028*ripple),wrinkle:squirm,depth:(gear?.depth??1)*(1+.7*compression+.021*ripple)};
+}

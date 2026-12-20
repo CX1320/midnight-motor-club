@@ -1,0 +1,84 @@
+// Generate the review sheet with the same canvas renderers as the game.
+// Run from the checkout root. This file is outside the offline install.
+const fs=require('node:fs'),path=require('node:path'),assert=require('node:assert/strict');
+const {chromium}=require('playwright');
+(async()=>{
+ const browser=await chromium.launch({executablePath:process.env.CHROMIUM_PATH});
+ try{
+  const page=await browser.newPage({serviceWorkers:'block',viewport:{width:1280,height:800}});
+  const root=path.resolve(__dirname,'..');
+  await page.route('**/*',route=>{
+   const url=new URL(route.request().url()),file=path.resolve(root,'.'+url.pathname);
+   if(url.origin!=='https://review.test'||(file!==root&&!file.startsWith(root+path.sep)))return route.abort();
+   return url.pathname==='/'?route.fulfill({body:'<!DOCTYPE html>',contentType:'text/html'}):route.fulfill({path:file});
+  });
+  await page.goto('https://review.test/index.html?device=1');
+  await page.waitForSelector('#choices [data-car="01"]');
+  const stock=process.argv.includes('--stock');
+  const {url,count,rolling}=await page.evaluate(async stock=>{
+   const roster=cars;
+   const {bars}=await import('/graphics-overhaul/physics/track-marks-v1.16.1.mjs');
+   const {range,fits}=await import('/graphics-overhaul/physics/workshop-catalog-v1.16.1.mjs');
+   const {loadRaceCars,drawRacePose}=await import('/graphics-overhaul/physics/race-car-art-v1.16.1.mjs');
+   const sprites=await loadRaceCars(loadImage);
+   const art=await import('/graphics-overhaul/physics/vehicle-art-v1.16.1.mjs');
+   const {drawRaceHardware}=await import('/graphics-overhaul/physics/race-hardware-v1.16.0.mjs');
+   function canvas(w,h){const cv=document.createElement('canvas');cv.width=w;cv.height=h;return cv}
+   await art.loadParking(loadImage);
+   const panel=canvas(1795,124+roster.length*248),ctx=panel.getContext('2d');
+   ctx.fillStyle='#111a27';ctx.fillRect(0,0,panel.width,panel.height);
+   function text(label,x,y,font,colour){ctx.fillStyle=colour;ctx.font=font;ctx.fillText(label,x,y)}
+   text('MIDNIGHT MOTOR CLUB',30,54,'italic 900 36px Arial','#f2f6ff');
+   text('V1.16.1    /    VEHICLE REVIEW',1088,52,'bold 21px Arial','#ffcb64');
+   ['SHOWROOM','GARAGE',stock?'LEFT':'M/T · STREET',stock?'RIGHT':'HOOSIER · TRACK',"MACCA’S"].forEach((name,i)=>text(name,28+i*355,102,'bold 18px Arial','#9eb5cb'));
+   let count=0,rolling=0;
+   for(const [i,car] of roster.entries()){
+    const y=124+i*248;
+    const g=ctx.createLinearGradient(0,y,0,y+248);
+    g.addColorStop(0,'#1e2d3f');g.addColorStop(.56,'#334963');g.addColorStop(1,'#101924');
+    ctx.fillStyle=g;ctx.fillRect(0,y,1795,246);
+    text(car.id,28,y+33,'bold 22px Arial','#ffcb64');text(car.name,72,y+33,'bold 23px Arial','#fff');
+    text(car.starter?'STARTER':car.price===null?'HOIST':('$'+car.price.toLocaleString('en-AU')),1651,y+33,'bold 22px Arial','#ffcb64');
+    for(let j=0;j<5;j++){
+     const use=j===2||j===4&&i%2?'Street':'Track';
+     const tyre=range.find(p=>p.dragUse===use&&p.size===(use==='Street'?'26 × 9.5 R15':'32 × 14-15')&&fits(p,car.id,'automatic'));
+     const appearance=art.visibleBuild(car.id,stock?{}:{fitted:[tyre],work:{tubs:1,bars:j===3||j===1?1:0}});
+     const cv=canvas(1020,610),c=cv.getContext('2d',{willReadFrequently:true});
+     if(j===4)art.parked(cv,car.id,'MMC-'+car.id.padStart(3,'0'),appearance);
+     else if(j===0){
+      if(car.starter){
+       const photo=canvas(550,310);drawFrontPreview(photo,car);
+       c.drawImage(photo,0,0,1020,575);
+      }else art.preview(cv,car,true);
+     }
+     else if(j===1){
+      const profile=canvas(635,390);garageBuilds.set(plateLabel(car),appearance);drawGarage(profile,car,0,0,stock?0:1+i%2);
+      c.drawImage(profile,0,0,1020,627);
+     }else{
+      const laneId=j===2?'left':'right',pose=sprites[car.id].close[laneId];
+      const state={laneId,appearance,modelId:car.id,plate:'MMC-'+car.id.padStart(3,'0')};
+      const render=angle=>{
+       c.resetTransform();c.clearRect(0,0,1020,610);c.scale(.88,.88);c.translate(30,-22);
+       state.wheelRotation=Object.fromEntries(pose.geometry.t.map(t=>[t[3],angle]));
+       drawRacePose(c,pose,state);
+      };
+      render(.63);
+      const [x,y1,r]=pose.geometry.t[1],pixels=()=>c.getImageData((x+30)*.88-r,(y1-22)*.88-170,2*r,170).data;
+      const a=pixels();render(0);
+      if(pixels().some((v,k)=>v!==a[k]))rolling++;
+      c.save();
+      bars(c,state,Object.fromEntries(pose.geometry.t.map(([x,y,,key])=>[key,{x,y}])));
+      art.shiftEquipment(c,state);
+      if(!stock)drawRaceHardware(c,{...state,cage:'unlimited',canopies:Array(j-1).fill({phase:'packed'})},'close');
+      c.restore();
+     }
+     ctx.drawImage(cv,10+j*355,y+40,345,206);count++;
+    }
+   }
+   return {count,rolling,url:panel.toDataURL('image/webp',.92)};
+  },stock);
+  assert.equal(count,80);assert.equal(rolling,32);
+  fs.writeFileSync(path.join(__dirname,stock?'stock-review-v1.16.1.webp':'vehicle-review-v1.16.1.webp'),Buffer.from(url.split(',')[1],'base64'));
+  console.log('80 views rendered and 32 independent rear wheel animations verified.');
+ }finally{await browser.close()}
+})().catch(err=>{console.error(err);process.exitCode=1});
