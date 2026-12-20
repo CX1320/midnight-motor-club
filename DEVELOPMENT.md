@@ -705,3 +705,11 @@ After a purchase completes an induction kit, the installer offers the compatible
 The scenery effect follows boost and active spray after departure. It runs beneath the cars and HUD, stops at the finish and respects reduced motion. The engine audio mixer uses pressure for turbo spool, throttle lift for venting, crank speed for blower harmonics and active spray for valve and jet noise. The dyno sweep receives compressor details without changing saved sheets or consuming nitrous.
 
 Check with node pwa/build-test-files-v1.16.8.cjs --check. The refill, kit-ready and warp browser tests accept CHROMIUM_PATH and an optional SHOTS directory. The warp screenshot uses a controlled telemetry sample on the night road. The controller tests use simulated standard gamepad input. Run the drive-sound and wheel-set tests in graphics-overhaul/physics for audio and racer labels.
+
+## V1.16.9
+
+The dyno now uses one continuous three-second hold in the gold band, from 53% to 77% of the measured RPM span. Hold the pedal or W to build revs and release to ease off. Partial controller throttle can sustain the target. Leaving the band resets only the timer. Cancelling leaves the wallet and sheet history unchanged. The existing $250 receipt is committed once after completion.
+
+At C&S, buying a bottle offers immediate fitment or storage. Bottles in the tote can also be fitted from the Bottles list. A swap sends the old bottle back to storage and refreshes refill prices. Nitrous still needs compatible jets, nozzle, solenoid and active wiring.
+
+The far tyre uses the same tread projection as the other wheels in each view. Its hidden hub stays in place and the tread centre remains aligned with contact shadows and tyre marks. Run the tyre-direction browser test and the development vehicle review with and without --stock. The dyno-hold browser test checks touch and keyboard control and the map test covers the mapped trigger and the $250 receipt. Run node pwa/build-test-files-v1.16.9.cjs --check before deploying.

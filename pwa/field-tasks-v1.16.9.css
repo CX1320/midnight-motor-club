@@ -1,0 +1,147 @@
+/* Native callouts can otherwise capture a steering gesture or a menu scroll. */
+html,body,body *{-webkit-tap-highlight-color:transparent!important;-webkit-touch-callout:none!important;-webkit-user-select:none!important;user-select:none!important}
+::selection{color:inherit;background:transparent}
+img,canvas,svg,a{-webkit-user-drag:none}
+#mechanic #hoist-car{cursor:default;background:transparent;outline:none!important;border:0;box-shadow:none;transform:none;color:transparent}
+#field-task{width:min(93vw,570px);max-height:94dvh;overflow:auto;box-sizing:border-box;margin:auto;padding:16px;border:1px solid #72879a;border-top:3px solid #efb760;border-radius:10px;background:linear-gradient(125deg,#233648,#101a25);color:#ecf5ff;box-shadow:0 14px 56px #000a;font:600 15px/1.25 var(--club-sans,Arial)}
+#field-task::backdrop{background:#030910cb}
+#field-task header,#field-task footer{display:flex;align-items:center;justify-content:space-between;gap:10px}
+#field-task h2{margin:2px 0;font:italic 800 clamp(21px,4vmin,32px)/1 var(--club-display);text-transform:uppercase}
+#field-task small{color:#ffcc79;text-transform:uppercase;font-size:11px;letter-spacing:.08em}
+#field-task button{font:inherit;color:#fff;background:linear-gradient(#30485e,#1c2b39);border:1px solid #758a99;border-radius:6px;min-height:42px;min-width:42px;cursor:pointer;touch-action:manipulation}
+#field-task button:is(:focus-visible,.mmc-controller-focus,.mmc-controller-hover){outline:2px solid #ffbf55;outline-offset:1px}
+#field-task button:active{filter:brightness(1.45)}
+#field-task header button{font-size:22px}
+#field-task footer{margin-top:10px;font-size:13px;color:#afc7d9}
+#field-task footer span{overflow:hidden;white-space:nowrap;text-overflow:ellipsis}
+#field-task footer strong{color:#ffd485;white-space:nowrap}
+#field-task .job-hint{margin:10px 0;font-size:14px}
+#field-task .job-board{display:flex;align-items:center;justify-content:center;gap:12px;position:relative;box-sizing:border-box;border:1px solid #465c6c;border-radius:7px;padding:10px;background:linear-gradient(90deg,#c4def408 1px,transparent 1px) 0 0/24px 24px,linear-gradient(#c4def408 1px,transparent 1px) 0 0/24px 24px,radial-gradient(#172b3d,#08111b);height:clamp(212px,45dvh,288px);box-shadow:inset 0 5px 25px #0006}
+#field-task .diagram{background:var(--diagram) center/90% 90% no-repeat,#172838}
+#field-task .sample{width:28%;aspect-ratio:1;border:2px dashed #ffc069;border-radius:8px}
+#field-task .sort-tray{display:grid;width:68%;height:90%;grid-template-columns:repeat(3,minmax(0,1fr));gap:6px}
+#field-task .sort-tray button{padding:0}
+#field-task button.fitted{background:#17433a;color:#98f3c2;border-color:#48bf93;box-shadow:inset 0 0 12px #14372b}
+#field-task .sort-tray .fitted:after{content:'✓';font-size:23px}
+#field-task .fasteners{display:grid;position:relative;width:94%;grid-template-columns:repeat(3,1fr);justify-items:center;align-items:center;gap:34px 10px;padding:10px;background:linear-gradient(#637991,#293846 16%,#0b151f 52%,#475c73 97%,#1a2833);border:3px solid #96a7b3;border-radius:10px;box-shadow:0 5px 0 #111c27,inset 0 0 0 4px #101b25}
+#field-task .head:before{content:"";position:absolute;inset:25% 0;background:radial-gradient(circle closest-side,#030910 76%,#7e96a9 85%,#02060b 90%,transparent 99%) 0 0/25% 100%}
+#field-task .bolt{z-index:1;min-width:46px;min-height:46px;border-radius:50%;font:800 18px monospace;box-shadow:0 0 0 4px #121b24,0 0 0 6px #718394;color:#ffda94}
+#field-task .rim{display:block;box-sizing:border-box;width:auto;height:98%;aspect-ratio:1;border-radius:50%;background:radial-gradient(circle,#263344 10%,#a6b8c5 11%,#11202a 16%,transparent 17%,transparent 54%,#566674 55%,#0c1118 61%),repeating-conic-gradient(#b6c5cd 0deg,#516a7a 15deg,#081017 18deg 36deg);border:5px solid #13191d}
+#field-task .rim button{position:absolute;transform:translate(-50%,-50%)}
+#field-task .shift{grid-template-columns:1fr 1fr;width:65%;background:linear-gradient(#93aaba,#93aaba) center/50% 9px no-repeat,linear-gradient(90deg,transparent 24%,#93aaba 24% 26%,transparent 26% 74%,#93aaba 74% 76%,transparent 76%),#152330}
+#field-task .lifts{display:flex;justify-content:space-evenly;width:100%;height:100%}
+#field-task .lift{text-align:center;width:42%;display:grid;grid-template-rows:auto 1fr auto auto;gap:3px}
+#field-task .lift output{color:#ffcf7c;font:700 14px monospace}
+#field-task .lift-rail{position:relative;background:linear-gradient(90deg,#263a4e,#abc0cd,#4f6275) center/14px 100% no-repeat}
+#field-task .lift-rail:before{content:'';position:absolute;bottom:var(--aim);left:4%;right:4%;border-top:4px dashed #ffbd59}
+#field-task .lift-arm{position:absolute;left:23%;right:23%;height:12px;transform:translateY(40%);border-radius:3px;background:linear-gradient(#fcac63,#a2441d);box-shadow:0 2px 5px black}
+#field-task .coil:before{content:'';position:absolute;bottom:100%;height:26px;left:30%;right:30%;background:repeating-linear-gradient(168deg,#acc5dc 0 3px,#152330 4px 6px)}
+#field-task .aligned .lift-arm{background:#67eeb8}
+#field-task .lift-actions,#field-task .tool-actions{display:flex;gap:6px}
+#field-task .lift-actions button,#field-task .tool-actions button{flex:1;font-size:18px}
+#field-task .patch{width:90%;display:flex;justify-content:space-between;gap:20%}
+#field-task .patch div{display:grid;flex:1;gap:12px}
+#field-task .patch button{border-left:7px solid var(--cable);border-right:7px solid var(--cable)}
+#field-task .patch button.live{background:#614319;border-color:#ffcd66}
+#field-task[data-job=driveline] section{flex-direction:column}
+#field-task .flange{height:62%;aspect-ratio:1;border-radius:50%;position:relative;border:5px solid #738794}
+#field-task .flange:after{content:"";position:absolute;top:-13px;left:47%;border:6px solid transparent;border-top:11px solid #ffd187}
+#field-task .flange i{position:absolute;inset:2%;background:linear-gradient(#ffba4b,#ffba4b) center top/6px 18px no-repeat}
+#field-task .tool-actions{width:90%}
+#field-task .bleed{width:95%}
+#field-task .bleed .tool-actions{width:100%;margin-top:18px}
+#field-task .pressure,#field-task .rpm-rail{height:36px;position:relative;border:1px solid #87a2b7;background:repeating-linear-gradient(90deg,#53687c 0 1px,transparent 1px 5%),#0c161f}
+#field-task .pressure:after,#field-task .rpm-band{content:"";position:absolute;inset:0 auto 0 60%;width:20%;background:#ffb83f80;box-shadow:inset 0 0 0 2px #ffcb72}
+#field-task .pressure i{display:block;height:100%;background:#66b4ed}
+#field-task .dyno-drive{width:92%;text-align:center}
+#field-task .dyno-drive strong{font:italic 900 clamp(25px,5vmin,45px) var(--club-display);letter-spacing:.03em}
+#field-task .rpm-rail{margin-top:10px}
+#field-task .rpm-rail i{position:absolute;height:135%;top:-17%;width:5px;background:#fafafa;box-shadow:0 0 8px #ffd08a}
+#field-task .rpm-scale{display:flex;justify-content:space-between;font:600 12px monospace;margin:6px 0 14px}
+#field-task .pedal{width:75%;background:linear-gradient(#7dffcd,#32b182);border-color:#adffdc;color:#06241d;letter-spacing:.075em;font-weight:900;text-transform:uppercase}
+#field-task .pedal[aria-pressed=true]{background:linear-gradient(#ffe8a2,#f2ac39);border-color:#ffe49e;color:#261a08}
+@media(max-height:480px){
+ #field-task{padding:7px 12px}
+ #field-task .job-board{height:clamp(185px,56dvh,240px);padding:7px}
+ #field-task .job-hint,#field-task footer{margin:5px 0}
+ #field-task .dyno-drive strong{font-size:24px}
+}
+@media(max-width:470px){
+ #field-task{padding:12px}
+ #field-task .job-board:has(.sample){flex-direction:column}
+ #field-task .sample{width:90px;max-height:32%}
+ #field-task .sort-tray{width:100%}
+ #field-task .rim{max-height:68vw}
+}
+
+/* Point straight at either lane or flick the coin in the centre. */
+.mmc-offline-track[data-phase] .offline-dialog .offline-actions .lane-board{display:grid;grid-template-columns:1fr 1fr;gap:3px;position:relative;flex:0 0 100%;padding:0;background:repeating-linear-gradient(#f6dc9c 0 12px,#101a22 12px 20px);border-radius:6px;overflow:visible}
+.mmc-offline-track[data-phase] .offline-dialog .offline-actions .lane-board .road-choice{border:1px solid #7a91a4;border-radius:4px;box-sizing:border-box;padding:.4em 0;min-height:66px;touch-action:none;background:linear-gradient(90deg,#202b34,#354048 12%,#222b35 26%,#323c45 52%,#222b35 78%,#384650);color:white;font-weight:800}
+.mmc-offline-track[data-phase] .offline-dialog .offline-actions .lane-board .road-choice:before{content:'↑';display:block;font-size:1.55em;color:#b3c6ce;line-height:1.15}
+.mmc-offline-track[data-phase] .offline-dialog .offline-actions .lane-board[data-aim=left] [data-side=left],.mmc-offline-track[data-phase] .offline-dialog .offline-actions .lane-board[data-aim=right] [data-side=right]{border-color:#ffcd67;box-shadow:inset 0 0 18px #e199375c;color:#ffd680}
+.mmc-offline-track[data-phase] .offline-dialog .offline-actions .lane-board .lane-coin{position:absolute;top:50%;left:50%;width:54px;height:54px;transform:translate(-50%,-50%);padding:0 6px;touch-action:none;background:radial-gradient(circle,#ffe796,#d09130);border:3px double #78511b;border-radius:50%;color:#47290c;font:bold 12px/1 Arial;text-shadow:0 1px #ffe9a3;box-shadow:0 3px 0 #915d21,0 6px 12px #0008;white-space:normal}
+.mmc-offline-track .lane-result:not(:empty){position:absolute;left:50%;transform:translateX(-50%);top:0;background:#06101e;color:#ffce7b;border-radius:4px;padding:.35em;white-space:nowrap}
+.mmc-offline-track[data-phase] .offline-dialog .offline-actions .lane-board button:disabled{opacity:1}
+@media(prefers-reduced-motion:no-preference){
+ .mmc-offline-track[data-phase] .offline-dialog .offline-actions .lane-board[data-flip=true] .lane-coin{animation:toss-lane .56s ease-in-out}
+}
+@keyframes toss-lane{
+ from{transform:translate(-50%,-50%) rotateX(0)}
+ 50%{transform:translate(-50%,-150%) rotateX(540deg) scale(1.18)}
+ to{transform:translate(-50%,-50%) rotateX(1080deg)}
+}
+
+/* Keep selection and the main action visible on handheld screens. */
+#engine-dialog[open]{display:flex;flex-direction:column;overflow:hidden}
+#engine-dialog #eng-body{display:flex;flex-direction:column;min-height:0;gap:10px}
+#engine-dialog .engine-tabs{margin:0;overflow:auto;grid-template-columns:repeat(4,minmax(0,1fr));padding:3px;max-height:42dvh}
+#engine-dialog .engine-tabs button{min-height:49px;overflow-wrap:anywhere;padding:6px;line-height:1.15}
+#engine-dialog .engine-current{flex-wrap:wrap}
+#engine-dialog .engine-spec{font-weight:600;color:#d7e4ef}
+#engine-dialog .engine-missing{max-height:15dvh;overflow:auto;color:#ffce92}
+#engine-dialog .engine-actions{flex:none}
+#engine-dialog .engine-actions:empty{display:none}
+#engine-dialog .engine-actions button{min-width:124px;min-height:42px}
+#engine-dialog .engine-actions .engine-gold{font-weight:800}
+#game #exchange[data-mode=garage] .repair-choice{padding:10px 14px;gap:10px}
+#game #exchange .repair-choice strong{overflow-wrap:anywhere;font-size:15px}
+#game #exchange .repair-choice small{margin:2px 0 0;font-size:13px}
+#game #exchange .repair-choice>span{display:flex;flex-wrap:wrap;gap:2px 12px;justify-content:space-between}
+#game #exchange[data-mode=garage] #exchange-note{font-size:14px;padding:8px 14px}
+#game #exchange[data-mode=garage] #exchange-go{min-height:42px}
+#game #exchange[data-mode=garage] #stockpile-total{font-size:12px}
+@media(max-width:560px){
+ #engine-dialog .engine-tabs{grid-template-columns:repeat(2,minmax(0,1fr))}
+ #game #exchange[data-mode=garage] h2{font-size:18px}
+ #game #exchange[data-mode=garage] :is(header,footer){padding:8px;gap:6px}
+ #game #exchange[data-mode=garage] :is(#exchange-go,#exchange-cost,#exchange-select){font-size:13px}
+}
+@media(max-height:510px){
+ #engine-dialog #eng-body{gap:5px}
+ #engine-dialog .engine-tabs button{min-height:42px}
+ #engine-dialog .engine-tabs{max-height:35dvh}
+ #engine-dialog .engine-actions button{min-height:38px}
+ #engine-dialog #eng-notice:not(:empty){padding:4px 10px}
+ #dyno-sliders nav>div{margin:2px 0}
+ #dyno-sliders nav button{min-height:34px}
+}
+@media(max-width:680px) and (min-height:511px){
+ #dyno-controls[open]{height:594px}
+}
+#field-task .dyno-strip{display:flex;justify-content:space-between;align-items:center;font-variant-numeric:tabular-nums}
+#field-task .dyno-clock{color:#ffc96e}
+#field-task .dyno-time{background:#06101a;border:1px solid #53687c;border-radius:3px;margin:0 0 14px;overflow:hidden;height:8px}
+#field-task .dyno-time div{height:100%;transform-origin:left;transform:scaleX(0);background:linear-gradient(#a4ffdb,#30c991)}
+#field-task .rpm-rail i{transform:translateX(-50%)}
+#field-task[data-stage=hold] .dyno-clock{color:#79f9c0}
+#field-task[data-stage=hold] .rpm-rail i{background:#b6ffe0;box-shadow:0 0 10px #46ffaf}
+#field-task[data-job=dyno] .pedal{touch-action:none;min-height:44px}
+@media(max-height:480px){
+ #field-task[data-job=dyno]{padding:8px 12px}
+ #field-task .rpm-scale{margin-bottom:6px}
+ #field-task .dyno-time{margin-bottom:8px}
+}
+@media(max-width:430px){
+ #field-task[data-job=dyno] footer{font-size:11px;gap:4px}
+ #field-task[data-job=dyno] .job-hint{font-size:13px}
+}
