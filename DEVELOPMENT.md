@@ -858,3 +858,9 @@ The profile hubs are centred from the median opening in the upper arch. The exis
 Macca’s uses the same parking plane with separate sky and asphalt margins. Narrow screens arrange the five challenges over three rows. Street starts use short marks at the timing beams. Each night vehicle has its own headlight pool, brake pressure and lamp position. The existing camera and independent lane artwork remain in use.
 
 Run node graphics-overhaul/physics/scene-fit-v1.16.21.test.mjs for contact geometry and the lamp layout. Run development/vehicle-review-v1.16.21.cjs with Node and CHROMIUM_PATH, once normally and once with --stock. Rebuild and verify the offline list with pwa/build-test-files-v1.16.21.cjs and its --check option. Keep review sheets outside the offline manifest.
+
+## Race guard clearance (V1.16.22)
+
+Each racing angle has two measured guard crowns in atlas coordinates. The opening follows the crown into the lower sill and the new liner is clipped to the existing body silhouette. The TD uses revised hub centres and tyre-dependent body height. Ground contact and timing use the same projected wheel positions as the renderer.
+
+Run development/wheel-clearance-v1.16.22.test.cjs with Node and CHROMIUM_PATH from the checkout root. It checks the two visible rim edges against the painted body for automatic-compatible tyre sets in both lanes at three pitch angles. Regenerate the review sheets using development/vehicle-review-v1.16.22.cjs with and without --stock. Run node pwa/build-test-files-v1.16.22.cjs --check before publishing.
