@@ -32,9 +32,9 @@ export const MOTORS=Object.freeze({
  hemi:{name:'Pro Line 588 Hemi',layout:'V8',displacementCc:9636,powerKW:760,powerRpm:8100,torqueNm:970,torqueRpm:6400,engineMass:265,inertia:.39,idle:1150,shift:8500,cut:9200},
  // Period advertised gross Ford crank outputs. All assembly masses, inertia and RPM limits are estimates.
  // https://www.automobile-catalog.com/car/1969/1410920/lincoln_continental_sedan.html
- bbf:{name:'Ford 460',layout:'V8',displacementCc:7538,powerKW:272,powerRpm:4600,torqueNm:678,torqueRpm:2800,engineMass:305,inertia:.47,idle:700,shift:5000,cut:5600},
+ bbf:{name:'Ironbark 460',layout:'V8',displacementCc:7538,powerKW:272,powerRpm:4600,torqueNm:678,torqueRpm:2800,engineMass:305,inertia:.47,idle:700,shift:5000,cut:5600},
  // https://www.ford-torino.de/en/facts-figures/engine-overview/
- sbf:{name:'Ford 302 Windsor',layout:'V8',displacementCc:4942,powerKW:164,powerRpm:4600,torqueNm:407,torqueRpm:2600,engineMass:210,inertia:.30,idle:750,shift:5200,cut:5900}
+ sbf:{name:'Ironbark 302 Windsor',layout:'V8',displacementCc:4942,powerKW:164,powerRpm:4600,torqueNm:407,torqueRpm:2600,engineMass:210,inertia:.30,idle:750,shift:5200,cut:5900}
 });
 export const PART_LABELS=Object.freeze({
  block:'Engine block',crankshaft:'Crankshaft',pistons:'Piston set',rods:'Connecting rods',bearings:'Bearing set',

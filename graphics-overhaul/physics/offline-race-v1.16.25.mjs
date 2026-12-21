@@ -1,3 +1,4 @@
+import {modelNames} from './model-names-v1.16.26.mjs';
 import {installedGuards,faultCorner} from './containment-v1.16.23.mjs';
 import {applyConsequences,systemStress,startChecks} from './systems-v1.16.23.mjs';
 import {buttonSetup} from './race-button-v1.16.10.mjs';
@@ -56,9 +57,9 @@ import {CASH_DAYS_NPCS} from './cash-days-v1.16.25.mjs';
 import {omegaToRpm} from './engine.mjs';
 const stripNames='Bec Ash Mel Josh Jai Jay Shane Kyle Tash Cam Mick Jade Rach'.split(' ');
 export const OFFLINE_NPCS=Object.freeze([
- {id:'01',name:'Mitch',model:'Holden VX Commodore Executive',plate:'NPC-101',paint:'#a9b5c7'},
- {id:'02',name:'Dylan',model:'Toyota KE70 Corolla',plate:'NPC-102',paint:'#c2a969'},
- {id:'03',name:'Jess',model:'Hyundai Excel X3',plate:'NPC-103',paint:'#b94e56'},
+ {id:'01',name:'Mitch',model:modelNames['01'],plate:'NPC-101',paint:'#a9b5c7'},
+ {id:'02',name:'Dylan',model:modelNames['02'],plate:'NPC-102',paint:'#c2a969'},
+ {id:'03',name:'Jess',model:modelNames['03'],plate:'NPC-103',paint:'#b94e56'},
  ...roster.map((c,i)=>({id:c.id,model:c.name,name:stripNames[i]??driverName(i+36),plate:'NPC-'+(100+Number(c.id))}))
 ]);
 export const neutral=()=>({throttle:0,clutchPedal:1,footBrake:1,handbrake:0,heldDirections:{}});

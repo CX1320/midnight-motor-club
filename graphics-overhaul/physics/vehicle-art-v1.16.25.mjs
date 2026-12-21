@@ -1,3 +1,4 @@
+import {cleanPanels} from './clean-panels-v1.16.26.mjs';
 import {faults,cornerEffect,sag,hub,wheelHeat,raceDamage,parkedMarks,damageState} from './failure-art-v1.16.23.mjs';
 import {outlets,blankTips} from './exhaust-art-v1.16.25.mjs';
 import {finishLight,tailLights} from './scene-light-v1.16.21.mjs';
@@ -40,6 +41,7 @@ export async function loadBodies(roster,load){
    const url=new URL('../assets/'+(id==='17'?'cars-v1.16.2/':'cars-v1.15.1/')+id+'.webp',import.meta.url).href;
    loading.set(id,load(url).then(im=>{
     if(im.width!==1536||im.height!==1024||!mounts[id])throw Error('Invalid body atlas '+id);
+    im=cleanPanels(im,id);
     if(id==='01'||id==='03'){
      // Remove the translucent studio backdrop around the silver panels.
      const cut=canvas(1536,1024),ctx=cut.getContext('2d');ctx.drawImage(im,0,0);
@@ -402,12 +404,12 @@ export async function loadPreviews(load){
   if(night.has(file))return;
   if(file==='17'){
    const cv=canvas(1024,512);
-   const im=sheets.get(file)??await load(new URL('../assets/cars-v1.16.2/17.webp',import.meta.url).href);
+   const im=sheets.get(file)??cleanPanels(await load(new URL('../assets/cars-v1.16.2/17.webp',import.meta.url).href),file);
    cv.getContext('2d').drawImage(im,0,57,768,384,0,0,1024,512);night.set(file,cv);return;
   }
   const im=await load(new URL('../assets/cars-v1.15.1/park'+file+'.webp',import.meta.url).href);
   if(im.width!==1024||im.height!==1536)throw Error('Invalid parking atlas '+file);
-  night.set(file,im);
+  night.set(file,cleanPanels(im,'park'+file));
  }));
 }
 // Shared right-facing preview. The car park uses the native frame and scales

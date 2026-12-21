@@ -56,7 +56,7 @@ const motors={
   headGasket:[890,.4,strength(1.45,1.58,.54),'0.062″ copper gaskets','Pair of solid copper head gaskets cut for 4.9″ bore centres.']
  },
  bbf:{
-  line:'Ford BBF 460',layout:'v8',bore:'4.360″',valves:16,
+  line:'Ironbark BBF 460',layout:'v8',bore:'4.360″',valves:16,
   block:[8306,26,{pressureMargin:.30},'iron','Siamese bores, 10.322″ deck and four-bolt centre mains.'],
   crankshaft:[2580,6.2,{inertia:1.014},'3.850″'],
   pistons:[1980,.96,strength(1.22,1.31,.71)],
@@ -69,7 +69,7 @@ const motors={
   headGasket:[495,.06,strength(1.24,1.32,.70),'0.041″']
  },
  sbf:{
-  line:'Ford SBF 302W',layout:'v8',bore:'4.000″',valves:16,
+  line:'Ironbark SBF 302W',layout:'v8',bore:'4.000″',valves:16,
   block:[4687,-2,{pressureMargin:.26},'iron','Windsor casting, 8.200″ deck and splayed four-bolt centre mains.'],
   crankshaft:[1845,-1.5,{inertia:.978},'3.000″'],
   pistons:[1480,-.21,strength(1.19,1.26,.74)],
@@ -108,7 +108,7 @@ const motors={
   headGasket:[265,.02,strength(1.28,1.37,.65),'1.0 mm']
  },
  k24:{
-  line:'Honda K24 2.4',layout:'i4',bore:'87 mm',valves:16,
+  line:'Hoshin K24 2.4',layout:'i4',bore:'87 mm',valves:16,
   block:[9900,-1,{pressureMargin:.35},'billet','6061 aluminium, four-bolt mains and ductile iron sleeves.'],
   crankshaft:[1990,.92,{inertia:1.007},'99 mm'],
   pistons:[1375,-.08,strength(1.23,1.32,.70)],
