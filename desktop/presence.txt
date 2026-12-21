@@ -1,0 +1,12 @@
+"lang"
+{
+  "Language" "english"
+  "Tokens"
+  {
+    "#MMC_Playing" "Playing Midnight Motor Club"
+    "#MMC_Garage" "Working in the garage"
+    "#MMC_Race" "Racing"
+    "#MMC_Shop" "Shopping for parts"
+    "#MMC_Town" "In town"
+  }
+}
