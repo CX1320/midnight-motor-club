@@ -1,0 +1,56 @@
+MODEL CREDITS
+All models below are marked CC BY 4.0 in their supplied files.
+https://creativecommons.org/licenses/by/4.0/
+Changes include mesh simplification, material corrections, wheel rigging,
+replacement wheels on the Mk IV, scaling and camera adjustments.
+
+14  HondaTypeR
+IrfanMuaz (https://sketchfab.com/IrfanMuaz)
+https://sketchfab.com/3d-models/hondatyper-9534ffcd58714f28ae2323b4a042387c
+
+10  Ford Falcon (AU) II (XY) GT
+Nieve5677 (https://sketchfab.com/iori308408)
+https://sketchfab.com/3d-models/ford-falcon-au-ii-xy-gt-1504bcce4dcf4d3981c65f9057fa1367
+
+17  2007 Subaru WRX STi "Hawkeye" (GDB)
+DisneyCars (https://sketchfab.com/supercarmodels)
+https://sketchfab.com/3d-models/2007-subaru-wrx-sti-hawkeye-gdb-d46961a1afa048a9a80c9b7cc23f8fb7
+
+07  1992+ Ford+ Falcon+GT
+Dakta.Grower.Nzl (https://sketchfab.com/Dakta.Grower.Nzl)
+https://sketchfab.com/3d-models/1992-ford-falcongt-72f9c65e7a2b450a9585066647a3aae6
+
+05  Holden Commodore
+rSquare (https://sketchfab.com/rSquare)
+https://sketchfab.com/3d-models/holden-commodore-a84751ce5dac47c889dfb8ef621f7ef2
+
+11  Ford Cortina Mk3
+matt_2002 (https://sketchfab.com/matt_2002)
+https://sketchfab.com/3d-models/ford-cortina-mk3-3b7687a785d7419ab79510842a449cf5
+
+18  Toyota Supra Mk4
+MiguelG19 (https://sketchfab.com/MiguelG19)
+https://sketchfab.com/3d-models/toyota-supra-mk4-7b814545bf7148aba70b7af03b0f2817
+
+Three.js and its bundled add-ons
+The MIT License
+
+Copyright © 2010-2023 three.js authors
+
+Permission is hereby granted, free of charge, to any person obtaining a copy
+of this software and associated documentation files (the "Software"), to deal
+in the Software without restriction, including without limitation the rights
+to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
+copies of the Software, and to permit persons to whom the Software is
+furnished to do so, subject to the following conditions:
+
+The above copyright notice and this permission notice shall be included in
+all copies or substantial portions of the Software.
+
+THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN
+THE SOFTWARE.

@@ -1,0 +1,24 @@
+#mmc-shell>:is(#app-bar,#account-gate,#game){display:none!important}
+#lab,#runs{position:fixed;inset:0;z-index:120;background:#0e1319;color:#f7fafb;font:600 15px Arial}
+#lab{display:flex;flex-direction:column;overflow:auto}
+#lab[hidden],#runs[hidden],#changeCam[hidden]{display:none!important}
+#lab header,#lab footer,#lab nav{display:flex;align-items:center;gap:10px;justify-content:center}
+#lab header{justify-content:space-between;padding:12px 3vw;border-bottom:1px solid #36404a}
+#lab b{font:italic 900 19px Arial;letter-spacing:.6px}
+#lab small,#lab em{color:#beff62;font:bold 12px Arial;letter-spacing:1px}
+#lab button,#changeCam{border:1px solid #48505a;border-radius:6px;color:#e6ecf3;background:#202833;cursor:pointer;font:700 clamp(12px,1.2vw,17px) Arial;padding:11px 15px;white-space:nowrap}
+#lab button:focus-visible,#lab .mmc-menu-focus{outline:3px solid white;outline-offset:2px}
+#lab button[aria-pressed=true]{color:#caff76;border-color:#caff76}
+#lab button:disabled{opacity:.45}
+#lab #race{background:#bdff54;color:#101710;padding:13px 28px}
+#lab article{flex:1;min-height:200px;position:relative;background:radial-gradient(ellipse at 50% 48%,#909aa6,#3c4653 50%,#131a22 90%);display:grid;place-items:center;overflow:hidden}
+#lab canvas{position:absolute;max-width:100%;max-height:100%;width:auto;height:auto;aspect-ratio:2;object-fit:contain;touch-action:none}
+#lab h1{position:absolute;top:5%;left:3%;margin:0;font:italic 900 clamp(20px,3.4vw,60px) Arial;line-height:1;pointer-events:none;text-shadow:0 2px 6px #0007}
+#lab h1 small{display:block;margin-bottom:7px}
+#lab #notes{position:absolute;left:3%;bottom:4%;text-shadow:0 1px 4px black;font-size:13px}
+#lab nav{padding:10px 2vw;background:#171f29}
+#lab footer{padding:12px 2vw;gap:16px;flex-wrap:wrap}
+#lab #credit{font:12px Arial;color:#b5bfce;text-align:center;padding:0 6px 10px}
+#changeCam{position:fixed;top:9px;left:50%;transform:translateX(-50%);z-index:135;background:#09121cdb;color:#caff76;font-size:12px;padding:8px}
+#mmc-shell #mmc-virtual-pointer{z-index:500}
+@media(max-height:590px){#lab nav,#lab footer,#lab header{padding:5px}#lab button{padding:7px 10px}#lab #race{padding:9px 16px}#lab #credit{font-size:10px;padding:0 0 4px}}
