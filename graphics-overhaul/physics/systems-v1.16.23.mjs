@@ -287,8 +287,11 @@ export function advanceSystems(prev,spec,car,control,step){
   };
  for(const part of prev.items){
   const {id,group,source,index}=part,wear=1-prev.health[id],last=prev.levels[id]??0;
-  const faultLoad=wear>.6?Math.max(0,wear-.6)*1.6*Math.min(1,stress[source]*2):0;
-  const force=(stress[source]+(special[id]??0)+faultLoad)*(.93+(index%5)*.026)*strength(group);
+  // Oil mixing requires coolant ingress. Rich mixture and bearing wear
+  // still stress the separate dilution and metal channels.
+  const loadSource=id==='emulsion'?crush*.44:stress[source];
+  const faultLoad=wear>.6?Math.max(0,wear-.6)*1.6*Math.min(1,loadSource*2):0;
+  const force=(loadSource+(special[id]??0)+faultLoad)*(.93+(index%5)*.026)*strength(group);
   if(!Number.isFinite(force))throw Error('Invalid load on '+id);
   const target=force*(1+.8*wear);
   const tau=target>last?.37/(1+wear):1.9*(1+2*wear);
@@ -397,6 +400,7 @@ export const settings={
 export function startChecks(record,fit){
  if(!record)return;
  const failed=channels(fit).find(k=>record.health?.[k.id]===0);
+ if(failed?.id==='emulsion')throw Error('Coolant in the oil. Drain and refill with fresh oil or flush it in Service → Systems → Lubrication. Check the head gasket and seals.');
  if(failed)throw Error(failed.label+' failed. Open Service → Systems.');
  if(record.litres<=0)throw Error('Empty tank. Refuel in Service → Systems.');
  if(record.charge<.4)throw Error('Flat battery. Charge in Service → Systems.');

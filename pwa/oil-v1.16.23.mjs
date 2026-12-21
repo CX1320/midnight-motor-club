@@ -1,4 +1,4 @@
-import {serviceLog} from './systems-store-v1.16.23.mjs';
+import {serviceLog,snapshot} from './systems-store-v1.16.23.mjs';
 // Starter-car oil servicing. The default is derived ONLY after a successful
 // server read proves no oil-service document exists for the owned plate.
 const PLATE=/^[A-Z]{3}-[0-9]{3}$/;
@@ -26,14 +26,17 @@ export function createOilStore({sdk,db,auth,deadline=p=>p}){
  function stateOf(snap){return snap.exists()?cleanOilState(snap.data()):{...INITIAL};}
  async function load(uid,plate){
   assertAccount(uid,plate);
-  const [snap,inventory]=await deadline(Promise.all([
+  const [snap,inventory,sys,motor]=await deadline(Promise.all([
    sdk.getDocFromServer(sdk.doc(db,'vehicleOil',plate)),
-   sdk.getDocsFromServer(sdk.collection(db,'oilStock',uid,'items'))
+   sdk.getDocsFromServer(sdk.collection(db,'oilStock',uid,'items')),
+   sdk.getDocFromServer(sdk.doc(db,'vehicleSystems',plate)),
+   sdk.getDocFromServer(sdk.doc(db,'engineProjects',uid))
   ]));
   assertAccount(uid,plate);
   const stock=[];
   for(const item of inventory.docs){try{const valid=cleanOilStock(item.id,item.data());if(valid.quantity>0)stock.push(valid);}catch{}}
-  return {inspection:stateOf(snap),stock};
+  const emulsion=snapshot(sys.data(),motor.data()?.installed??'stock').health.emulsion;
+  return {inspection:{...stateOf(snap),coolantInOil:emulsion===0},stock};
  }
  async function operate(uid,plate,action,stockId=''){
   assertAccount(uid,plate);
@@ -44,7 +47,12 @@ export function createOilStore({sdk,db,auth,deadline=p=>p}){
    assertAccount(uid,plate);
    const saved=stateOf(await tx.get(ref));
    const log=await serviceLog(tx,sdk,db,plate);
-   let inspection,used=null;
+   let inspection,used=null,oilMotor=null;
+   if(action==='fill'&&stockId!==DAD_OIL_ID){
+    const project=(await tx.get(sdk.doc(db,'engineProjects',uid))).data();
+    if(project?.plate&&project.plate!==plate)throw Error('Car changed. Reopen Service.');
+    oilMotor=project?.installed??'stock';
+   }
    if(action==='drain'){
     if(saved.oilPercent===0)throw Error('Oil already drained');
     inspection={oilPercent:0,oilCondition:0,source:'drain',stockId:''};
@@ -62,7 +70,7 @@ export function createOilStore({sdk,db,auth,deadline=p=>p}){
     }
    }
    assertAccount(uid,plate);
-   log(action==='drain'?'Drained engine oil':'Filled engine oil · '+inspection.oilCondition+'% condition');
+   log(action==='drain'?'Drained engine oil':'Filled engine oil · '+inspection.oilCondition+'% condition',inspection.oilCondition===100?oilMotor:null);
    tx.set(ref,{...inspection,updatedAt:sdk.serverTimestamp()});
    return {inspection,used};
   }));

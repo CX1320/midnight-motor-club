@@ -46,7 +46,7 @@ const match=(p,row,ctx)=>{
  return false;
 };
 function addService(rows,kind,d){
- if(!d)return;
+ if(!d||(kind==='filter'&&d.installed===false))return;
  const value=d.installed?d.condition:0;
  if(!Number.isInteger(value)||value===100)return;
  rows.push({key:kind,slot:kind,name:kind==='plug'?'Spark plugs':'Air filter',health:value*1e6,

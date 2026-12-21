@@ -68,7 +68,7 @@ export function serviceMenu(record,fit,shop=''){
   const n=record.health[p.id];
   if(n>=1)continue;
   const cost=Math.ceil(groups[p.group].price*(1-n)*(.2+.055*(p.index%5)));
-  add('fix-'+p.id,p.id==='extinguisher'&&!n?'Recharge fire suppression':(n?'Service ':'Replace ')+p.label,Math.max(4,cost),p.group,'Restore this part only.',d=>{
+  add('fix-'+p.id,p.id==='emulsion'?'Flush coolant from oil':p.id==='extinguisher'&&!n?'Recharge fire suppression':(n?'Service ':'Replace ')+p.label,Math.max(4,cost),p.group,p.id==='emulsion'?'Removes contamination. Check for leaks separately.':'Restore this part only.',d=>{
    d.health={...d.health,[field(p.id,record.motor)]:1};
    if(p.id==='atf')d.atf=1;
   });
@@ -123,7 +123,11 @@ export async function workshop({sdk,db,auth,ctx,shop='',order=null}){
 export async function serviceLog(tx,sdk,db,plate){
  const ref=sdk.doc(db,'vehicleSystems',plate);
  const prior=(await tx.get(ref)).data()??{};
- return description=>tx.set(ref,{...prior,history:recent(prior,description),rev:(prior.rev??0)+1});
+ return (description,oilMotor=null)=>{
+  const next={...prior,history:recent(prior,description),rev:(prior.rev??0)+1};
+  if(oilMotor)next.health={...prior.health,[field('emulsion',oilMotor)]:1};
+  tx.set(ref,next);
+ };
 }
 
 // Derive garage damage from the current wear and installed parts. A

@@ -38,6 +38,7 @@ export function installedParts(ctx,service={}){
   if(!seen.has(part.id))rows.push({...part,status:wearLabel((part.health??part.condition*1e6)/1e6)});
  }
  for(const [kind,name,item] of [['filter','Air filter',service.filter],['plug','Spark plugs',service.sparkPlug]]){
+  if(kind==='filter'&&item?.installed===false){rows.push({key:kind,slot:kind,name,status:'Optional'});continue}
   if(item?.installed===false)rows.push({key:kind,slot:kind,name,status:"Missing",missing:true});
   if(item?.installed)rows.push({kind,shopId:item.shopId,name:item.name??(item.iridium?'Iridium spark plugs':name),line:item.line,status:Number.isFinite(item.condition)?wearLabel(item.condition):'Fitted'});
  }
@@ -87,6 +88,8 @@ export function partLine(p,ctx){
  const motorPart=PART_LABELS[slot]||slot==='headGasket';
  const shop=p.shopId??(job||motorPart&&ctx.engine?.startsWith('oem')?'raceworks':'');
  let detail=p.line||p.name.replace(/^C&S /,'').split(' · ')[0];
+ if(slot==='emulsion')return {label:'Oil',detail:'Coolant in oil',shop:''};
+ if(slot==='filter'&&p.status==='Optional')return {label,detail:'Open intake',shop:''};
  if(p.status==='Missing')return {label,detail:'—',shop:''};
  if(slot==='chassis')detail=['Stock','Tube front','Back half','Tube front + back half','Pro Mod'][ctx.work?.frame??0];else if(p.dragUse)detail=(p.dragUse==='Street'?'M/T ':'Hoosier ')+p.size.replaceAll(' ','');
  else if(slot==='spray')detail=p.name;
@@ -113,6 +116,7 @@ export function renderClipboard(dialog,car,ctx,service,offers=[],fit=null){
  const packageName=['','CNC heads & race cams','Forged stroker','Extreme turbo build'][ctx.work?.[ctx.engine]];
  get('car').textContent=[car,ctx.plate,engine,drivetrain(ctx.modelId,ctx.work),fuelSystem(ctx.modelId,ctx.engine,ctx.work),packageName,kgText(vehicleMass({...ctx,service}).kg).replace(' kg','\u00a0kg')].filter(Boolean).join(' · ');
  const rows=installedParts(ctx,service);
+ if(service.coolantInOil)rows.unshift({slot:'emulsion',name:'Coolant in oil',status:'Flush'});
  // Fill down each column in the original fitment order.
  list.replaceChildren();
  const lines=rows.map(p=>partLine(p,ctx));
@@ -137,7 +141,7 @@ export function renderClipboard(dialog,car,ctx,service,offers=[],fit=null){
   if(!action)row.setAttribute('role','listitem');
   label.textContent=line.label;
   detail.className='build-name';detail.textContent=line.detail;detail.dataset.shop=line.shop;
-  row.title=part.name;
+  row.title=part.slot==='emulsion'?'Drain and refill with fresh oil or flush in Service → Systems → Lubrication':part.name;
   row.setAttribute('aria-label',[line.label,part.name,sellers[line.shop],part.status].filter(Boolean).join(', '));
   state.textContent=part.status;
   if(part.status.endsWith('% wear')){
@@ -146,7 +150,7 @@ export function renderClipboard(dialog,car,ctx,service,offers=[],fit=null){
    state.textContent=part.status.slice(0,-5);state.append(unit);
 
   }
-  if(part.status==='100% wear'||part.status==='Missing')state.className='failed';
+  if(part.status==='Flush'||part.status==='100% wear'||part.status==='Missing')state.className='failed';
   if(offer&&action){
    const spare=offer.item;
    const title=spare.name||part.name;
