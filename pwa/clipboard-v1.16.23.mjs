@@ -38,6 +38,7 @@ export function installedParts(ctx,service={}){
   if(!seen.has(part.id))rows.push({...part,status:wearLabel((part.health??part.condition*1e6)/1e6)});
  }
  for(const [kind,name,item] of [['filter','Air filter',service.filter],['plug','Spark plugs',service.sparkPlug]]){
+  if(kind==='filter'&&item?.installed===false){rows.push({key:kind,slot:kind,name,status:'Optional'});continue}
   if(item?.installed===false)rows.push({key:kind,slot:kind,name,status:"Missing",missing:true});
   if(item?.installed)rows.push({kind,shopId:item.shopId,name:item.name??(item.iridium?'Iridium spark plugs':name),line:item.line,status:Number.isFinite(item.condition)?wearLabel(item.condition):'Fitted'});
  }
@@ -87,6 +88,7 @@ export function partLine(p,ctx){
  const motorPart=PART_LABELS[slot]||slot==='headGasket';
  const shop=p.shopId??(job||motorPart&&ctx.engine?.startsWith('oem')?'raceworks':'');
  let detail=p.line||p.name.replace(/^C&S /,'').split(' · ')[0];
+ if(slot==='filter'&&p.status==='Optional')return {label,detail:'Open intake',shop:''};
  if(p.status==='Missing')return {label,detail:'—',shop:''};
  if(slot==='chassis')detail=['Stock','Tube front','Back half','Tube front + back half','Pro Mod'][ctx.work?.frame??0];else if(p.dragUse)detail=(p.dragUse==='Street'?'M/T ':'Hoosier ')+p.size.replaceAll(' ','');
  else if(slot==='spray')detail=p.name;
