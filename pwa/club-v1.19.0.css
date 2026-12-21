@@ -1,0 +1,33 @@
+#club-open,#club button{background:linear-gradient(#33404b,#18212d);border:1px solid #7f929c;border-radius:5px;color:white;font:700 clamp(12px,2vh,18px) system-ui;padding:.65em 1em;touch-action:manipulation;cursor:pointer}
+#club-open{position:absolute;right:2%;bottom:3%;z-index:5;border-left:5px solid #ff4533}
+#club[open]{background:var(--mmc-menu-backdrop,#202830);color:white;width:min(900px,94vw);max-height:80dvh;box-sizing:border-box;border:1px solid #738695;border-top:4px solid #ed493b;border-radius:9px;padding:clamp(10px,2vw,25px);margin:auto;font:500 clamp(13px,2.2vh,18px)/1.45 system-ui;overflow:auto}
+#club::backdrop{background:#03090ec9}
+#club :is(header,nav,section){display:flex;align-items:center;flex-wrap:wrap;gap:8px;margin-bottom:10px}
+#club header{justify-content:space-between;font-size:1.15em}
+#club button:is(:focus-visible,:hover,[aria-pressed=true]){background:#a52f24;outline:2px solid #ffbc82}
+#club main{background:#07121b99;padding:12px;border-radius:6px}
+#club article{padding:8px;border-bottom:1px solid #71859766;font-variant-numeric:tabular-nums}
+#club strong{color:#ffce84}
+#club canvas{display:block;width:100%;height:auto}
+#club input{color:#fff;background:#101a22;padding:8px;max-width:90%;font:inherit;border:1px solid #afc0cb}
+#club[open]{max-width:94vw!important;min-width:min(94vw,860px);max-height:85dvh!important}#club section{margin-top:8px}#club section button{flex:auto;min-height:40px}
+@media(orientation:landscape) and (max-height:550px){#club canvas{max-height:55dvh;object-fit:contain}#club section{position:sticky;bottom:0;background:#131e27}}
+#club.driving-view[open]{position:fixed;inset:0;width:100vw;max-width:100vw!important;height:100dvh;max-height:100dvh!important;overflow:hidden;padding:0;border:0;background:#05090e}
+#club.driving-view :is(header,nav,article,small){display:none}
+#club.driving-view main{padding:0}
+#club .driving{position:fixed;inset:0;display:grid;grid-template-rows:minmax(0,1fr) auto;align-items:center;background:#070c11}
+#club .driving canvas{width:100%;height:100%;object-fit:contain;max-height:none}
+#club .driving section{display:flex;gap:4px;margin:0;padding:4px 5px max(5px,env(safe-area-inset-bottom));position:static}
+#club .driving button{flex:1;min-width:48px;min-height:48px;user-select:none;padding:7px}
+#club .driving button:active{background:#db4a25}
+#club .driving .drive-quit{position:absolute;right:6px;top:12%;opacity:.8;min-height:34px}
+#club .driving button[hidden]{display:none}
+@media(orientation:portrait){#club .driving{grid-template-rows:1fr auto}#club .driving section{display:grid;grid-template-columns:repeat(4,1fr)}#club .driving button{min-height:9dvh}}
+
+#club .staging-choice{display:block;width:100%;margin:7px 0;text-align:left;border-left:4px solid #ef4f3d}
+#track-pad{position:absolute;pointer-events:auto;left:65%;top:64%;width:32%;padding:0;border:none;cursor:pointer;background:transparent}
+#track-pad img{width:100%;display:block}
+#track-pad span{position:absolute;top:63%;left:50%;transform:translate(-50%,-50%);background:#0c1724ed;color:white;border:1px solid #e74e41;border-radius:5px;padding:.35em .6em;font:800 clamp(10px,1.45cqw,20px) system-ui;white-space:nowrap}
+#vista-map .map-shop-label{font-size:.56cqw}
+#game .mmc-offline-track:not([data-phase=lobby]) .pad-practice{display:none}
+#game .pad-practice{font-size:clamp(10px,1.2cqw,17px);color:white;background:#892720;padding:.4em .6em;border:1px solid #ff9584;border-radius:4px}
