@@ -19,7 +19,7 @@ export function openClub(ctx){
  const nav=dialog.querySelector('nav'),main=dialog.querySelector('main');
  let dispose,active;
  function clear(){dispose?.();dispose=null;active=null;main.replaceChildren()}
- dialog.addEventListener('close',clear,{once:true});
+ dialog.addEventListener('close',function finish(){if(dialog.open&&main.isConnected)return;dialog.removeEventListener('close',finish);clear()});
  function tab(title,run){
   const button=document.createElement('button');nav.append(button);button.textContent=title;
   button.onclick=()=>{
@@ -47,7 +47,29 @@ export function openClub(ctx){
   row('Track scrutineering still applies.');
   for(const p of parts)row(p.name+'  /  '+(p.missing?'Missing':p.health===0?'Failed':Math.floor(p.health/1e6)+'%'));
  });
- for(const title of ['Touge','Circuit','Roll race','Burnout','Show','Crew'])tab(title,async c=>(await import('./events-v1.18.0.mjs')).enter(title,c));
+ if(ctx.event&&ctx.event!=='club')nav.replaceChildren();
+ if(ctx.event==='staging'){
+  nav.remove();
+  const title=document.createElement('strong');title.textContent='STAGING   /   Choose a lobby';main.append(title);
+  for(const [category,label] of [['quarter','1/4 mile • Prep'],['eighth','1/8 mile • Prep'],['dry','1/8 mile • No prep'],['roll','Roll racing • 60 km/h']]){
+   const b=document.createElement('button');b.textContent=label;b.dataset.category=category;b.className='staging-choice';main.append(b);
+   b.onclick=()=>{
+    if(category==='roll'){
+     main.replaceChildren();
+     const div=document.createElement('div');main.append(div);
+     const row=t=>{const el=document.createElement('article');el.textContent=t;div.append(el);return el};
+     import('./events-v1.18.0.mjs').then(m=>m.enter('Roll race',{...ctx,page:div,row,cleanup:f=>{if(div.isConnected&&dialog.open)dispose=f;else f()}})).catch(e=>row(e.message));
+    }else{dialog.close();ctx.stage(category)}
+   };
+  }
+  main.querySelector('button').focus();return;
+ }
+ if(['Touge','Practice','Burnout'].includes(ctx.event)){
+  const label={Touge:'Vista Heights • Downhill',Practice:"Macca’s • Burnout practice",Burnout:'Racetrack • Burnout competition'}[ctx.event];
+  tab(label,async c=>(await import('./events-v1.18.0.mjs')).enter(ctx.event==='Touge'?'Touge':'Burnout',{...c,practice:ctx.event==='Practice'}));
+  nav.firstChild.click();return;
+ }
+ for(const title of ['Circuit','Show','Crew'])tab(title,async c=>(await import('./events-v1.18.0.mjs')).enter(title,c));
  // Club extensions
  nav.firstChild.click();
 }

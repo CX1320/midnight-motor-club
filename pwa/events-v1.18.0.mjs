@@ -1,27 +1,22 @@
+import {cockpit,driver,drive} from './cockpit-v1.18.0.mjs';
 import {STARTER_SPECS} from '../graphics-overhaul/physics/starter-specs-v1.16.3.mjs';
 const clamp=(x,min,max)=>Math.max(min,Math.min(max,x));
 export function create(type,model){
+ if(type==='Touge'||type==='Burnout')return driver(type,model);
  const power=STARTER_SPECS[model].engine.powerKW;
  return {type,time:-3,v:type==='Roll race'?16.667:0,x:0,d:0,rival:0,heat:0,score:0,spin:0,
   power:clamp(power/125,.45,3),length:({Touge:1600,Circuit:3600,'Roll race':402.336})[type]};
 }
 function bend(s,d){
  if(s.type==='Circuit')return Math.sin(d*Math.PI/300)*.64+.32*Math.sin(d*Math.PI/100);
- if(s.type==='Touge')return Math.sin(d/72)*.64+.34*Math.cos(d/32);
+
  return 0;
 }
 export function step(s,dt,gas,brake,steer){
+ if(s.type==='Touge'||s.type==='Burnout')return drive(s,dt,gas,brake,steer);
  if(s.done)return;
  s.time+=dt;
  if(s.time<0)return;
- if(s.type==='Burnout'){
-  s.spin=clamp(s.spin+dt*(gas*(1+s.power*.25)-.64-brake*.45),0,1);
-  s.heat=clamp(s.heat+dt*(s.spin*.13-.045-brake*.09),0,1);
-  s.x=clamp(s.x+dt*(steer*.9-s.x*.45),-1,1);
-  s.score+=dt*s.spin*(s.heat>.25&&s.heat<.9?180:40)*(1-Math.abs(s.x)*.6);
-  if(s.heat>=1||s.time>=30){s.done=true;s.won=s.heat<1&&s.score>=2000}
-  return;
- }
  const a=Math.min(7.8,125*s.power/Math.max(14,s.v));
  s.x=clamp(s.x+dt*(steer*1.4-bend(s,s.d)*s.v*s.v/1100)*Math.min(1,s.v/10),-1.12,1.12);
  s.v=clamp(s.v+dt*(a*gas-brake*10-.18-.00095*s.v*s.v-(Math.abs(s.x)>.92?Math.min(10,s.v*.65):0)),0,95);
@@ -32,6 +27,8 @@ export function step(s,dt,gas,brake,steer){
  }
 }
 function render(g,s,left,right,ctx){
+ if(ctx.rollArt)ctx.road(g,ctx.rollArt,s.d);
+ else{
  const sky=g.createLinearGradient(0,0,0,160);sky.addColorStop(0,'#081226');sky.addColorStop(1,'#b36358');
  g.fillStyle=sky;g.fillRect(0,0,960,165);
  g.fillStyle='#13202a';g.beginPath();g.moveTo(0,170);
@@ -44,6 +41,7 @@ function render(g,s,left,right,ctx){
   g.fillStyle=stripe?'#ec5436':'#ddd';g.fillRect(mid-w,160+y,w*2,2);
   g.fillStyle=stripe?'#343941':'#373c44';g.fillRect(mid-w*.95,160+y,w*1.9,2);
   if(stripe&&s.type!=='Burnout'){g.fillStyle='#fcda87';g.fillRect(mid-3*t,160+y,t*6,2)}
+ }
  }
  function car(pose,x,y,size,speed,plate){
   const geo=pose.geometry,k=size/geo.width;
@@ -90,6 +88,12 @@ export async function enter(type,ctx){
   row('Club judging rewards condition and fitted upgrades.');return;
  }
  if(info.project.emptyBay||info.rows.some(r=>!r.health))throw Error('Repair the vehicle before entering.');
+ if(type==='Touge'||type==='Burnout')return cockpit(type,ctx);
+ if(type==='Roll race'){
+  const renderer=await import('../graphics-overhaul/physics/offline-race-renderer-v1.18.0.mjs');
+  ctx.rollArt=await renderer.loadOfflineRaceArt('strip');ctx.road=renderer.rollRoad;
+  if(!page.isConnected)return;
+ }
  const bestKey=key+':'+plate;
  const hint=row('Stock class • no wear or payouts. '+({Touge:'Stay between the kerbs down the 1.6 km pass.',Circuit:'Three laps of 1.2 km. Brake for the bends.','Roll race':'Start at 60 km/h. Beat the pace car to the quarter.',Burnout:'Score 2,000 in 30 s. Keep heat between 25 and 90%. Lift or brake to cool.'})[type]);
  const best=row('Personal best • '+(localStorage.getItem(bestKey)||'—'));

@@ -1960,7 +1960,7 @@ async function enterLicenceTest(){
   const [{trainingPlayer},{openOfflineTrack}]=await Promise.all([import('./physics/licence-lesson-v1.16.3.mjs'),import('./physics/offline-track-ui-v1.16.25.mjs')]);
   if(scene!=='vic-roads')throw Error('Licence centre changed');
   const player=trainingPlayer(selected.id,state.transmission,licenceDriver?.name??'Learner');
-  scene='offline-track';$('club-open').hidden=true;syncGarageLife();game.dataset.scene='offline-track';$('track-map-layer').hidden=true;bg.hidden=true;car.hidden=true;
+  scene='offline-track';$('vista-map').hidden=$('club-open').hidden=true;syncGarageLife();game.dataset.scene='offline-track';$('track-map-layer').hidden=true;bg.hidden=true;car.hidden=true;
   for(const id of ['home','vic-roads-map',...licenceDestinations])$(id).hidden=true;
   $('licence-garage-guide').hidden=true;game.style.setProperty('--aspect','1.65');onUpdateSceneChanged();
   offlineTrackUI=await openOfflineTrack(game,{player,mode:'guest',venue:'strip',accountKey:window.MMC_ACCOUNT_UID,
@@ -2017,7 +2017,7 @@ function nextTrackAction(){
  if(!licenceLicensed||scene!=='track-map'||busy||!state||buttonTimer)return;
  if($('track-guide-dialog').open)closeTrackGuide();
  if($('racetrack-dialog').open)return;
- if(trackCheck.signed){void enterOfflineTrack();return;}
+ if(trackCheck.signed){openVenue('staging');return;}
  show('scrutineering');
 }
 $('track-guide-help').addEventListener('click',openTrackGuide);
@@ -2061,14 +2061,19 @@ async function enterMechanicShop(){
  finally{busy=false;}
  if(mechanicUI&&scene==='map')show('mechanic');
 }
-$('club-open').onclick=async()=>{
- if(scene!=='map'||busy||!selected||!licenceLicensed)return;
+$('club-open').onclick=()=>openVenue('club');
+$('vista-map').onclick=()=>openVenue('Touge');
+$('track-pad').onclick=()=>openVenue('Burnout');
+async function openVenue(event){
+ if(busy||!selected||!licenceLicensed||$('club').open)return;
+ const origin=scene==='offline-track'?'offline-lobby':scene;
+ if(origin==='offline-lobby'&&(offlineTrackUI?.isRaceActive()||offlineTrackUI?.isUpdateBusy()||offlineTrackUI?.getUpdateResume()?.paid))return;
  const dialog=$('club');
  dialog.textContent='Opening the club…';
  dialog.showModal();
  try{
   const {openClub}=await import('../pwa/club-v1.18.0.mjs');
-  if(dialog.open)openClub({dialog,pose:lane=>vehicleArt.racePose(selected,'close',lane),paint:vehicleArt.savedFinish(selected.id,plateLabel(selected)),uid:window.MMC_ACCOUNT_UID,model:selected.id,name:selected.name,plate:plateLabel(selected),draw:cv=>drawFrontPreview(cv,selected),fleet,inspect:()=>window.MMCAccount.inspectWear({fittedOnly:true})});
+  if(dialog.open)openClub({dialog,event,origin,stage:category=>enterOfflineTrack('strip',null,category),pose:lane=>vehicleArt.racePose(selected,'close',lane),paint:vehicleArt.savedFinish(selected.id,plateLabel(selected)),uid:window.MMC_ACCOUNT_UID,model:selected.id,name:selected.name,plate:plateLabel(selected),draw:cv=>drawFrontPreview(cv,selected),fleet,inspect:()=>window.MMCAccount.inspectWear({fittedOnly:true})});
  }catch(e){dialog.close();console.error(e)}
 };
 function show(name){
@@ -2083,7 +2088,7 @@ function show(name){
  if($('smash-shop').open&&name!==scene)$('smash-shop').close();
  if($('dealership').open&&name!==scene){if(busy)return;$('dealership').close()}
  $('smash-map').hidden=$('dealer-map').hidden=name!=='map';
- $('club-open').hidden=$('yard-map').hidden=name!=='map';
+ $('vista-map').hidden=$('club-open').hidden=$('yard-map').hidden=name!=='map';
  if(exchange.open&&name!==scene){
   if(busy)return;
   exchange.close();
@@ -2260,7 +2265,7 @@ $('track-pits').addEventListener('click',()=>{
  if(scene==='track-map'&&!busy&&state&&selected&&!buttonTimer&&!$('racetrack-dialog').open){serviceOrigin='track-map';show('service');}
 });
 let selectedTrackDestination=null,offlineTrackUI=null;
-async function enterOfflineTrack(venue='strip',updateResume=null){
+async function enterOfflineTrack(venue='strip',updateResume=null,category='quarter'){
  if(!licenceLicensed)return;
  // Keep a paid update handoff until its original venue is successfully reopened.
  const pending=readUpdateRace();
@@ -2272,10 +2277,10 @@ async function enterOfflineTrack(venue='strip',updateResume=null){
  let admission=street?null:window.MMCTrack.getCheckIn();if((!street&&!admission)||!selected||busy||scene!==origin)return;
  busy=true;
  try{
-  const {openOfflineTrack}=await import('./physics/offline-track-ui-v1.16.25.mjs');
+  const {openOfflineTrack}=category==='quarter'?await import('./physics/offline-track-ui-v1.16.25.mjs'):await import('./physics/offline-track-ui-v1.18.0.mjs');
   let initial;
   if(street){const data=validateTrackData(await window.MMCAccount.loadTrackInspection({street:true}));initial=data.inspection;admission={mode:'driver',plate:data.vehicle.plate,signature:data.driver?.name??'You',inspectedSafety:data.safety};}
-  const player={modelId:selected.id,transmission:state.transmission,plate:admission.plate,driverName:admission.mode==='guest'?'Guest':admission.signature,tyreCondition:admission.inspectedSafety.tyreCondition,cage:admission.inspectedSafety.cage,admission};
+  const player={category,modelId:selected.id,transmission:state.transmission,plate:admission.plate,driverName:admission.mode==='guest'?'Guest':admission.signature,tyreCondition:admission.inspectedSafety.tyreCondition,cage:admission.inspectedSafety.cage,admission};
   if(!validTransmission(player.transmission))throw Error('Select a transmission first.');
   if(!street)await window.MMCAccount.checkRoadworthy(admission.plate);
   const [service,info,ratings]=await Promise.all([window.MMCAccount.loadOfflineRaceService(),initial??window.MMCAccount.inspectWear({fittedOnly:true}),
@@ -2295,7 +2300,7 @@ async function enterOfflineTrack(venue='strip',updateResume=null){
   if(admission.mode==='driver'){const latest=window.MMCAccount.getProfile();if(validSave(latest)&&latest.id===state.id){state=latest;hud();}}
   displayRace();
   function displayRace(){
-  scene='offline-track';$('club-open').hidden=true;syncGarageLife();closeWalkthrough();game.dataset.scene='offline-track';$('track-map-layer').hidden=true;bg.hidden=true;$('vic-roads-map').hidden=true;$('licence-garage-guide').hidden=true; if(street){for(const id of ['home','budget-shop-map','yard-map','racetrack-map','cash-days-map','maccas-map','mechanic-map',...Object.keys(performanceShops).map(id=>'shop-map-'+id)])$(id).hidden=true;}
+  scene='offline-track';$('vista-map').hidden=$('club-open').hidden=true;syncGarageLife();closeWalkthrough();game.dataset.scene='offline-track';$('track-map-layer').hidden=true;bg.hidden=true;$('vic-roads-map').hidden=true;$('licence-garage-guide').hidden=true; if(street){for(const id of ['home','budget-shop-map','yard-map','racetrack-map','cash-days-map','maccas-map','mechanic-map',...Object.keys(performanceShops).map(id=>'shop-map-'+id)])$(id).hidden=true;}
   game.style.setProperty('--aspect','1.65');onUpdateSceneChanged();
   }
   offlineTrackUI=await openOfflineTrack(game,{player,mode:admission.mode,venue,updateResume,accountKey:window.MMC_ACCOUNT_UID,
@@ -2336,6 +2341,13 @@ async function enterOfflineTrack(venue='strip',updateResume=null){
    onSafetyDQ:slip=>window.MMCTrack.applySafetyDQ({plate:admission.plate,dq:slip.dq,kickOut:slip.kickOut}),
    onExit:dest=>{offlineTrackUI=null;show(dest==='garage'?'garage':street?'map':'track-map');}
   });
+  if(maccas){
+   const top=game.querySelector('.mmc-offline-track .offline-header');
+   if(top){
+    const practice=document.createElement('button');practice.textContent='Burnout practice';practice.className='pad-practice';practice.type='button';
+    practice.onclick=()=>openVenue('Practice');top.insertBefore(practice,top.lastElementChild);
+   }
+  }
   clearHandoff();
   function clearHandoff(){
    if(updateResume&&readUpdateRace()?.eventId===updateResume.eventId)try{sessionStorage.removeItem(UPDATE_RACE_KEY);}catch{}

@@ -10,7 +10,7 @@ require('node:child_process').execFileSync(process.execPath,[qualifier,...(proce
 const files=new Set(['index.html','manifest.webmanifest','pwa/icon-192.png','pwa/icon-maskable.png','pwa/icon-512.png']);
 const assets='graphics-overhaul/assets/';
 for(const file of [
- 'locations/racetrack/map-panorama-v1.10.7.webp',
+ 'locations/racetrack/burnout-v1.18.0.webp','locations/racetrack/map-panorama-v1.10.7.webp',
  'locations/racetrack/strip-sky-v1.10.4.webp','locations/racetrack/strip-scenery-v1.10.4.webp',
  'locations/racetrack/night-sky-v1.10.7.webp','locations/racetrack/night-scenery-v1.10.7.webp',
  'locations/cash-days/starter.webp','locations/maccas/parking-v1.15.1.webp',
